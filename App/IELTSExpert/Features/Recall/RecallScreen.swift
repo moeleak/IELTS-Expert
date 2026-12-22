@@ -16,7 +16,7 @@ struct RecallScreen: View {
     }
 
     @Environment(Navigator.self) private var navigator
-    @AppStorage("TextSize") private var textSize = 14.0
+    @AppStorage(TextSize.key) private var textSize = TextSize.standard
     @State private var cover: Cover = .none
     @State private var revealed: Set<String> = []
     let document: RecallDocument
@@ -47,7 +47,7 @@ struct RecallScreen: View {
             ToolbarItemGroup {
                 Picker("显示", selection: $cover) { ForEach(Cover.allCases, id: \.self) { Text($0.label).tag($0) } }
                     .pickerStyle(.segmented)
-                TextSizeMenu(size: $textSize)
+                TextSizeButton()
             }
         }
     }

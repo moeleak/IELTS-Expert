@@ -1,13 +1,71 @@
 import IELTSPackKit
 import SwiftUI
 
+/// 一次听力或阅读。作答时按设置使用机考或原生界面，交卷后都进入原生的复盘界面。
 struct ExamScreen: View {
     @Environment(Navigator.self) private var navigator
-    @AppStorage("TextSize") private var textSize = 14.0
+    @AppStorage(ExamAppearance.key) private var appearance = ExamAppearance.computer
+    @State private var isConfirmingLeave = false
+    @State private var hasStarted = false
+    let run: ExamRun
+
+    private var session: ExamSession { run.session }
+    private var usesComputerStyle: Bool { appearance == .computer && !session.isReview }
+    /// 机考的听力要先点 Play。
+    private var isWaiting: Bool { usesComputerStyle && run.audio != nil && !hasStarted }
+
+    var body: some View {
+        Group {
+            if usesComputerStyle {
+                ComputerExamView(run: run, isWaiting: isWaiting, onStart: start, onExit: leave)
+            } else {
+                NativeExamView(run: run, onExit: leave)
+            }
+        }
+        .environment(session)
+        .navigationTitle(run.title)
+        .focusedSceneValue(\.examRun, run)
+        .focusedSceneValue(\.audioPlayer, run.isLiveMock ? nil : run.audio)
+        .task(id: isWaiting) {
+            guard !isWaiting else { return }
+            hasStarted = true
+            await run.runClock()
+        }
+        .onChange(of: session.responses) { run.save() }
+        .onChange(of: session.flagged) { run.save() }
+        .onChange(of: session.unitIndex) { if session.isReview { run.audio?.select(unit: session.unitIndex) } }
+        .onChange(of: run.audio?.trackIndex) { if run.isLiveMock, let unit = run.audio?.currentUnit { session.show(unit: unit) } }
+        .onDisappear {
+            run.audio?.pause()
+            run.save()
+        }
+        .sheet(isPresented: $isConfirmingLeave) {
+            ConfirmationSheet.leaving(message: "保存后可以在“历史”中从当前位置继续。", confirmTitle: "保存并离开", onConfirm: navigator.close) {
+                run.discard()
+                navigator.close()
+            }
+        }
+    }
+
+    private func start() {
+        hasStarted = true
+        // 模考由计时开始播放，练习在这里播放。
+        if !run.isLiveMock { run.audio?.play() }
+    }
+
+    private func leave() {
+        if run.isLiveMock, hasStarted { isConfirmingLeave = true } else { navigator.close() }
+    }
+}
+
+/// macOS 原生界面，也用于所有复盘。
+private struct NativeExamView: View {
+    @Environment(Navigator.self) private var navigator
+    @AppStorage(TextSize.key) private var textSize = TextSize.standard
     @State private var showsInspector = false
     @State private var isConfirmingSubmit = false
-    @State private var isConfirmingLeave = false
     let run: ExamRun
+    let onExit: () -> Void
 
     private var session: ExamSession { run.session }
 
@@ -22,41 +80,13 @@ struct ExamScreen: View {
             NumberStrip(session: session)
         }
         .font(.system(size: textSize))
-        .environment(session)
         .inspector(isPresented: $showsInspector) {
-            ExplanationPanel(run: run)
-                .environment(session)
-                .inspectorColumnWidth(min: 260, ideal: 320, max: 480)
+            ExplanationPanel(run: run).inspectorColumnWidth(min: 260, ideal: 320, max: 480)
         }
-        .navigationTitle(run.title)
         .navigationSubtitle(subtitle)
         .toolbar { toolbar }
-        .focusedSceneValue(\.examRun, run)
-        .focusedSceneValue(\.audioPlayer, run.isLiveMock ? nil : run.audio)
-        .task { await run.runClock() }
-        .onChange(of: session.responses) { run.save() }
-        .onChange(of: session.flagged) { run.save() }
         .onChange(of: session.isReview, initial: true) { showsInspector = session.isReview }
-        .onChange(of: session.unitIndex) { if session.isReview { run.audio?.select(unit: session.unitIndex) } }
-        .onChange(of: run.audio?.trackIndex) { if run.isLiveMock, let unit = run.audio?.currentUnit { session.show(unit: unit) } }
-        .onDisappear {
-            run.audio?.pause()
-            run.save()
-        }
-        .confirmationDialog(submitTitle, isPresented: $isConfirmingSubmit) {
-            Button("交卷") { run.submit() }
-            Button("继续作答", role: .cancel) {}
-        }
-        .confirmationDialog("离开模考？", isPresented: $isConfirmingLeave) {
-            Button("保存并离开") { navigator.close() }
-            Button("放弃这次模考", role: .destructive) {
-                run.discard()
-                navigator.close()
-            }
-            Button("继续考试", role: .cancel) {}
-        } message: {
-            Text("保存后可以在“历史”中从当前位置继续。")
-        }
+        .sheet(isPresented: $isConfirmingSubmit) { SubmitSheet(session: session) { run.submit() } }
     }
 
     private var subtitle: String {
@@ -67,15 +97,10 @@ struct ExamScreen: View {
         return "\(session.subject.partName) \(session.unit.part)，已答 \(session.answeredCount) / \(session.numbers.count)"
     }
 
-    private var submitTitle: String {
-        let missing = session.numbers.count - session.answeredCount
-        return missing == 0 ? "确定交卷？" : "还有 \(missing) 题未作答，确定交卷？"
-    }
-
     private var panes: some View {
         HSplitView {
             if let passage = session.unit.passage {
-                PassageView(unit: session.unit, passage: passage, packID: run.packID)
+                PassageView(unit: session.unit, passage: passage)
                     .frame(minWidth: 320, idealWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
             } else if session.isReview, let transcript = run.transcripts[session.unit.id] {
                 TranscriptPane(run: run, transcript: transcript)
@@ -84,21 +109,27 @@ struct ExamScreen: View {
             QuestionsPane(unit: session.unit)
                 .frame(minWidth: 380, idealWidth: 620, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .annotatable(unitID: session.unit.id, packID: run.packID)
         .id(session.unit.id)
     }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button("返回", systemImage: "chevron.left") { if run.isLiveMock { isConfirmingLeave = true } else { navigator.close() } }
+            Button("返回", systemImage: "chevron.left", action: onExit)
                 .help("返回")
                 .accessibilityIdentifier("close-activity")
         }
-        ToolbarItemGroup {
-            if !session.isReview { ClockLabel(session: session) }
-            TextSizeMenu(size: $textSize)
-            if session.isReview {
-                if !session.isMock, run.showsScore {
+        if !session.isReview {
+            ToolbarClock(clock: ClockLabel(
+                seconds: session.remaining ?? session.elapsed, isUrgent: session.remaining.map { $0 < 300 } ?? false,
+                label: session.remaining == nil ? "已用时间" : "剩余时间"))
+        }
+        ToolbarItem { TextSizeButton() }
+        ToolbarGap()
+        if session.isReview {
+            if !session.isMock, run.showsScore {
+                ToolbarItem {
                     Button("再做一遍", systemImage: "arrow.counterclockwise") {
                         // 上一次已交卷，关闭后重新打开就是新的作答。
                         navigator.close()
@@ -107,62 +138,77 @@ struct ExamScreen: View {
                     }
                     .help("再做一遍")
                 }
-                Button("解析", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("显示或隐藏解析")
-            } else {
-                Button("交卷") { isConfirmingSubmit = true }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .accessibilityIdentifier("submit")
+            }
+            ToolbarItem { Button("解析", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("显示或隐藏解析") }
+        } else {
+            ToolbarItem(placement: .primaryAction) {
+                SubmitButton(title: "交卷", progress: Double(session.answeredCount) / Double(max(1, session.numbers.count))) { isConfirmingSubmit = true }
             }
         }
     }
 }
 
-private struct ClockLabel: View {
+/// 交卷前的检查：列出未作答和已标记的题，点题号可直接跳过去。
+private struct SubmitSheet: View {
+    @Environment(\.dismiss) private var dismiss
     let session: ExamSession
+    let onSubmit: () -> Void
 
     var body: some View {
-        let seconds = session.remaining ?? session.elapsed
-        let isUrgent = session.remaining.map { $0 < 300 } ?? false
-        Label(seconds.clock, systemImage: "clock")
-            .labelStyle(.titleAndIcon)
-            .monospacedDigit()
-            .foregroundStyle(isUrgent ? .red : .secondary)
-            .padding(.horizontal, 6)
-            .accessibilityLabel(session.remaining == nil ? "已用时间" : "剩余时间")
-            .accessibilityValue(seconds.clock)
-    }
-}
-
-struct TextSizeMenu: View {
-    static let range = 11.0...22.0
-    @Binding var size: Double
-
-    var body: some View {
-        Menu {
-            Button("放大") { size = min(Self.range.upperBound, size + 1) }.keyboardShortcut("+")
-            Button("缩小") { size = max(Self.range.lowerBound, size - 1) }.keyboardShortcut("-")
-            Button("默认大小") { size = 14 }.keyboardShortcut("0")
-        } label: {
-            Label("文字大小", systemImage: "textformat.size")
+        let missing = session.numbers.filter { session.responses[$0]?.isEmpty != false }
+        let total = session.numbers.count
+        ConfirmationSheet(
+            title: missing.isEmpty ? "已全部作答" : "还有 \(missing.count) 题没有作答",
+            message: session.remaining.map { "剩余时间 \($0.clock)" } ?? "用时 \(session.elapsed.clock)",
+            progress: Double(total - missing.count) / Double(max(1, total)), progressText: "\(total - missing.count)/\(total)",
+            confirmTitle: "交卷", cancelTitle: "继续作答", onConfirm: onSubmit
+        ) {
+            if !missing.isEmpty { chips("未作答", numbers: missing, symbol: "circle.dashed") }
+            if !session.flagged.isEmpty { chips("已标记", numbers: session.flagged.sorted(), symbol: "flag.fill") }
         }
-        .help("文字大小")
+    }
+
+    private func chips(_ title: String, numbers: [Int], symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: symbol).font(.caption.bold()).foregroundStyle(.secondary)
+            FlowLayout {
+                ForEach(numbers, id: \.self) { number in
+                    Button {
+                        dismiss()
+                        session.go(to: number)
+                    } label: {
+                        Text("\(number)").font(.callout.monospacedDigit()).frame(width: 30, height: 24).background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 6)).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .help("跳到第 \(number) 题")
+                    .layoutValue(key: FlowLayout.SpaceAfter.self, value: 6)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 struct QuestionsPane: View {
     @Environment(ExamSession.self) private var session
+    @Environment(\.examTheme) private var theme
     let unit: ExamUnit
+    /// 机考听力的说明栏随题目一起滚动。
+    var showsBanner = false
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    if !unit.instructions.isEmpty { Text(unit.instructions.attributed).foregroundStyle(.secondary) }
+                VStack(alignment: .leading, spacing: theme == nil ? 32 : 52) {
+                    if showsBanner { ExamBanner(part: unit.part, text: unit.instructions.attributed).padding(.bottom, -24) }
+                    if theme == nil, !unit.instructions.isEmpty { Text(unit.instructions.attributed).foregroundStyle(.secondary) }
                     ForEach(unit.groups) { QuestionGroupView(group: $0) }
                 }
-                .padding(24)
-                .frame(maxWidth: 900, alignment: .leading)
+                .padding(.horizontal, theme == nil ? 24 : 16)
+                .padding(.vertical, theme != nil && showsBanner ? 16 : 24)
+                // 机考界面右下角有前后箭头，留出空间让最后一题能滚到上方。
+                .padding(.bottom, theme == nil ? 0 : 96)
+                .frame(maxWidth: theme == nil ? 900 : .infinity, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
             .task(id: session.focusRequest) {
@@ -170,7 +216,7 @@ struct QuestionsPane: View {
                 withAnimation { proxy.scrollTo(target, anchor: .center) }
             }
         }
-        .background(.background)
+        .background(theme.map { AnyShapeStyle($0[\.background]) } ?? AnyShapeStyle(.background))
         .accessibilityIdentifier("questions")
     }
 

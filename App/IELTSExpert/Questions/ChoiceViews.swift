@@ -11,6 +11,8 @@ struct ChoiceRow: View {
     let mark: Mark
     let isEnabled: Bool
     let identifier: String
+    /// 选项文字的批注位置。
+    let anchor: String
     let action: () -> Void
 
     private var symbol: String {
@@ -35,7 +37,7 @@ struct ChoiceRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: symbol).foregroundStyle(tint)
                 Text(option.label).bold()
-                Text(option.text).frame(maxWidth: .infinity, alignment: .leading)
+                AnnotatedText(option.text, anchor: anchor, onClick: isEnabled ? action : nil).frame(maxWidth: .infinity, alignment: .leading)
                 if mark == .correct { Image(systemName: "checkmark").foregroundStyle(.green) }
             }
             .padding(.horizontal, 10)
@@ -45,6 +47,7 @@ struct ChoiceRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
+        .accessibilityLabel(option.menuTitle)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
     }
@@ -52,18 +55,40 @@ struct ChoiceRow: View {
 
 struct SingleChoiceView: View {
     @Environment(ExamSession.self) private var session
+    @Environment(\.examTheme) private var theme
     let question: Question
     let isJudgement: Bool
+    /// 仅用于机考界面；原生界面总是显示字母。
+    let showsLetters: Bool
 
     var body: some View {
+        if theme == nil { native } else { computer }
+    }
+
+    private var computer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            QuestionPrompt(question: question)
+            VStack(spacing: 1) {
+                ForEach(question.options, id: \.label) { option in
+                    ExamChoiceRow(
+                        letter: showsLetters && !isJudgement ? option.label : nil, text: option.text.isEmpty ? option.label : option.text,
+                        isSelected: session.responses[question.number] == option.label, isMultiple: false, isEnabled: true,
+                        identifier: "option-\(question.number)-\(option.label)", anchor: "\(question.id)/option/\(option.label)"
+                    ) { session.respond(question.number, option.label) }
+                }
+            }
+        }
+    }
+
+    private var native: some View {
         let chosen = session.responses[question.number]
-        VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 4) {
             QuestionPrompt(question: question)
             ForEach(question.options, id: \.label) { option in
                 ChoiceRow(
                     option: isJudgement ? Option(label: option.text, text: "") : option,
                     isSelected: chosen == option.label, isMultiple: false, mark: mark(option, chosen: chosen), isEnabled: !session.isReview,
-                    identifier: "option-\(question.number)-\(option.label)"
+                    identifier: "option-\(question.number)-\(option.label)", anchor: "\(question.id)/option/\(option.label)"
                 ) { session.respond(question.number, chosen == option.label ? nil : option.label) }
             }
             .padding(.leading, 28)
@@ -79,24 +104,50 @@ struct SingleChoiceView: View {
 
 struct MultiChoiceView: View {
     @Environment(ExamSession.self) private var session
+    @Environment(\.examTheme) private var theme
     let group: QuestionGroup
     let stem: [Inline]
     let options: [Option]
 
     var body: some View {
+        if theme == nil { native } else { computer }
+    }
+
+    private var computer: some View {
+        let chosen = session.chosenLabels(in: group)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                ExamNumber(marker: group.markers[0])
+                AnnotatedText(stem, anchor: "\(group.id)/stem")
+            }
+            VStack(spacing: 1) {
+                ForEach(options, id: \.label) { option in
+                    ExamChoiceRow(
+                        letter: group.showsOptionLetters ? option.label : nil, text: option.text.isEmpty ? option.label : option.text,
+                        isSelected: chosen.contains(option.label), isMultiple: true,
+                        // 选满后其余选项不可再选，与机考一致。
+                        isEnabled: chosen.contains(option.label) || chosen.count < group.questions.count,
+                        identifier: "option-\(group.questions[0].number)-\(option.label)", anchor: "\(group.id)/option/\(option.label)"
+                    ) { session.toggle(option.label, in: group) }
+                }
+            }
+        }
+    }
+
+    private var native: some View {
         let chosen = session.chosenLabels(in: group)
         let correct = Set(group.questions.flatMap(\.answers))
-        VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 ForEach(group.questions) { QuestionNumber(number: $0.number) }
-                Text(stem.attributed).textSelection(.enabled)
+                AnnotatedText(stem, anchor: "\(group.id)/stem")
             }
             ForEach(options, id: \.label) { option in
                 ChoiceRow(
                     option: option, isSelected: chosen.contains(option.label), isMultiple: true,
                     mark: !session.isReview ? .none : correct.contains(option.label) ? .correct : chosen.contains(option.label) ? .wrong : .none,
                     isEnabled: !session.isReview && (chosen.contains(option.label) || chosen.count < group.questions.count),
-                    identifier: "option-\(group.questions[0].number)-\(option.label)"
+                    identifier: "option-\(group.questions[0].number)-\(option.label)", anchor: "\(group.id)/option/\(option.label)"
                 ) { session.toggle(option.label, in: group) }
             }
             .padding(.leading, 28)

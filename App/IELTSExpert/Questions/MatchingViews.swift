@@ -1,36 +1,17 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 拖动选项时携带题组，避免放进别的题组。
-struct OptionPayload {
-    let groupID: String
-    let label: String
-
-    var encoded: String { "\(groupID)|\(label)" }
-
-    init(groupID: String, label: String) {
-        self.groupID = groupID
-        self.label = label
-    }
-
-    init?(_ text: String) {
-        let parts = text.split(separator: "|", maxSplits: 1)
-        guard parts.count == 2 else { return nil }
-        groupID = String(parts[0])
-        label = String(parts[1])
-    }
-}
-
 /// 配对题的空位：可点开菜单选择，也可把选项拖进来。
 struct OptionSlot: View {
     @Environment(ExamSession.self) private var session
+    @Environment(\.examTheme) private var theme
     @State private var isTargeted = false
     let number: Int
     let group: QuestionGroup
     let matching: QuestionGroup.Matching
 
     var body: some View {
-        if session.isReview { AnswerBadge(number: number) } else { slot }
+        if session.isReview { AnswerBadge(number: number) } else if theme != nil { ExamSlot(number: number, group: group, matching: matching) } else { slot }
     }
 
     private var slot: some View {
@@ -56,13 +37,11 @@ struct OptionSlot: View {
         .menuStyle(.button)
         .buttonStyle(.bordered)
         .tint(isTargeted ? .accentColor : nil)
-        .frame(minWidth: 90, maxWidth: 260)
+        .frame(minWidth: 90, maxWidth: 260, alignment: .leading)
         .fixedSize(horizontal: true, vertical: false)
         .overlay { if session.current == number || isTargeted { RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 1.5) } }
         .dropDestination(for: String.self) { items, _ in
-            guard let payload = items.first.flatMap(OptionPayload.init), payload.groupID == group.id else { return false }
-            session.place(payload.label, at: number, in: group, reusable: matching.reusable)
-            return true
+            items.first.flatMap(OptionPayload.init).map { session.place($0, at: number, in: group, reusable: matching.reusable) } ?? false
         } isTargeted: { isTargeted = $0 }
         .accessibilityLabel("第 \(number) 题")
         .accessibilityIdentifier("slot-\(number)")

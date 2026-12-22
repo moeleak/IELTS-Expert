@@ -15,7 +15,9 @@ PACK = build/$(shell sed -n 's/.*"file" *: *"\([^"]*\)".*/\1/p' build/latest.jso
 OFFLINE_DMG := build/IELTS-Expert-Offline-$(VERSION).dmg
 ONLINE_DMG := build/IELTS-Expert-Online-$(VERSION).dmg
 XCODEBUILD := xcodebuild -project App/IELTSExpert.xcodeproj -scheme IELTSExpert -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=-
-APP := build/DerivedData/Build/Products/Release/IELTS Expert.app
+# 已有编译好的 App 时可用 APP=<路径> 指定，打包就不需要 Xcode。
+BUILT_APP := build/DerivedData/Build/Products/Release/IELTS Expert.app
+APP ?= $(BUILT_APP)
 
 .PHONY: help pack sample test test-pack test-app test-ui app offline online release version require-mac require-pack
 
@@ -60,12 +62,16 @@ require-pack:
 	@[[ -f "$(PACK)" ]] || { echo "build/ 中没有题库包，请先运行 make pack 或从其他机器拷贝题库包和 latest.json"; exit 1; }
 
 app: require-mac
+ifeq ($(APP),$(BUILT_APP))
 	$(XCODEBUILD) -configuration Release ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build
+endif
+	@[[ -d "$(APP)" ]] || { echo "找不到 App：$(APP)"; exit 1; }
 
+# macOS 自带的 make 3.81 不支持 .SHELLFLAGS，因此在命令里再写一次 set。
 # $(1) 输出文件  $(2) 要内置的题库包，可为空
 # 以后有 Developer ID 时，把 “--sign -” 换成证书名并加上 --options runtime，再对 DMG 执行 notarytool 和 stapler。
 define make_dmg
-	stage=$$(mktemp -d build/stage.XXXXXX); trap 'rm -rf "$$stage"' EXIT; \
+	set -euo pipefail; stage=$$(mktemp -d build/stage.XXXXXX); trap 'rm -rf "$$stage"' EXIT; \
 	cp -Rc "$(APP)" "$$stage/"; \
 	if [[ -n "$(2)" ]]; then cp -c "$(2)" "$$stage/IELTS Expert.app/Contents/Resources/IELTS-Expert.ieltspack"; fi; \
 	codesign --force --sign - "$$stage/IELTS Expert.app"; \

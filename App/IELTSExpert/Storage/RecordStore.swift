@@ -8,7 +8,10 @@ struct RecordStore {
     let packID: String
 
     static func makeContainer() throws -> ModelContainer {
-        let directory = AppConfiguration.supportDirectory
+        try makeContainer(directory: AppConfiguration.supportDirectory)
+    }
+
+    static func makeContainer(directory: URL) throws -> ModelContainer {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let configuration = ModelConfiguration(url: directory.appending(path: "Records.store"))
         return try ModelContainer(for: Attempt.self, Mistake.self, Annotation.self, Essay.self, SpellingRecord.self, configurations: configuration)
@@ -65,16 +68,16 @@ struct RecordStore {
 
     /// 与没有笔记的旧高亮重叠时合并成一段；带笔记的保持独立。
     @discardableResult
-    func annotate(unitID: String, paragraph: Int, range: NSRange, note: String?) -> Annotation {
+    func annotate(unitID: String, anchor: String, range: NSRange, in content: TextContent, note: String?) -> Annotation {
         let packID = packID
-        let existing = (try? context.fetch(FetchDescriptor<Annotation>(
-            predicate: #Predicate { $0.packID == packID && $0.unitID == unitID && $0.paragraph == paragraph && $0.note == nil }))) ?? []
+        let existing = ((try? context.fetch(FetchDescriptor<Annotation>(
+            predicate: #Predicate { $0.packID == packID && $0.unitID == unitID && $0.note == nil }))) ?? []).filter { $0.key == anchor }
         var merged = range
         for annotation in existing where NSIntersectionRange(annotation.range, range).length > 0 {
             if note == nil { merged = NSUnionRange(merged, annotation.range) }
             context.delete(annotation)
         }
-        let annotation = Annotation(packID: packID, unitID: unitID, paragraph: paragraph, range: merged, note: note)
+        let annotation = Annotation(packID: packID, unitID: unitID, anchor: anchor, range: merged, quote: content.quote(merged), note: note)
         context.insert(annotation)
         save()
         return annotation

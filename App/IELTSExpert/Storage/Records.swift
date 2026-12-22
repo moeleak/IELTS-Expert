@@ -80,11 +80,17 @@ final class Annotation {
     var length: Int
     var note: String?
     var createdAt: Date
+    /// 文字在这套题中的位置。1.0 只记录文章段落，没有这一项。
+    var anchor: String?
+    /// 选中的原文，供笔记列表显示。
+    var quote: String?
 
-    init(packID: String, unitID: String, paragraph: Int, range: NSRange, note: String?) {
+    init(packID: String, unitID: String, anchor: String, range: NSRange, quote: String, note: String?) {
         self.packID = packID
         self.unitID = unitID
-        self.paragraph = paragraph
+        self.anchor = anchor
+        self.quote = quote
+        paragraph = -1
         location = range.location
         length = range.length
         self.note = note
@@ -92,6 +98,9 @@ final class Annotation {
     }
 
     var range: NSRange { NSRange(location: location, length: length) }
+    var key: String { anchor ?? Self.key(paragraph: paragraph) }
+
+    static func key(paragraph: Int) -> String { "paragraph/\(paragraph)" }
 }
 
 /// 作文。`submittedAt` 为空的是草稿，每道题最多一份；其余为历史版本。

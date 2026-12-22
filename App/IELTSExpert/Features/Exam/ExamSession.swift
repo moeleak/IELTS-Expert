@@ -19,6 +19,8 @@ final class ExamSession {
     private(set) var unitIndex = 0
     /// 当前题号，决定题号条的选中项和复盘面板的内容。
     var current: Int?
+    /// 机考界面中点选、等待放入空位的选项。
+    var picked: OptionPayload?
     /// 每次请求滚动并聚焦到某题时递增，同一题也能重复触发。
     private(set) var focusRequest = FocusRequest(number: nil, serial: 0)
     /// 复盘时要在原文中高亮的句子。
@@ -71,6 +73,15 @@ final class ExamSession {
         respond(number, label)
     }
 
+    /// 放入拖来或点选的选项；从别的空位拖来时，把原空位清空。
+    func place(_ payload: OptionPayload, at number: Int, in group: QuestionGroup, reusable: Bool) -> Bool {
+        guard !isReview, payload.groupID == group.id else { return false }
+        if let source = payload.source, source != number { responses[source] = nil }
+        place(payload.label, at: number, in: group, reusable: reusable)
+        picked = nil
+        return true
+    }
+
     func chosenLabels(in group: QuestionGroup) -> Set<String> { Set(group.questions.compactMap { responses[$0.number] }) }
 
     /// 多选题：已选则取消；选满后再点不生效。
@@ -101,6 +112,7 @@ final class ExamSession {
         guard units.indices.contains(index), index != unitIndex else { return }
         unitIndex = index
         current = units[index].questions.first?.number
+        picked = nil
         evidence = nil
     }
 
@@ -109,6 +121,23 @@ final class ExamSession {
         guard let current, let index = numbers.firstIndex(of: current), numbers.indices.contains(index + offset) else { return }
         go(to: numbers[index + offset])
     }
+
+    /// 机考的前后箭头：按题号导航的格子移动，多选题只算一步。
+    func step(by offset: Int) {
+        if let target = marker(at: offset) { go(to: target.id) }
+    }
+
+    func canStep(by offset: Int) -> Bool { marker(at: offset) != nil }
+
+    private func marker(at offset: Int) -> QuestionMarker? {
+        let markers = units.flatMap(\.markers)
+        guard let current, let index = markers.firstIndex(where: { $0.numbers.contains(current) }), markers.indices.contains(index + offset) else { return nil }
+        return markers[index + offset]
+    }
+
+    func isAnswered(_ marker: QuestionMarker) -> Bool { marker.numbers.allSatisfy { responses[$0]?.isEmpty == false } }
+
+    func answeredCount(in unit: ExamUnit) -> Int { unit.questions.count { responses[$0.number]?.isEmpty == false } }
 
     func locate(_ question: Question) {
         guard let range = question.evidenceRange else { return }

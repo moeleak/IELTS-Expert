@@ -129,3 +129,90 @@ import Testing
         #expect(!session.advance(by: 2) && session.elapsed == 11)
     }
 }
+
+@MainActor @Suite struct ComputerExamTests {
+    private func question(_ number: Int) -> Question {
+        Question(id: "q\(number)", number: number, prompt: [], options: [], answers: ["a"], explanations: [], evidence: nil, paragraph: nil)
+    }
+
+    private func unit() -> ExamUnit {
+        let options = ["A", "B", "C"].map { Option(label: $0, text: "") }
+        return ExamUnit(id: "u", subject: .reading, title: "", titleZh: nil, part: 1, instructions: [], passage: nil, audio: nil, groups: [
+            QuestionGroup(id: "g1", range: "", instructions: [.text("Choose the correct person, A–C.", [])], title: nil, subtitle: nil,
+                          body: .matching(.init(content: [], options: options, reusable: false, headings: false, image: nil)), questions: [question(1), question(2)]),
+            QuestionGroup(id: "g2", range: "", instructions: [.text("Choose TWO correct answers.", [])], title: nil, subtitle: nil,
+                          body: .multiChoice(stem: [], options: options), questions: [question(3), question(4)]),
+        ])
+    }
+
+    @Test func multiChoiceNumbersShareOneMarker() {
+        #expect(unit().markers.map(\.label) == ["1", "2", "3–4"])
+        #expect(unit().groups.map(\.showsOptionLetters) == [true, false])
+    }
+
+    @Test func arrowsMoveByMarker() {
+        let session = ExamSession(units: [unit()])
+        #expect(!session.canStep(by: -1))
+        session.step(by: 1)
+        session.step(by: 1)
+        #expect(session.current == 3)
+        #expect(!session.canStep(by: 1))
+        session.current = 4
+        session.step(by: -1)
+        #expect(session.current == 2)
+    }
+
+    @Test func markerCountsAsAnsweredWhenAllNumbersAre() {
+        let unit = unit()
+        let session = ExamSession(units: [unit])
+        session.toggle("A", in: unit.groups[1])
+        #expect(!session.isAnswered(unit.markers[2]))
+        session.toggle("B", in: unit.groups[1])
+        #expect(session.isAnswered(unit.markers[2]))
+        #expect(session.answeredCount(in: unit) == 2)
+    }
+
+    @Test func movingAnOptionClearsItsOldSlot() throws {
+        let unit = unit()
+        let session = ExamSession(units: [unit])
+        #expect(session.place(OptionPayload(groupID: "g1", label: "A"), at: 1, in: unit.groups[0], reusable: true))
+        let payload = try #require(OptionPayload(OptionPayload(groupID: "g1", label: "A", source: 1).encoded))
+        #expect(session.place(payload, at: 2, in: unit.groups[0], reusable: true))
+        #expect(session.responses == [2: "A"])
+        #expect(!session.place(payload, at: 3, in: unit.groups[1], reusable: true), "不能放进别的题组")
+    }
+
+    @Test(arguments: [(3600.0, "60 minutes remaining"), (3541, "60 minutes remaining"), (60, "1 minute remaining"), (0, "Time is up"), (-5, "Time is up")])
+    func remainingTimeRoundsUp(remaining: TimeInterval, expected: String) {
+        #expect(ExamClock.text(remaining: remaining, elapsed: 0) == expected)
+    }
+
+    @Test func alertsAtTenAndFiveMinutes() {
+        #expect(ExamClock.text(remaining: nil, elapsed: 725) == "12 minutes elapsed")
+        #expect([601, 600, 590, 589, 300, 289].map { ExamClock.isAlerting(remaining: $0) } == [false, true, true, false, true, false])
+        #expect(!ExamClock.isAlerting(remaining: nil))
+    }
+}
+
+@Suite struct TextContentTests {
+    private let content = TextContent([.text("The road was ", []), .blank(3), .text(" by ", [.bold]), .lineBreak, .text("the council.", [.italic, .underline])])
+
+    @Test func blanksTakeOneCharacter() {
+        #expect(content.text == "The road was \u{FFFC} by \nthe council.")
+        #expect(content.blanks == [.init(number: 3, location: 13)])
+        #expect(content.length == 31)
+    }
+
+    @Test func runsKeepTheirPositions() {
+        #expect(content.runs == [
+            .init(range: NSRange(location: 14, length: 4), style: .bold),
+            .init(range: NSRange(location: 19, length: 12), style: [.italic, .underline]),
+        ])
+    }
+
+    @Test func quotesShowBlanksAndStayInBounds() {
+        #expect(content.quote(NSRange(location: 4, length: 18)) == "road was ____ by  the")
+        #expect(content.quote(NSRange(location: 23, length: 500)) == "council.")
+        #expect(TextContent("").quote(NSRange(location: 0, length: 5)).isEmpty)
+    }
+}

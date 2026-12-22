@@ -11,6 +11,9 @@ struct AppCommands: Commands {
     let navigator: Navigator
     @FocusedValue(\.examRun) private var run
     @FocusedValue(\.audioPlayer) private var audio
+    @FocusedValue(\.isComputerExam) private var isComputerExam
+    @AppStorage(TextSize.key) private var textSize = TextSize.standard
+    @AppStorage(ExamTextSize.key) private var examTextSize = ExamTextSize.regular
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
@@ -21,6 +24,12 @@ struct AppCommands: Commands {
             Button("打开题库包…") { library.isChoosingPack = true }
                 .keyboardShortcut("o")
                 .disabled(navigator.activity != nil)
+        }
+        CommandGroup(before: .toolbar) {
+            Button("放大文字") { resize(by: 1) }.keyboardShortcut("+")
+            Button("缩小文字") { resize(by: -1) }.keyboardShortcut("-")
+            Button("默认文字大小") { if isComputerExam == true { examTextSize = .regular } else { textSize = TextSize.standard } }.keyboardShortcut("0")
+            Divider()
         }
         CommandMenu("练习") {
             Button("上一题") { run?.session.move(by: -1) }
@@ -43,5 +52,10 @@ struct AppCommands: Commands {
                 .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
                 .disabled(audio == nil)
         }
+    }
+
+    /// 机考界面只有三档，与原生界面的大小分开保存。
+    private func resize(by offset: Int) {
+        if isComputerExam == true { examTextSize = examTextSize.stepped(by: offset) } else { textSize = TextSize.stepped(textSize, by: Double(offset)) }
     }
 }

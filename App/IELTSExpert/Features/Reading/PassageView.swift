@@ -1,35 +1,30 @@
 import IELTSPackKit
-import SwiftData
 import SwiftUI
 
 struct PassageView: View {
     @Environment(ExamSession.self) private var session
-    @Environment(\.modelContext) private var context
-    @AppStorage("TextSize") private var textSize = 14.0
-    @Query private var annotations: [Annotation]
+    @Environment(\.examTheme) private var theme
+    @AppStorage(TextSize.key) private var nativeSize = TextSize.standard
     private let unit: ExamUnit
     private let passage: Passage
-    private let packID: String
     private let contents: [ParagraphContent]
 
-    init(unit: ExamUnit, passage: Passage, packID: String) {
+    init(unit: ExamUnit, passage: Passage) {
         self.unit = unit
         self.passage = passage
-        self.packID = packID
         contents = passage.paragraphs.map(ParagraphContent.init)
-        let unitID = unit.id
-        _annotations = Query(filter: #Predicate { $0.packID == packID && $0.unitID == unitID })
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(passage.title).font(.system(size: textSize + 8, weight: .bold)).textSelection(.enabled)
+                VStack(alignment: .leading, spacing: theme == nil ? 14 : 16) {
+                    AnnotatedText(passage.title, anchor: "title", style: TextStyle(isBold: true, ratio: 1.1, extraPoints: 8))
                     ForEach(contents.indices, id: \.self) { paragraph($0) }
                 }
-                .padding(24)
-                .frame(maxWidth: 820, alignment: .leading)
+                .padding(.horizontal, theme == nil ? 24 : 16)
+                .padding(.vertical, 24)
+                .frame(maxWidth: theme == nil ? 820 : .infinity, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
             .task(id: session.evidence) {
@@ -37,9 +32,11 @@ struct PassageView: View {
                 withAnimation { proxy.scrollTo(index, anchor: .center) }
             }
         }
-        .background(.background)
+        .background(theme.map { AnyShapeStyle($0[\.background]) } ?? AnyShapeStyle(.background))
         .accessibilityIdentifier("passage")
     }
+
+    private var textSize: Double { theme.map { Double($0.points) } ?? nativeSize }
 
     @ViewBuilder
     private func paragraph(_ index: Int) -> some View {
@@ -48,15 +45,11 @@ struct PassageView: View {
             if let slot = headingSlot(for: index) {
                 OptionSlot(number: slot.number, group: slot.group, matching: slot.matching)
             }
-            HStack(alignment: .top, spacing: 10) {
-                if let label = paragraph.label { Text(label).font(.system(size: textSize + 1, weight: .bold)).frame(minWidth: 18, alignment: .leading) }
-                ParagraphText(
-                    content: contents[index], isNote: paragraph.role == .note, fontSize: textSize,
-                    marks: annotations.filter { $0.paragraph == index }.map { .init(id: $0.persistentModelID, range: $0.range, note: $0.note) },
-                    evidence: session.evidence.flatMap { contents[index].range(of: $0.range) },
-                    onAdd: { store.annotate(unitID: unit.id, paragraph: index, range: $0, note: $1) },
-                    onUpdate: update, onDelete: delete
-                )
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                if let label = paragraph.label { Text(label).font(theme?.font(weight: .bold) ?? .system(size: textSize + 1, weight: .bold)).frame(minWidth: 18, alignment: .leading) }
+                AnnotatedText(
+                    TextContent(contents[index].text), anchor: Annotation.key(paragraph: index), style: TextStyle(isSecondary: paragraph.role == .note, isArticle: true),
+                    evidence: session.evidence.flatMap { contents[index].range(of: $0.range) })
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -77,16 +70,5 @@ struct PassageView: View {
             return HeadingSlot(number: question.number, group: group, matching: matching)
         }
         return nil
-    }
-
-    private var store: RecordStore { RecordStore(context: context, packID: packID) }
-
-    private func update(_ id: PersistentIdentifier, note: String?) {
-        annotations.first { $0.persistentModelID == id }?.note = note
-        store.save()
-    }
-
-    private func delete(_ id: PersistentIdentifier) {
-        if let annotation = annotations.first(where: { $0.persistentModelID == id }) { store.delete(annotation) }
     }
 }

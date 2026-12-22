@@ -37,6 +37,8 @@ build/   所有产物，可随时删除
 | `make online` | 生成在线版 DMG | Mac、Xcode 26、存储桶地址 |
 | `make release` | 生成在线版 DMG，并创建 GitHub Release 草稿 | 推送版本标签时由 GitHub Actions 自动运行 |
 
+没有 Xcode 的 Mac 也能打包：从 GitHub Actions 下载 `IELTS-Expert-app` 并解压，再运行 `make offline APP="<路径>/IELTS Expert.app"`。
+
 每次推送到 `main`，GitHub Actions 都会编译并运行全部测试。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。
 
 存储桶地址和 GitHub 仓库名在 `App/Config.xcconfig` 中设置，两者都会写入 App，不要在其中放任何密钥。

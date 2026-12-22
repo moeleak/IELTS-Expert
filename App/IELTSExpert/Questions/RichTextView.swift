@@ -27,20 +27,25 @@ extension AttributedString {
 
 /// 题面内容。`blank` 提供填空位的界面。
 struct BlocksView<Blank: View>: View {
+    @Environment(\.examTheme) private var theme
     let blocks: [Block]
+    /// 批注用的位置前缀。
+    let anchor: String
+    var isBold = false
     @ViewBuilder let blank: (Int) -> Blank
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+        VStack(alignment: .leading, spacing: theme == nil ? 8 : 12) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                let anchor = "\(anchor)/\(index)"
                 switch block {
-                case .text(let text): TextBlockView(text: text, blank: blank)
-                case .table(let table): AnyView(BlockTable(table: table, blank: blank))
+                case .text(let text): TextBlockView(text: text, anchor: anchor, isBold: isBold, blank: blank)
+                case .table(let table): AnyView(BlockTable(table: table, anchor: anchor, blank: blank))
                 case .box(let blocks):
-                    AnyView(BlocksView(blocks: blocks, blank: blank))
+                    AnyView(BlocksView(blocks: blocks, anchor: anchor, isBold: isBold, blank: blank))
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.separator) }
+                        .overlay { if let theme { Rectangle().strokeBorder(theme[\.text]) } else { RoundedRectangle(cornerRadius: 8).strokeBorder(.separator) } }
                 }
             }
         }
@@ -48,23 +53,19 @@ struct BlocksView<Blank: View>: View {
 }
 
 private struct TextBlockView<Blank: View>: View {
+    @Environment(\.examTheme) private var theme
     let text: Block.TextBlock
+    let anchor: String
+    let isBold: Bool
     let blank: (Int) -> Blank
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if let bullet = text.bullet { Text(bullet).foregroundStyle(.secondary) }
-            if text.inlines.blanks.isEmpty {
-                Text(text.inlines.attributed)
-                    .multilineTextAlignment(text.centered ? .center : .leading)
-                    .textSelection(.enabled)
-            } else {
-                InlineFlow(inlines: text.inlines, centered: text.centered, blank: blank)
-            }
+            if let bullet = text.bullet { Text(bullet).foregroundStyle(theme == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary)) }
+            AnnotatedText(content: TextContent(text.inlines), anchor: anchor, style: TextStyle(isBold: isBold, isCentered: text.centered), blank: blank)
         }
         .frame(maxWidth: text.centered ? .infinity : nil, alignment: text.centered ? .center : .leading)
         .padding(.leading, CGFloat(text.indent) * 20)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

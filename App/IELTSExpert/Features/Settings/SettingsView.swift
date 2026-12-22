@@ -5,26 +5,20 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             Tab("通用", systemImage: "gearshape") { GeneralSettings() }
+            Tab("外观", systemImage: "paintbrush") { AppearanceSettings() }
             Tab("题库", systemImage: "shippingbox") { PackSettings() }
         }
-        .frame(width: 480)
+        .frame(width: 520)
         .scenePadding()
     }
 }
 
 private struct GeneralSettings: View {
     @Environment(UpdateModel.self) private var updates
-    @AppStorage("TextSize") private var textSize = 14.0
 
     var body: some View {
         @Bindable var updates = updates
         Form {
-            LabeledContent("题目文字大小") {
-                HStack {
-                    Slider(value: $textSize, in: TextSizeMenu.range, step: 1) { Text("题目文字大小") }.labelsHidden()
-                    Text("\(Int(textSize))").monospacedDigit().frame(width: 24, alignment: .trailing)
-                }
-            }
             Toggle("自动检查更新", isOn: $updates.checksAutomatically)
             Text("启动时和每 24 小时检查一次。做题时不会提示，也不会自动安装。").font(.caption).foregroundStyle(.secondary)
             LabeledContent("版本", value: "\(AppConfiguration.version)（\(AppConfiguration.isOfflineEdition ? "离线版" : "在线版")）")

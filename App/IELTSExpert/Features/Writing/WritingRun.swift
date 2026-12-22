@@ -28,6 +28,7 @@ final class WritingRun {
         elapsed = essays.compactMap { $0?.elapsed }.max() ?? 0
     }
 
+    var packID: String { store.packID }
     var task: WritingTask { tasks[index] }
     var wordCount: Int { WordCounter.count(texts[index]) }
     /// 练习可以超时继续写，此时为负。

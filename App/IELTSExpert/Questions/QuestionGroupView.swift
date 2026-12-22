@@ -20,28 +20,44 @@ struct QuestionNumber: View {
 }
 
 struct QuestionPrompt: View {
+    @Environment(\.examTheme) private var theme
     let question: Question
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            QuestionNumber(number: question.number)
-            Text(question.prompt.attributed).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: theme == nil ? 8 : 4) {
+            if theme == nil { QuestionNumber(number: question.number) } else { ExamNumber(marker: QuestionMarker(numbers: [question.number])) }
+            AnnotatedText(question.prompt, anchor: "\(question.id)/prompt").fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
 struct QuestionGroupView: View {
     @Environment(ExamSession.self) private var session
+    @Environment(\.examTheme) private var theme
     let group: QuestionGroup
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(group.range).font(.title3.bold())
-                Text(group.instructions.attributed).foregroundStyle(.secondary).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: theme == nil ? 14 : 20) {
+            VStack(alignment: .leading, spacing: theme == nil ? 4 : 9) {
+                Text(group.range).font(theme?.font(weight: .bold) ?? .title3.bold())
+                AnnotatedText(group.instructions, anchor: "\(group.id)/instructions", style: TextStyle(isSecondary: true))
             }
-            if let image = group.image { PackImage(path: image).frame(maxWidth: 640, maxHeight: 520, alignment: .leading) }
-            content
+            if theme != nil, case .labelling(let image?, let options) = group.body {
+                // 机考的地图在左、作答在右，放不下时上下排列。
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 32) {
+                        PackImage(path: image).frame(width: 560, alignment: .topLeading)
+                        ExamMatrix(group: group, options: options).frame(minWidth: 480, idealWidth: 480, maxWidth: .infinity, alignment: .topLeading)
+                    }
+                    VStack(alignment: .leading, spacing: 20) {
+                        PackImage(path: image).frame(maxWidth: 640, alignment: .leading)
+                        ExamMatrix(group: group, options: options)
+                    }
+                }
+            } else {
+                if let image = group.image { PackImage(path: image).frame(maxWidth: 640, maxHeight: 520, alignment: .leading) }
+                content
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -50,35 +66,64 @@ struct QuestionGroupView: View {
     private var content: some View {
         switch group.body {
         case .completion(let blocks, _):
-            if let title = group.title ?? group.subtitle { Text(title).font(.headline) }
-            BlocksView(blocks: blocks) { BlankField(number: $0).id($0) }
+            if let title = group.title ?? group.subtitle { AnnotatedText(title, anchor: "\(group.id)/title", style: .title) }
+            BlocksView(blocks: blocks, anchor: "\(group.id)/content") { BlankField(number: $0).id($0) }
         case .singleChoice(let isJudgement):
-            VStack(alignment: .leading, spacing: 20) {
-                ForEach(group.questions) { SingleChoiceView(question: $0, isJudgement: isJudgement).id($0.number) }
+            VStack(alignment: .leading, spacing: theme == nil ? 20 : 26) {
+                ForEach(group.questions) { SingleChoiceView(question: $0, isJudgement: isJudgement, showsLetters: group.showsOptionLetters).id($0.number) }
             }
         case .multiChoice(let stem, let options):
             MultiChoiceView(group: group, stem: stem, options: options).id(group.questions[0].number)
         case .matching(let matching):
-            // 宽度足够时题目与选项并排，拖动距离更短。
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 24) {
-                    slots(matching).frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
-                    OptionBank(group: group, matching: matching).frame(width: 260)
-                }
-                VStack(alignment: .leading, spacing: 16) {
-                    OptionBank(group: group, matching: matching)
-                    slots(matching)
-                }
+            if theme != nil {
+                computerMatching(matching)
+            } else {
+                nativeMatching(matching)
             }
         case .labelling(_, let options):
-            LabellingView(group: group, options: options)
+            if theme == nil { LabellingView(group: group, options: options) } else { ExamMatrix(group: group, options: options) }
+        }
+    }
+
+    /// 宽度足够时题目与选项并排，拖动距离更短。
+    private func nativeMatching(_ matching: QuestionGroup.Matching) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 24) {
+                slots(matching).frame(minWidth: 320, idealWidth: 320, maxWidth: .infinity, alignment: .leading)
+                OptionBank(group: group, matching: matching).frame(width: 260)
+            }
+            VStack(alignment: .leading, spacing: 16) {
+                OptionBank(group: group, matching: matching)
+                slots(matching)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func computerMatching(_ matching: QuestionGroup.Matching) -> some View {
+        let bank = ExamOptionBank(group: group, matching: matching)
+        if matching.headings, group.questions.allSatisfy({ $0.paragraph != nil }) {
+            // 空位在左侧文章的段落上方。
+            bank
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 40) {
+                    slots(matching).frame(minWidth: 380, idealWidth: 560, maxWidth: 720, alignment: .leading)
+                    bank.frame(minWidth: 200, idealWidth: 320, maxWidth: 420, alignment: .leading)
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: 24) {
+                    slots(matching)
+                    bank
+                }
+            }
         }
     }
 
     private func slots(_ matching: QuestionGroup.Matching) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let title = group.title { Text(title).font(.headline) }
-            BlocksView(blocks: matching.content) { OptionSlot(number: $0, group: group, matching: matching).id($0) }
+            if let title = group.title { AnnotatedText(title, anchor: "\(group.id)/title", style: .title) }
+            BlocksView(blocks: matching.content, anchor: "\(group.id)/content") { OptionSlot(number: $0, group: group, matching: matching).id($0) }
         }
     }
 }

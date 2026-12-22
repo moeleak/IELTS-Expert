@@ -3,7 +3,7 @@ import SwiftUI
 
 struct IntensiveScreen: View {
     @Environment(Navigator.self) private var navigator
-    @AppStorage("TextSize") private var textSize = 14.0
+    @AppStorage(TextSize.key) private var textSize = TextSize.standard
     @State var run: IntensiveRun
 
     var body: some View {
@@ -39,7 +39,7 @@ struct IntensiveScreen: View {
             ToolbarItem(placement: .navigation) {
                 Button("返回", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
             }
-            ToolbarItem { TextSizeMenu(size: $textSize) }
+            ToolbarItem { TextSizeButton() }
         }
     }
 

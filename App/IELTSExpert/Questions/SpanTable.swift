@@ -13,6 +13,7 @@ nonisolated struct SpanTableLayout: Layout {
 
     let columns: Int
     let rows: Int
+    var minimumColumnWidth: CGFloat = 44
 
     /// 依次放入尚未被占用的格子，规则与 HTML 相同。
     static func placements(for rows: [[Block.Cell]]) -> (cells: [[Placement]], columns: Int, rows: Int) {
@@ -52,7 +53,7 @@ nonisolated struct SpanTableLayout: Layout {
     }
 
     private func measure(_ subviews: Subviews, available: CGFloat) -> (widths: [CGFloat], heights: [CGFloat]) {
-        var ideal = [CGFloat](repeating: 44, count: columns)
+        var ideal = [CGFloat](repeating: minimumColumnWidth, count: columns)
         for subview in subviews where subview[Placement.self].columnSpan == 1 {
             let column = subview[Placement.self].column
             ideal[column] = max(ideal[column], subview.sizeThatFits(.unspecified).width)
@@ -92,23 +93,26 @@ nonisolated struct SpanTableLayout: Layout {
 }
 
 struct BlockTable<Blank: View>: View {
+    @Environment(\.examTheme) private var theme
     let table: Block.Table
+    let anchor: String
     let blank: (Int) -> Blank
 
     var body: some View {
         let grid = SpanTableLayout.placements(for: table.rows)
+        let line = theme.map { AnyShapeStyle($0[\.text]) } ?? AnyShapeStyle(.separator)
         SpanTableLayout(columns: grid.columns, rows: grid.rows) {
             ForEach(Array(table.rows.enumerated()), id: \.offset) { row, cells in
                 ForEach(Array(cells.enumerated()), id: \.offset) { column, cell in
-                    BlocksView(blocks: cell.blocks, blank: blank)
+                    BlocksView(blocks: cell.blocks, anchor: "\(anchor)/\(row).\(column)", isBold: cell.isHeader && theme != nil, blank: blank)
                         .padding(8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .background(cell.isHeader ? AnyShapeStyle(.quaternary.opacity(0.5)) : AnyShapeStyle(.clear))
-                        .overlay { if table.bordered { Rectangle().strokeBorder(.separator, lineWidth: 0.5) } }
+                        .background(cell.isHeader && theme == nil ? AnyShapeStyle(.quaternary.opacity(0.5)) : AnyShapeStyle(.clear))
+                        .overlay { if table.bordered { Rectangle().strokeBorder(line, lineWidth: 0.5) } }
                         .layoutValue(key: SpanTableLayout.Placement.self, value: grid.cells[row][column])
                 }
             }
         }
-        .overlay { if table.bordered { Rectangle().strokeBorder(.separator, lineWidth: 0.5) } }
+        .overlay { if table.bordered { Rectangle().strokeBorder(line, lineWidth: 0.5) } }
     }
 }

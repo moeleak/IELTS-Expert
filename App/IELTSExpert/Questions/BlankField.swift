@@ -4,11 +4,12 @@ import SwiftUI
 /// 填空题的输入框。复盘时显示对错和正确答案。
 struct BlankField: View {
     @Environment(ExamSession.self) private var session
+    @Environment(\.examTheme) private var theme
     @FocusState private var isFocused: Bool
     let number: Int
 
     var body: some View {
-        if session.isReview { AnswerBadge(number: number) } else { field }
+        if session.isReview { AnswerBadge(number: number) } else if theme != nil { ExamBlank(number: number) } else { field }
     }
 
     private var field: some View {
