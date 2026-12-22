@@ -47,13 +47,13 @@ struct LibraryView: View {
             }
             .width(min: 220, ideal: 340)
             TableColumn(section.partTitle, value: \.part) { Text($0.part == 0 ? "—" : "\($0.part)").monospacedDigit() }
-                .width(min: 44, ideal: 56, max: 80)
+                .width(min: 56, ideal: 56, max: 80)
             TableColumn(section == .writing ? "Category" : "Question Type", value: \.kindsLabel) { Text($0.kindsLabel).foregroundStyle(.secondary).lineLimit(1) }
                 .width(min: 80, ideal: 150)
             TableColumn("Average Accuracy", value: \.accuracy) { row in
                 Text(row.accuracy < 0 ? "—" : (row.accuracy / 100).formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
             }
-            .width(min: 70, ideal: 112, max: 130)
+            .width(min: 112, ideal: 112, max: 130)
             TableColumn("Status", value: \.status) { StatusLabel(row: $0) }
                 .width(min: 80, ideal: 110)
             if library.isStreaming, section.usesExams {
@@ -103,7 +103,8 @@ struct LibraryView: View {
                 Divider()
                 Button("Clear Filters") { filter.clear() }.disabled(!filter.isActive)
             } label: {
-                Label("Filter", systemImage: filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                // Without a circle around it, because that makes the lines smaller than the icons next to it.
+                Label("Filter", systemImage: "line.3.horizontal.decrease").foregroundStyle(filter.isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
             }
             .help("Filter")
             Button("Start", systemImage: "play.fill") { if let selection { open(selection) } }

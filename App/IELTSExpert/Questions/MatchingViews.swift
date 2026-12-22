@@ -37,7 +37,7 @@ struct OptionSlot: View {
         .menuStyle(.button)
         .buttonStyle(.bordered)
         .tint(isTargeted ? .accentColor : nil)
-        .frame(minWidth: 90, maxWidth: 260, alignment: .leading)
+        .frame(maxWidth: 260, alignment: .leading)
         .fixedSize(horizontal: true, vertical: false)
         .overlay { if session.current == number || isTargeted { RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 1.5) } }
         .dropDestination(for: String.self) { items, _ in
