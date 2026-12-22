@@ -1,0 +1,57 @@
+import IELTSPackKit
+import SwiftUI
+
+/// 复盘时右侧的解析。
+struct ExplanationPanel: View {
+    @Environment(ExamSession.self) private var session
+    let run: ExamRun
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if run.showsScore, let grade = session.grade { score(grade) }
+                if let number = session.current, let question = session.question(number), session.isReview {
+                    detail(question)
+                } else {
+                    ContentUnavailableView("选择一道题", systemImage: "text.magnifyingglass", description: Text("点题号查看解析。"))
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func score(_ grade: UnitGrade) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(grade.correct) / \(grade.total)").font(.largeTitle.bold().monospacedDigit()).accessibilityIdentifier("score")
+            Text("用时 \(session.elapsed.clock)").foregroundStyle(.secondary)
+            if let band = run.band {
+                Text("估算分数段 \(band.formatted(.number.precision(.fractionLength(1))))").font(.headline)
+                Text("按公开的常用换算表估算，仅供参考。").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func detail(_ question: Question) -> some View {
+        Divider()
+        VStack(alignment: .leading, spacing: 8) {
+            Text("第 \(question.number) 题").font(.headline)
+            AnswerBadge(number: question.number)
+            if question.evidenceRange != nil {
+                Button("定位原文", systemImage: "text.viewfinder") { run.locate(question) }
+                    .accessibilityIdentifier("locate")
+            }
+        }
+        if question.explanations.isEmpty { Text("这道题没有解析。").foregroundStyle(.secondary) }
+        ForEach(Array(question.explanations.enumerated()), id: \.offset) { _, explanation in
+            VStack(alignment: .leading, spacing: 4) {
+                Label(explanation.kind.label, systemImage: explanation.kind.symbol).font(.caption.bold()).foregroundStyle(explanation.kind.tint)
+                Text(explanation.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(explanation.kind.tint.opacity(0.08), in: .rect(cornerRadius: 8))
+        }
+    }
+}

@@ -1,0 +1,50 @@
+import Foundation
+
+/// 听写结果：把输入与原句逐词对齐。
+nonisolated enum Dictation {
+    enum State: Equatable { case correct, missed, extra }
+
+    struct Word: Equatable {
+        var text: String
+        var state: State
+    }
+
+    static func compare(_ input: String, with reference: String) -> [Word] {
+        let expected = words(in: reference)
+        let typed = words(in: input)
+        let difference = typed.map(key).difference(from: expected.map(key))
+        var missed: Set<Int> = []
+        var extra: Set<Int> = []
+        for change in difference {
+            switch change {
+            case .remove(let offset, _, _): missed.insert(offset)
+            case .insert(let offset, _, _): extra.insert(offset)
+            }
+        }
+        var result: [Word] = []
+        var (i, j) = (0, 0)
+        while i < expected.count || j < typed.count {
+            if i < expected.count, missed.contains(i) {
+                result.append(Word(text: expected[i], state: .missed))
+                i += 1
+            } else if j < typed.count, extra.contains(j) {
+                result.append(Word(text: typed[j], state: .extra))
+                j += 1
+            } else {
+                result.append(Word(text: expected[i], state: .correct))
+                i += 1
+                j += 1
+            }
+        }
+        return result
+    }
+
+    private static func words(in text: String) -> [String] {
+        text.split(whereSeparator: \.isWhitespace).map(String.init).filter { !key($0).isEmpty }
+    }
+
+    /// 比较时忽略大小写、标点和弯直引号。
+    private static func key(_ word: String) -> String {
+        word.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+}

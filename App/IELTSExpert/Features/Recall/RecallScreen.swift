@@ -1,0 +1,77 @@
+import IELTSPackKit
+import SwiftUI
+
+struct RecallScreen: View {
+    /// 遮住一种语言，用另一种语言回忆。
+    enum Cover: String, CaseIterable {
+        case none, english, chinese
+
+        var label: String {
+            switch self {
+            case .none: "中英对照"
+            case .english: "遮住英文"
+            case .chinese: "遮住中文"
+            }
+        }
+    }
+
+    @Environment(Navigator.self) private var navigator
+    @AppStorage("TextSize") private var textSize = 14.0
+    @State private var cover: Cover = .none
+    @State private var revealed: Set<String> = []
+    let document: RecallDocument
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 24) {
+                ForEach(Array(document.sections.enumerated()), id: \.offset) { index, section in
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let title = section.title { Text(title).font(.system(size: textSize + 4, weight: .bold)) }
+                        ForEach(Array(section.entries.enumerated()), id: \.offset) { row, entry in self.entry(entry, id: "\(index)-\(row)") }
+                    }
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: 820)
+            .frame(maxWidth: .infinity)
+        }
+        .background(.background)
+        .font(.system(size: textSize))
+        .navigationTitle(document.title)
+        .navigationSubtitle(document.titleZh ?? "机经回忆")
+        .onChange(of: cover) { revealed = [] }
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button("返回", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
+            }
+            ToolbarItemGroup {
+                Picker("显示", selection: $cover) { ForEach(Cover.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    .pickerStyle(.segmented)
+                TextSizeMenu(size: $textSize)
+            }
+        }
+    }
+
+    private func entry(_ entry: RecallDocument.Entry, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let english = entry.english { line(english, isCovered: cover == .english, id: id) }
+            if let chinese = entry.chinese { line(chinese, isCovered: cover == .chinese, id: id).foregroundStyle(.secondary) }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.3), in: .rect(cornerRadius: 10))
+    }
+
+    @ViewBuilder
+    private func line(_ text: String, isCovered: Bool, id: String) -> some View {
+        if isCovered, !revealed.contains(id) {
+            Button { revealed.insert(id) } label: {
+                Text(text).hidden().overlay { RoundedRectangle(cornerRadius: 5).fill(.quaternary).overlay { Text("点击显示").font(.caption).foregroundStyle(.secondary) } }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("已遮住，点击显示")
+        } else {
+            Text(text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}

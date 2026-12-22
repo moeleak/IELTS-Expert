@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f8dfd"/><stop offset="1" stop-color="#2a45c9"/></linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9eefb"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="16"/></filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <path d="M512 330 C450 280 350 268 262 284 V696 C350 680 450 692 512 742 C574 692 674 680 762 696 V284 C674 268 574 280 512 330 Z" transform="translate(0 18)" fill="#0b1a5c" fill-opacity="0.4" filter="url(#shadow)"/>
+  <path d="M512 330 C450 280 350 268 262 284 V696 C350 680 450 692 512 742 C574 692 674 680 762 696 V284 C674 268 574 280 512 330 Z" fill="url(#page)"/>
+  <path d="M512 330 V742" stroke="#b9c6ea" stroke-width="8"/>
+  <g fill="none" stroke-linecap="round" stroke-width="22">
+    <path d="M318 382 C368 378 418 386 458 406" stroke="#9fb1e2"/>
+    <path d="M318 462 C368 458 418 466 458 486" stroke="#ffc83d" stroke-width="30"/>
+    <path d="M318 542 C368 538 418 546 458 566" stroke="#9fb1e2"/>
+    <path d="M318 622 C350 619 382 622 412 632" stroke="#9fb1e2"/>
+  </g>
+  <path d="M566 520 L622 578 L716 440" fill="none" stroke="#25b26b" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

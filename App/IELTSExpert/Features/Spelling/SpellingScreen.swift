@@ -1,0 +1,182 @@
+import IELTSPackKit
+import Observation
+import SwiftUI
+
+@Observable
+final class SpellingRun {
+    let title: String
+    private(set) var drill: SpellingDrill
+    private(set) var audioError: String?
+    var input = ""
+
+    @ObservationIgnored private let reader: PackReader
+    @ObservationIgnored private let store: RecordStore
+    @ObservationIgnored private var player: AudioPlayer?
+
+    init(title: String, entries: [SpellingDrill.Entry], reader: PackReader, store: RecordStore) {
+        self.title = title
+        self.reader = reader
+        self.store = store
+        drill = SpellingDrill(entries)
+    }
+
+    /// 所有拼错过且尚未拼对的词。
+    static func mistakes(reader: PackReader, store: RecordStore) async throws -> SpellingRun {
+        var entries: [SpellingDrill.Entry] = []
+        for (unitID, items) in store.spellingMistakes().sorted(by: { $0.key < $1.key }) {
+            entries += try await reader.spelling(unitID).items.filter { items.contains($0.id) }.map { .init(unitID: unitID, item: $0) }
+        }
+        return SpellingRun(title: "重练错词", entries: entries, reader: reader, store: store)
+    }
+
+    var audioPaths: [String] { drill.queue.flatMap { [$0.item.sentenceAudio, $0.item.wordAudio].compactMap { $0 } } }
+
+    /// 回车：先检查，再进入下一个。
+    func confirm() {
+        guard let current = drill.current else { return }
+        if drill.feedback != nil {
+            drill.advance()
+            input = ""
+        } else if !input.trimmingCharacters(in: .whitespaces).isEmpty, let isCorrect = drill.check(input) {
+            store.recordSpelling(unitID: current.unitID, itemID: current.item.id, isCorrect: isCorrect)
+        }
+    }
+
+    func reveal() {
+        guard let current = drill.current, drill.feedback == nil else { return }
+        _ = drill.check("")
+        store.recordSpelling(unitID: current.unitID, itemID: current.item.id, isCorrect: false)
+    }
+
+    func play(_ path: String?) async {
+        player?.pause()
+        guard let path else { return }
+        do {
+            let next = try AudioPlayer(tracks: [.init(data: try await reader.data(at: path), path: path)])
+            guard !Task.isCancelled else { return }
+            player = next
+            next.play()
+            audioError = nil
+        } catch { audioError = "音频无法播放：\(error.localizedDescription)" }
+    }
+
+    func stop() { player?.pause() }
+}
+
+struct SpellingScreen: View {
+    @Environment(Navigator.self) private var navigator
+    @Environment(LibraryModel.self) private var library
+    @FocusState private var isFocused: Bool
+    @State var run: SpellingRun
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ProgressView(value: Double(run.drill.finishedCount), total: Double(max(run.drill.total, 1)))
+                .padding(.horizontal, 24).padding(.top, 16)
+                .accessibilityLabel("进度")
+            Group {
+                if let entry = run.drill.current { card(entry) } else { summary }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(.background)
+        .navigationTitle(run.title)
+        .navigationSubtitle("\(run.drill.finishedCount) / \(run.drill.total)")
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button("返回", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
+            }
+        }
+        // 在线版先把整组音频取到本机，后面切换时不用等。
+        .task { try? await library.prepare(run.audioPaths) { _ in } }
+        .onDisappear { run.stop() }
+    }
+
+    private func card(_ entry: SpellingDrill.Entry) -> some View {
+        let item = entry.item
+        return VStack(spacing: 24) {
+            HStack(spacing: 12) {
+                Button("播放句子", systemImage: "speaker.wave.2") { Task { await run.play(item.sentenceAudio) } }
+                    .keyboardShortcut("r")
+                    .disabled(item.sentenceAudio == nil)
+                Button("播放单词", systemImage: "textformat.abc") { Task { await run.play(item.wordAudio) } }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                    .disabled(item.wordAudio == nil)
+            }
+            InlineFlow(inlines: [.text(item.prefix), .blank(0), .text(item.suffix)], centered: true) { _ in field }
+                .font(.title2)
+            if let translation = item.translation { Text(translation).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            feedback(item)
+            if let error = run.audioError { Text(error).font(.caption).foregroundStyle(.red) }
+        }
+        .padding(32)
+        .frame(maxWidth: 680)
+        .task(id: run.drill.queue.map(\.id)) {
+            isFocused = true
+            await run.play(item.sentenceAudio)
+        }
+    }
+
+    private var field: some View {
+        TextField("", text: $run.input)
+            .textFieldStyle(.plain)
+            .multilineTextAlignment(.center)
+            .autocorrectionDisabled()
+            .focused($isFocused)
+            .frame(width: 220)
+            .padding(.vertical, 4)
+            .overlay(alignment: .bottom) { Rectangle().frame(height: 2).foregroundStyle(underline) }
+            .onSubmit {
+                run.confirm()
+                isFocused = true
+            }
+            .accessibilityLabel("输入单词")
+            .accessibilityIdentifier("spelling-field")
+    }
+
+    private var underline: Color {
+        switch run.drill.feedback {
+        case nil: .accentColor
+        case .correct: .green
+        case .wrong: .red
+        }
+    }
+
+    @ViewBuilder
+    private func feedback(_ item: SpellingSet.Item) -> some View {
+        VStack(spacing: 12) {
+            switch run.drill.feedback {
+            case nil:
+                HStack {
+                    Button("看答案") { run.reveal() }
+                    Button("检查") { run.confirm() }.buttonStyle(.borderedProminent)
+                }
+            case .correct:
+                Label("正确", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.title3)
+                meaning(item)
+                Button("继续") { run.confirm() }.buttonStyle(.borderedProminent)
+            case .wrong:
+                Text(item.answers.joined(separator: " / ")).font(.title2.bold()).foregroundStyle(.green).textSelection(.enabled)
+                meaning(item)
+                Text("稍后会再次出现").font(.caption).foregroundStyle(.secondary)
+                Button("继续") { run.confirm() }.buttonStyle(.borderedProminent)
+            }
+        }
+        .frame(minHeight: 140, alignment: .top)
+    }
+
+    @ViewBuilder
+    private func meaning(_ item: SpellingSet.Item) -> some View {
+        if let meaning = item.meaning { Text(meaning).foregroundStyle(.secondary) }
+    }
+
+    private var summary: some View {
+        ContentUnavailableView {
+            Label(run.drill.total == 0 ? "没有需要重练的词" : "全部拼对了", systemImage: "checkmark.seal")
+        } description: {
+            if run.drill.total > 0 { Text("共 \(run.drill.total) 个词，\(run.drill.firstTryCount) 个一次拼对。") }
+        } actions: {
+            Button("返回") { navigator.close() }.buttonStyle(.borderedProminent)
+        }
+    }
+}

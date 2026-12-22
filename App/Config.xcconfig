@@ -1,0 +1,10 @@
+// App 版本。发布前在这里修改，GitHub Release 的标签为 v<版本>。
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+
+// 存储桶的公开 HTTPS 地址（目录，内含 latest.json）。
+// xcconfig 会把 “//” 当作注释，因此写成 https:/$()/bucket.example.com/ielts
+PACK_BASE_URL =
+
+// 检测更新用的公开仓库，例如 owner/repo。
+GITHUB_REPOSITORY = moeleak/IELTS-Expert

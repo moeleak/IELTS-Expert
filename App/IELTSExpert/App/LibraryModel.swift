@@ -1,0 +1,193 @@
+import Foundation
+import IELTSPackKit
+import Observation
+
+/// 已打开的题库及其目录。
+struct LibraryContent {
+    let reader: PackReader
+    let catalog: Catalog
+    let exams: [String: ExamSummary]
+    let writing: [String: WritingSummary]
+
+    var packID: String { reader.manifest.packID }
+    var remote: RemotePackSource? { reader.source as? RemotePackSource }
+
+    init(reader: PackReader) async throws {
+        self.reader = reader
+        catalog = try await reader.catalog()
+        exams = Dictionary(uniqueKeysWithValues: catalog.exams.map { ($0.id, $0) })
+        writing = Dictionary(uniqueKeysWithValues: catalog.writing.map { ($0.id, $0) })
+    }
+}
+
+/// 决定从哪里打开题库，并负责在线版的下载。
+@Observable
+final class LibraryModel {
+    enum Phase {
+        case opening
+        case failed(String)
+        case ready(LibraryContent)
+    }
+
+    enum FullDownload: Equatable {
+        case idle
+        case running(DownloadProgress)
+        case paused(message: String?)
+    }
+
+    private(set) var phase: Phase = .opening
+    private(set) var fullDownload: FullDownload = .idle
+    /// 在线版中内容已全部在本机的单元。
+    private(set) var downloadedUnits: Set<String> = []
+    private(set) var downloadedBytes: UInt64 = 0
+    private(set) var missingBytes: UInt64 = 0
+
+    let online: PackLibrary?
+    private var downloadTask: Task<Void, Never>?
+
+    var content: LibraryContent? { if case .ready(let content) = phase { content } else { nil } }
+    /// 只有从存储桶读取、尚未全部下载时才为 true。
+    var isStreaming: Bool { content?.remote != nil && missingBytes > 0 }
+    /// 用户自己打开的本地题库包，优先于内置或在线题库。
+    private(set) var customPack: URL?
+    var isChoosingPack = false
+    var alert: String?
+
+    init() {
+        online = AppConfiguration.isOfflineEdition ? nil : AppConfiguration.packBaseURL.map {
+            PackLibrary(base: $0, directory: AppConfiguration.packDirectory, appVersion: AppConfiguration.version)
+        }
+        customPack = Self.savedCustomPack()
+    }
+
+    // MARK: 打开
+
+    func open() async {
+        phase = .opening
+        do {
+            if let customPack, FileManager.default.fileExists(atPath: customPack.path) {
+                try await show(PackReader(contentsOf: customPack))
+            } else if let bundled = AppConfiguration.bundledPack {
+                try await show(PackReader(contentsOf: bundled))
+            } else if let online {
+                try await show(online.open())
+            } else {
+                phase = .failed("没有可用的题库。请从菜单“文件 → 打开题库包…”选择一个 .ieltspack 文件。")
+            }
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
+    }
+
+    func openCustomPack(_ url: URL) async {
+        do {
+            let reader = try await PackReader(contentsOf: url)
+            try await show(reader)
+            customPack = url
+            UserDefaults.standard.set(try? url.bookmarkData(), forKey: "CustomPack")
+        } catch {
+            // 正在使用的题库不受影响。
+            if content == nil { phase = .failed(error.localizedDescription) }
+            alert = "无法打开“\(url.lastPathComponent)”：\(error.localizedDescription)"
+        }
+    }
+
+    func useDefaultPack() async {
+        customPack = nil
+        UserDefaults.standard.removeObject(forKey: "CustomPack")
+        await open()
+    }
+
+    func install(_ release: PackRelease) async throws {
+        guard let online else { return }
+        pauseFullDownload()
+        try await show(online.install(release))
+    }
+
+    private func show(_ reader: PackReader) async throws {
+        let content = try await LibraryContent(reader: reader)
+        phase = .ready(content)
+        fullDownload = .idle
+        await refreshDownloads()
+    }
+
+    private static func savedCustomPack() -> URL? {
+        #if DEBUG
+        if let path = UserDefaults.standard.string(forKey: "PackPath") { return URL(fileURLWithPath: path) }
+        #endif
+        guard let data = UserDefaults.standard.data(forKey: "CustomPack") else { return nil }
+        var stale = false
+        return try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)
+    }
+
+    // MARK: 下载
+
+    /// 在线版先把需要的内容取到本机；离线版立即返回。
+    func prepare(_ paths: [String], progress: @escaping @Sendable (DownloadProgress) -> Void) async throws {
+        guard let remote = content?.remote else { return }
+        try await remote.prepare(paths, progress: progress)
+        await refreshDownloads()
+    }
+
+    func paths(forExam id: String) -> [String] {
+        guard let summary = content?.exams[id] else { return [] }
+        return [PackPath.exam(id)] + (summary.subject == .listening ? [PackPath.transcript(id)] : []) + summary.media
+    }
+
+    func startFullDownload() {
+        guard let remote = content?.remote, downloadTask == nil else { return }
+        if let free = freeSpace, free < missingBytes + (500 << 20) {
+            fullDownload = .paused(message: "磁盘空间不足：还需下载 \(missingBytes.formattedSize)，可用 \(free.formattedSize)。")
+            return
+        }
+        fullDownload = .running(DownloadProgress(received: 0, total: missingBytes))
+        downloadTask = Task {
+            do {
+                try await remote.downloadAll { progress in
+                    Task { @MainActor in
+                        guard case .running(let shown) = self.fullDownload, progress.received > shown.received else { return }
+                        self.fullDownload = .running(progress)
+                    }
+                }
+                fullDownload = .idle
+            } catch is CancellationError {
+                fullDownload = .paused(message: nil)
+            } catch {
+                fullDownload = .paused(message: error.localizedDescription)
+            }
+            downloadTask = nil
+            await refreshDownloads()
+        }
+    }
+
+    func pauseFullDownload() { downloadTask?.cancel() }
+
+    func clearDownloads() async {
+        guard let online else { return }
+        pauseFullDownload()
+        await downloadTask?.value
+        await online.clear()
+        await open()
+    }
+
+    private var freeSpace: UInt64? {
+        let values = try? AppConfiguration.supportDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return values?.volumeAvailableCapacityForImportantUsage.map { UInt64(max(0, $0)) }
+    }
+
+    private func refreshDownloads() async {
+        guard let content, let remote = content.remote else {
+            downloadedUnits = []
+            missingBytes = 0
+            return
+        }
+        let groups = Dictionary(uniqueKeysWithValues: content.catalog.exams.map { ($0.id, paths(forExam: $0.id)) })
+        downloadedUnits = await remote.available(among: groups)
+        downloadedBytes = await remote.downloadedBytes
+        missingBytes = await remote.missingBytes
+    }
+}
+
+extension UInt64 {
+    var formattedSize: String { Int64(clamping: self).formatted(.byteCount(style: .file)) }
+}

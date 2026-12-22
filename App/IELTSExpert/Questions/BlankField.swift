@@ -1,0 +1,65 @@
+import IELTSPackKit
+import SwiftUI
+
+/// 填空题的输入框。复盘时显示对错和正确答案。
+struct BlankField: View {
+    @Environment(ExamSession.self) private var session
+    @FocusState private var isFocused: Bool
+    let number: Int
+
+    var body: some View {
+        if session.isReview { AnswerBadge(number: number) } else { field }
+    }
+
+    private var field: some View {
+        TextField("\(number)", text: Binding(get: { session.responses[number] ?? "" }, set: { session.respond(number, $0) }))
+            .textFieldStyle(.plain)
+            .multilineTextAlignment(.center)
+            .autocorrectionDisabled()
+            .focused($isFocused)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .frame(width: 150)
+            .background(.background, in: .rect(cornerRadius: 6))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: isFocused ? 2 : 1)
+            }
+            .onSubmit { session.move(by: 1) }
+            .onChange(of: isFocused) { if isFocused { session.current = number } }
+            .onChange(of: session.focusRequest) { _, request in if request.number == number { isFocused = true } }
+            .accessibilityLabel("第 \(number) 题")
+            .accessibilityIdentifier("blank-\(number)")
+    }
+}
+
+/// 复盘时替代输入框：你的答案，答错时附正确答案。
+struct AnswerBadge: View {
+    @Environment(ExamSession.self) private var session
+    let number: Int
+
+    var body: some View {
+        let isCorrect = session.grade?.results[number] ?? false
+        let response = session.responses[number] ?? ""
+        Button { session.current = number } label: {
+            HStack(spacing: 6) {
+                Text("\(number)").font(.caption.monospacedDigit().bold()).foregroundStyle(.secondary)
+                if response.isEmpty {
+                    Text("未作答").foregroundStyle(.secondary)
+                } else {
+                    Text(response).strikethrough(!isCorrect).foregroundStyle(isCorrect ? .green : .red)
+                }
+                if !isCorrect, let question = session.question(number) {
+                    Text(question.answers.joined(separator: " / ")).bold().foregroundStyle(.green)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background((isCorrect ? Color.green : .red).opacity(0.12), in: .rect(cornerRadius: 6))
+            .overlay { if session.current == number { RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 1.5) } }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("answer-\(number)")
+        .accessibilityLabel("第 \(number) 题，\(isCorrect ? "正确" : "错误")")
+    }
+}
