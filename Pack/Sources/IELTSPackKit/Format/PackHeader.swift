@@ -1,12 +1,12 @@
 import Foundation
 
-/// 文件开头固定 64 字节，全部为小端序。布局见 Pack/FORMAT.md。
+/// The first 64 bytes of the file, all little-endian. See Pack/FORMAT.md for the layout.
 public struct PackHeader: Equatable, Sendable {
     public static let size = 64
     public static let magic = Data("IELTSPAK".utf8)
     public static let currentMajor: UInt16 = 1
     public static let currentMinor: UInt16 = 0
-    /// 索引只含路径和偏移，远小于此值；更大说明文件头已损坏。
+    /// The index only holds paths and offsets and is far smaller than this; a larger value means the header is damaged.
     static let maximumIndexLength: UInt64 = 64 << 20
 
     public var major: UInt16 = Self.currentMajor
@@ -17,7 +17,7 @@ public struct PackHeader: Equatable, Sendable {
     public var fileLength: UInt64
     public var indexCRC: UInt32
     public var entryCount: UInt32
-    /// 从这里到文件尾依次是 catalog、manifest 和索引，在线版一次请求即可取回。
+    /// From here to the end come the catalog, manifest and index, which the online edition fetches in one request.
     public var tailOffset: UInt64
 
     func encoded() -> Data {
@@ -53,7 +53,7 @@ public struct PackHeader: Equatable, Sendable {
         _ = try reader.bytes(Self.magic.count)
         major = try reader.integer()
         minor = try reader.integer()
-        // 先判断版本：不兼容的新格式可能连头部布局都不同，不应报成“损坏”。
+        // Check the version first: an incompatible format may have a different header, which must not be reported as damage.
         guard major == Self.currentMajor else { throw PackError.unsupportedVersion(major: Int(major), minor: Int(minor)) }
         flags = try reader.integer()
         indexOffset = try reader.integer()

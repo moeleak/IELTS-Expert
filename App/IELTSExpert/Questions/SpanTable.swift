@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 支持跨行跨列的表格布局。`Grid` 不支持跨行，因此自行计算。
+/// A table layout with row and column spans. `Grid` doesn't support row spans, so this computes them.
 nonisolated struct SpanTableLayout: Layout {
     nonisolated struct Placement: LayoutValueKey, Equatable {
         static let defaultValue = Placement(row: 0, column: 0, rowSpan: 1, columnSpan: 1)
@@ -15,7 +15,7 @@ nonisolated struct SpanTableLayout: Layout {
     let rows: Int
     var minimumColumnWidth: CGFloat = 44
 
-    /// 依次放入尚未被占用的格子，规则与 HTML 相同。
+    /// Fills the next free cell, following the same rules as HTML.
     static func placements(for rows: [[Block.Cell]]) -> (cells: [[Placement]], columns: Int, rows: Int) {
         var occupied: Set<SIMD2<Int>> = []
         var columns = 0
@@ -33,7 +33,7 @@ nonisolated struct SpanTableLayout: Layout {
         return (cells, columns, rows.count)
     }
 
-    /// 窄列保持理想宽度，其余列平分剩余空间。
+    /// Narrow columns keep their ideal width; the others share what is left.
     static func distribute(_ ideal: [CGFloat], available: CGFloat) -> [CGFloat] {
         guard ideal.reduce(0, +) > available else { return ideal }
         var widths = ideal

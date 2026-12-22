@@ -1,10 +1,10 @@
 import Foundation
 
-/// 题库包的字节来源：本地文件或存储桶。
+/// Where the bytes of a pack come from: a local file or the bucket.
 public protocol PackSource: Sendable {
     func length() async throws -> UInt64
     func read(_ range: Range<UInt64>) async throws -> Data
-    /// 读取一个条目并校验 CRC。
+    /// Reads an entry and checks its CRC.
     func load(_ entry: PackEntry) async throws -> Data
 }
 

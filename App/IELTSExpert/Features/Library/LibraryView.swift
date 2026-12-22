@@ -123,7 +123,7 @@ struct LibraryView: View {
         }
     }
 
-    // MARK: 数据
+    // MARK: Data
 
     private var rows: [LibraryRow] {
         switch section {
@@ -144,7 +144,7 @@ struct LibraryView: View {
     }
 
     private var examRows: [LibraryRow] {
-        // 作答按时间倒序，每套只看最近一次。
+        // Attempts are sorted newest first; only the latest of each unit counts.
         var latest: [String: Attempt] = [:]
         for attempt in attempts where attempt.packID == content.packID && !attempt.isMock {
             for id in attempt.unitIDs where latest[id] == nil { latest[id] = attempt }

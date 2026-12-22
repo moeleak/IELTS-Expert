@@ -1,8 +1,8 @@
 import Foundation
 import IELTSPackKit
 
-/// 一段可批注的文字：拼好的字符串、各部分的样式，以及填空位。
-/// 每个填空位在字符串中占一个字符，批注的范围不会因为作答而变化。
+/// A piece of annotatable text: the joined string, the style of its runs, and its blanks.
+/// Each blank takes one character, so annotation ranges don't change when questions are answered.
 nonisolated struct TextContent: Equatable, Sendable {
     nonisolated struct Run: Equatable, Sendable {
         var range: NSRange
@@ -36,7 +36,7 @@ nonisolated struct TextContent: Equatable, Sendable {
 
     var length: Int { text.utf16.count }
 
-    /// 选中的原文，填空位写成下划线。
+    /// The selected text, with blanks written as underscores.
     func quote(_ range: NSRange) -> String {
         let whole = text as NSString
         return whole.substring(with: NSIntersectionRange(range, NSRange(location: 0, length: whole.length)))

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 侧边栏底部：更新提示和整包下载进度。
+/// The bottom of the sidebar: update notices and download progress.
 struct SidebarStatus: View {
     @Environment(LibraryModel.self) private var library
     @Environment(UpdateModel.self) private var updates
@@ -118,7 +118,7 @@ private struct UpdateDetails: View {
     }
 }
 
-/// 从菜单手动检查时的结果。
+/// The result of a manual check from the menu.
 enum UpdateAlert {
     static func check(_ updates: UpdateModel, installedPack: String?) async {
         let alert = NSAlert()

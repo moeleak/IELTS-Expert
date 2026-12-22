@@ -2,28 +2,28 @@ import Foundation
 import IELTSPackKit
 import Observation
 
-/// 一次作答或复盘的状态。一套练习有一个单元，模考有三到四个；题号在整场考试中唯一。
+/// The state of an attempt or review. A practice has one unit, a mock exam three or four; question numbers are unique across the exam.
 @Observable
 final class ExamSession {
     let units: [ExamUnit]
     let isMock: Bool
-    /// 听力模考的时限要等音频载入后才知道。
+    /// The limit of a listening mock exam is known only after its audio is loaded.
     var timeLimit: TimeInterval?
 
     private(set) var responses: [Int: String]
     private(set) var flagged: Set<Int>
     private(set) var elapsed: TimeInterval
-    /// 交卷后才有值，此时界面进入复盘状态。
+    /// Set after submitting, when the screen switches to review.
     private(set) var grade: UnitGrade?
 
     private(set) var unitIndex = 0
-    /// 当前题号，决定题号条的选中项和复盘面板的内容。
+    /// The current question; determines the selected number and what the explanation panel shows.
     var current: Int?
-    /// 机考界面中点选、等待放入空位的选项。
+    /// In the exam style, the option that was clicked and waits to be placed in a gap.
     var picked: OptionPayload?
-    /// 每次请求滚动并聚焦到某题时递增，同一题也能重复触发。
+    /// Incremented on every request to scroll to and focus a question, so that the same question can be requested again.
     private(set) var focusRequest = FocusRequest(number: nil, serial: 0)
-    /// 复盘时要在原文中高亮的句子。
+    /// The sentences to highlight in the text during review.
     private(set) var evidence: EvidenceRequest?
 
     struct FocusRequest: Equatable {
@@ -56,7 +56,7 @@ final class ExamSession {
 
     func question(_ number: Int) -> Question? { units.lazy.flatMap(\.questions).first { $0.number == number } }
 
-    // MARK: 作答
+    // MARK: Answering
 
     func respond(_ number: Int, _ answer: String?) {
         guard !isReview else { return }
@@ -64,7 +64,7 @@ final class ExamSession {
         if let answer, !answer.isEmpty { responses[number] = answer } else { responses[number] = nil }
     }
 
-    /// 把选项放进空位。不可重复使用时，原先占用它的空位会被清空。
+    /// Puts an option into a gap. If it can be used only once, the gap that held it is cleared.
     func place(_ label: String, at number: Int, in group: QuestionGroup, reusable: Bool) {
         guard !isReview else { return }
         if !reusable {
@@ -73,7 +73,7 @@ final class ExamSession {
         respond(number, label)
     }
 
-    /// 放入拖来或点选的选项；从别的空位拖来时，把原空位清空。
+    /// Places a dragged or picked option; when it comes from another gap, that gap is cleared.
     func place(_ payload: OptionPayload, at number: Int, in group: QuestionGroup, reusable: Bool) -> Bool {
         guard !isReview, payload.groupID == group.id else { return false }
         if let source = payload.source, source != number { responses[source] = nil }
@@ -84,7 +84,7 @@ final class ExamSession {
 
     func chosenLabels(in group: QuestionGroup) -> Set<String> { Set(group.questions.compactMap { responses[$0.number] }) }
 
-    /// 多选题：已选则取消；选满后再点不生效。
+    /// Multiple choice: clears a chosen option; does nothing once the maximum is chosen.
     func toggle(_ label: String, in group: QuestionGroup) {
         guard !isReview else { return }
         if let chosen = group.questions.first(where: { responses[$0.number] == label }) {
@@ -99,7 +99,7 @@ final class ExamSession {
         flagged.formSymmetricDifference([number])
     }
 
-    // MARK: 导航
+    // MARK: Navigation
 
     func go(to number: Int) {
         guard let index = units.firstIndex(where: { $0.questions.contains { $0.number == number } }) else { return }
@@ -122,7 +122,7 @@ final class ExamSession {
         go(to: numbers[index + offset])
     }
 
-    /// 机考的前后箭头：按题号导航的格子移动，多选题只算一步。
+    /// The arrows of the exam style move between the cells of the navigation, so a multiple-choice question is one step.
     func step(by offset: Int) {
         if let target = marker(at: offset) { go(to: target.id) }
     }
@@ -144,9 +144,9 @@ final class ExamSession {
         evidence = EvidenceRequest(range: range, serial: (evidence?.serial ?? 0) + 1)
     }
 
-    // MARK: 计时与交卷
+    // MARK: Timing and submission
 
-    /// 返回 true 表示时间已到。
+    /// Returns true when time is up.
     func advance(by seconds: TimeInterval) -> Bool {
         guard !isReview else { return false }
         elapsed += seconds

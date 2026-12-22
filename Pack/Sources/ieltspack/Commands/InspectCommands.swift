@@ -22,7 +22,7 @@ enum ExtractCommand {
     }
 }
 
-/// 校验每个条目的 CRC，解码全部 JSON，并检查相互引用。
+/// Checks the CRC of every entry, decodes all JSON and verifies references.
 enum VerifyCommand {
     static func run(_ arguments: inout Arguments) async throws {
         let reader = try await PackReader(contentsOf: URL(fileURLWithPath: try arguments.required("题库包")))
@@ -69,7 +69,7 @@ enum VerifyCommand {
                     problems.append("\(unit.title) 第 \(question.number) 题段落位置无效")
                 }
             }
-            // 用标准答案自测，应得满分。
+            // Grading the correct answers must give full marks.
             let key = Dictionary(uniqueKeysWithValues: unit.questions.map { ($0.number, $0.answers.first ?? "") })
             let grade = Grader.grade(unit.groups, responses: key)
             if grade.correct != unit.questions.count { problems.append("\(unit.title) 用标准答案判分只得 \(grade.correct)/\(unit.questions.count)") }

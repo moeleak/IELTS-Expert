@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 填空题的输入框。复盘时显示对错和正确答案。
+/// The text field of a blank. Shows the result and the correct answer during review.
 struct BlankField: View {
     @Environment(ExamSession.self) private var session
     @Environment(\.examTheme) private var theme
@@ -34,7 +34,7 @@ struct BlankField: View {
     }
 }
 
-/// 复盘时替代输入框：你的答案，答错时附正确答案。
+/// Replaces the field during review: the user's answer, plus the correct one when it is wrong.
 struct AnswerBadge: View {
     @Environment(ExamSession.self) private var session
     let number: Int

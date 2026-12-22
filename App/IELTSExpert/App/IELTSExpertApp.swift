@@ -25,7 +25,7 @@ struct IELTSExpertApp: App {
                 switch container {
                 case .success(let container): RootView().modelContainer(container)
                 case .failure(let error):
-                    // 不自动重建，避免清掉用户的记录。
+                    // Never recreate the store automatically, so that the user's records are not wiped.
                     ContentUnavailableView(
                         "无法打开做题记录", systemImage: "externaldrive.badge.exclamationmark",
                         description: Text("\(error.localizedDescription)\n记录位于 \(AppConfiguration.supportDirectory.path)"))

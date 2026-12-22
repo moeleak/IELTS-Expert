@@ -4,13 +4,13 @@ import FoundationNetworking
 #endif
 
 public protocol HTTPFetching: Sendable {
-    /// 只接受 `206 Partial Content`。`total` 已知时，服务器报告的文件总长必须与之相同。
+    /// Only accepts `206 Partial Content`. When `total` is known, the length reported by the server has to match it.
     func fetch(_ url: URL, range: Range<UInt64>, total: UInt64?, progress: @escaping @Sendable (Int) -> Void) async throws -> Data
-    /// 读取小文件，超过 `limit` 字节即中止。
+    /// Reads a small file and stops once it exceeds `limit` bytes.
     func fetch(_ url: URL, limit: Int) async throws -> Data
 }
 
-/// 在收到响应头时就判断状态，服务器若返回整个文件可以立即中止。
+/// Judges the status as soon as the headers arrive, so that a server returning the whole file is stopped at once.
 public final class HTTPFetcher: NSObject, HTTPFetching, @unchecked Sendable {
     private struct Job {
         var range: Range<UInt64>?
@@ -40,7 +40,7 @@ public final class HTTPFetcher: NSObject, HTTPFetching, @unchecked Sendable {
         guard !range.isEmpty else { return Data() }
         var request = URLRequest(url: url)
         request.setValue("bytes=\(range.lowerBound)-\(range.upperBound - 1)", forHTTPHeaderField: "Range")
-        // 压缩传输会让分段位置失去意义。
+        // Compressed transfers would make byte ranges meaningless.
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         let data = try await perform(request, range: range, total: total, limit: Int(range.upperBound - range.lowerBound), progress: progress)
         guard data.count == Int(range.upperBound - range.lowerBound) else { throw PackError.network("连接提前中断") }
@@ -84,7 +84,7 @@ public final class HTTPFetcher: NSObject, HTTPFetching, @unchecked Sendable {
         case 416: return .remoteChanged
         default: return .http(status: http.statusCode)
         }
-        // 形如 “bytes 0-63/3400000000”。
+        // Such as "bytes 0-63/3400000000".
         guard let header = http.value(forHTTPHeaderField: "Content-Range"),
               let match = header.wholeMatch(of: /bytes (\d+)-(\d+)\/(\d+|\*)/),
               UInt64(match.output.1) == range.lowerBound, UInt64(match.output.2) == range.upperBound - 1
@@ -108,9 +108,9 @@ extension HTTPFetcher: URLSessionDataDelegate {
     public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         let id = dataTask.taskIdentifier
         let (report, exceeded) = lock.withLock { () -> ((@Sendable (Int) -> Void, Int)?, Bool) in
-            // 拒绝响应后仍可能收到少量数据，不能让它掩盖原来的错误。
+            // A little data may still arrive after the response is rejected; it must not hide the original error.
             guard var job = jobs[id], job.failure == nil else { return (nil, true) }
-            jobs[id] = nil // 取出后再追加，避免复制缓冲区
+            jobs[id] = nil // Take it out before appending to avoid copying the buffer
             job.buffer.append(data)
             let exceeded = job.buffer.count > job.limit
             if exceeded { job.failure = .corrupted("服务器返回的数据过长") }
@@ -121,7 +121,7 @@ extension HTTPFetcher: URLSessionDataDelegate {
         if exceeded { dataTask.cancel() } else if let report { report.0(report.1) }
     }
 
-    /// 重定向不能从 HTTPS 降级。
+    /// Redirects must not downgrade from HTTPS.
     public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         let downgraded = task.originalRequest?.url?.scheme == "https" && request.url?.scheme != "https"
         completionHandler(downgraded ? nil : request)

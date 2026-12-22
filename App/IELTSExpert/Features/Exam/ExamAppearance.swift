@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// 做题界面的外观，在设置中选择。只影响作答，交卷后的复盘始终使用原生界面。
+/// The appearance of the exam screens, chosen in Settings. It only affects answering; reviews always use the native appearance.
 nonisolated enum ExamAppearance: String, CaseIterable, Identifiable {
-    /// 仿照雅思机考。
+    /// Follows the computer-delivered IELTS.
     case computer
-    /// macOS 原生。
+    /// Native macOS.
     case native
 
     static let key = "ExamAppearance"
@@ -26,7 +26,7 @@ nonisolated enum ExamAppearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// 机考 Options 中的三档文字大小，数值为正文字号。
+/// The three text sizes of the exam options; the raw value is the body size.
 nonisolated enum ExamTextSize: Int, CaseIterable, Identifiable {
     case regular = 16
     case large = 19
@@ -51,7 +51,7 @@ nonisolated enum ExamTextSize: Int, CaseIterable, Identifiable {
     }
 }
 
-/// 机考 Options 中的三种配色。
+/// The three colour schemes of the exam options.
 nonisolated enum ExamContrast: String, CaseIterable, Identifiable {
     case blackOnWhite, whiteOnBlack, yellowOnBlack
 
@@ -68,7 +68,7 @@ nonisolated enum ExamContrast: String, CaseIterable, Identifiable {
     }
 }
 
-/// 原生界面的文字大小。
+/// The text size of the native appearance.
 nonisolated enum TextSize {
     static let key = "TextSize"
     static let standard = 14.0

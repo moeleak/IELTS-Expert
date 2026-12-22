@@ -4,7 +4,7 @@ import SwiftData
 import Testing
 @testable import IELTSExpert
 
-/// 1.0 的批注模型，只记录文章段落。
+/// The annotation model of version 1.0, which only recorded passage paragraphs.
 private enum FirstVersion {
     @Model
     final class Annotation {

@@ -14,7 +14,7 @@ public struct DownloadProgress: Hashable, Sendable {
     }
 }
 
-/// 从存储桶按需读取。已下载的条目写入与原包等大的稀疏文件，全部到齐后它就是完整的题库包。
+/// Reads from the bucket on demand. Downloaded entries go into a sparse file as large as the pack, which becomes a complete pack once everything is there.
 public actor RemotePackSource: PackSource {
     static let partialSuffix = ".partial"
     static let ledgerSuffix = ".have"
@@ -28,7 +28,7 @@ public actor RemotePackSource: PackSource {
     private let retryDelay: Duration
     private let index: PackIndex
     private let file: FileDescriptor
-    /// 文件头副本，之后每个条目一字节：1 表示已写入。
+    /// A copy of the header, followed by one byte per entry: 1 means written.
     private let ledger: FileDescriptor
     private var present: [Bool]
 
@@ -44,7 +44,7 @@ public actor RemotePackSource: PackSource {
         self.present = present
     }
 
-    /// 有缓存时不联网即可打开；否则下载文件头和文件尾。
+    /// Opens without the network when there is a cache; otherwise downloads the header and tail.
     public static func open(url: URL, directory: URL, fetcher: any HTTPFetching, retryDelay: Duration = .milliseconds(500)) async throws -> RemotePackSource {
         let name = url.lastPathComponent
         if let cache = try? LocalCache(name: name, directory: directory) {
@@ -73,7 +73,7 @@ public actor RemotePackSource: PackSource {
         return RemotePackSource(url: url, directory: directory, fetcher: fetcher, retryDelay: retryDelay, header: header, index: index, file: file, ledger: ledger, present: present)
     }
 
-    // MARK: 读取
+    // MARK: Reading
 
     public nonisolated func length() -> UInt64 { header.fileLength }
 
@@ -88,7 +88,7 @@ public actor RemotePackSource: PackSource {
     public func load(_ entry: PackEntry) async throws -> Data {
         guard let position = index.position(of: entry.path) else { throw PackError.entryNotFound(entry.path) }
         if present[position] {
-            // 断电可能让账本早于数据落盘，CRC 不符时当作未下载。
+            // A power failure may save the ledger before the data; an entry with a wrong CRC counts as not downloaded.
             if let data = try? entry.verified(try file.read(at: entry.offset, count: Int(entry.length))) { return data }
             try mark(position, present: false)
         }
@@ -96,13 +96,13 @@ public actor RemotePackSource: PackSource {
         return try file.read(at: entry.offset, count: Int(entry.length))
     }
 
-    // MARK: 下载
+    // MARK: Downloading
 
     public func isAvailable(_ paths: [String]) -> Bool {
         paths.allSatisfy { index.position(of: $0).map { present[$0] } ?? false }
     }
 
-    /// 一次查询多组路径，返回已全部下载的组，用于题库列表。
+    /// Checks several groups of paths at once and returns those fully downloaded, for the library list.
     public func available(among groups: [String: [String]]) -> Set<String> {
         Set(groups.filter { isAvailable($0.value) }.keys)
     }
@@ -110,7 +110,7 @@ public actor RemotePackSource: PackSource {
     public var downloadedBytes: UInt64 { zip(index.entries, present).reduce(0) { $1.1 ? $0 + $1.0.length : $0 } }
     public var missingBytes: UInt64 { zip(index.entries, present).reduce(0) { $1.1 ? $0 : $0 + $1.0.length } }
 
-    /// 预先下载指定条目，例如一套题的 JSON 和音频。
+    /// Downloads the given entries in advance, such as the JSON and audio of a unit.
     public func prepare(_ paths: [String], progress: @escaping @Sendable (DownloadProgress) -> Void = { _ in }) async throws {
         try await download(positions: try paths.map {
             guard let position = index.position(of: $0) else { throw PackError.entryNotFound($0) }
@@ -118,12 +118,12 @@ public actor RemotePackSource: PackSource {
         }, progress: progress)
     }
 
-    /// 下载其余全部内容。取消任务即为暂停，再次调用从断点继续。
+    /// Downloads everything else. Cancelling the task pauses it; calling again resumes.
     public func downloadAll(progress: @escaping @Sendable (DownloadProgress) -> Void = { _ in }) async throws {
         try await download(positions: Array(index.entries.indices), progress: progress)
     }
 
-    /// 从旧版本缓存复制未变化的条目。
+    /// Copies unchanged entries from the cache of an older version.
     func reuse(from old: LocalCache) throws {
         for (position, entry) in index.entries.enumerated() where !present[position] {
             guard let other = old.index.position(of: entry.path), old.present[other] else { continue }
@@ -141,7 +141,7 @@ public actor RemotePackSource: PackSource {
         var range: Range<UInt64>
     }
 
-    /// 相邻的小文件合并成一次请求。
+    /// Neighbouring small files are merged into one request.
     private func chunks(for positions: [Int]) -> [Chunk] {
         var result: [Chunk] = []
         for position in positions.sorted(by: { index.entries[$0].offset < index.entries[$1].offset }) {
@@ -205,12 +205,12 @@ public actor RemotePackSource: PackSource {
     private func promoteIfComplete() throws {
         guard present.allSatisfy({ $0 }) else { return }
         let base = directory.appendingPathComponent(url.lastPathComponent).path
-        // 已打开的描述符在改名后仍然有效。并发下载可能让两个任务都走到这里，第二次会找不到文件。
+        // An open descriptor stays valid after the rename. With concurrent downloads two tasks can get here, and the second doesn't find the file.
         guard rename(base + Self.partialSuffix, base) == 0 || errno == ENOENT else { throw PackError.io(String(cString: strerror(errno))) }
         try? FileManager.default.removeItem(atPath: base + Self.ledgerSuffix)
     }
 
-    /// 短暂的网络问题和传输损坏最多重试三次。
+    /// Retries brief network problems and corrupted transfers up to three times.
     private static func retrying<T: Sendable>(delay: Duration, _ operation: @Sendable () async throws -> T) async throws -> T {
         for attempt in 0..<3 {
             do {
@@ -227,7 +227,7 @@ public actor RemotePackSource: PackSource {
     }
 }
 
-/// 汇总并行请求的进度。
+/// Adds up the progress of parallel requests.
 private final class Meter: @unchecked Sendable {
     private let lock = NSLock()
     private let total: UInt64
@@ -251,7 +251,7 @@ private final class Meter: @unchecked Sendable {
     }
 }
 
-/// 磁盘上的缓存，可以是完整的包，也可以是下载了一部分的包。
+/// A cache on disk, holding a complete or a partially downloaded pack.
 struct LocalCache {
     let header: PackHeader
     let index: PackIndex

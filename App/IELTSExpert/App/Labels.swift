@@ -80,7 +80,7 @@ extension Explanation.Kind {
 }
 
 extension TimeInterval {
-    /// 例如 “9:05” 或 “1:02:30”。
+    /// Such as "9:05" or "1:02:30".
     var clock: String {
         let seconds = Int(self.rounded(.down))
         let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60)
@@ -89,7 +89,7 @@ extension TimeInterval {
 }
 
 extension View {
-    /// macOS 26 使用 Liquid Glass，较早系统使用标准材质。
+    /// Liquid Glass on macOS 26, a standard material on earlier systems.
     @ViewBuilder
     func floatingSurface(cornerRadius: CGFloat = 16) -> some View {
         if #available(macOS 26, *) {

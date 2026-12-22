@@ -1,7 +1,7 @@
 import Foundation
 
 public enum AnswerMatcher {
-    /// 忽略大小写、首尾与连续空白、弯直引号和长短横线，以及数字里的千位逗号。
+    /// Ignores case, surrounding and repeated spaces, curly quotes, dash variants and thousands separators.
     public static func normalize(_ answer: String) -> String {
         var text = answer.lowercased()
         for (from, to) in [("’", "'"), ("‘", "'"), ("“", "\""), ("”", "\""), ("–", "-"), ("—", "-"), ("‑", "-")] {

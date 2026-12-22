@@ -3,7 +3,7 @@ import IELTSPackKit
 import Testing
 @testable import IELTSExpert
 
-/// 按地址返回预设内容，不联网。
+/// Returns canned responses by address, without the network.
 private struct StubFetcher: HTTPFetching {
     var responses: [String: Result<String, PackError>]
 

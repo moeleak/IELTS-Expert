@@ -1,6 +1,6 @@
 import Foundation
 
-/// data/ 中原始 JSON 的结构，只声明用得到的字段。
+/// The structure of the raw JSON in data/, declaring only the fields in use.
 struct RawResponse<T: Decodable>: Decodable { var data: T }
 struct RawList<T: Decodable>: Decodable { var list: [T] }
 

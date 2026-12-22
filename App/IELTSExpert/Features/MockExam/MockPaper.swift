@@ -1,7 +1,7 @@
 import Foundation
 import IELTSPackKit
 
-/// 按真实考试的结构组卷。
+/// Assembles a paper with the structure of the real exam.
 nonisolated enum MockPaper {
     static func parts(of subject: Subject) -> ClosedRange<Int> {
         switch subject {
@@ -11,11 +11,11 @@ nonisolated enum MockPaper {
         }
     }
 
-    /// 阅读和写作各 60 分钟；听力由音频长度决定，播完后留 2 分钟检查。
+    /// Reading and writing take 60 minutes each; listening depends on the audio, plus 2 minutes to check answers.
     static let minutes = 60
     static let listeningReview: TimeInterval = 120
 
-    /// 每个 Part 随机抽一套，优先抽没做过的。
+    /// Draws one unit at random for each part, preferring ones that haven't been done.
     static func random(
         _ subject: Subject, exams: [ExamSummary], attempted: Set<String>, using generator: inout some RandomNumberGenerator
     ) -> [String]? {

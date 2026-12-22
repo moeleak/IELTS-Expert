@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 题号。当前题带蓝框。
+/// A question number. The current question has a blue frame.
 struct ExamNumber: View {
     @Environment(\.examTheme) private var theme
     @Environment(ExamSession.self) private var session
@@ -21,18 +21,18 @@ struct ExamNumber: View {
     }
 }
 
-/// 单选或多选的一行。选中后整行变色。
+/// A row of a single- or multiple-choice question. The whole row changes colour when chosen.
 struct ExamChoiceRow: View {
     @Environment(\.examTheme) private var theme
     @State private var isHovering = false
-    /// 只有题目要求按字母作答时才显示。
+    /// Only shown when the question asks for a letter.
     let letter: String?
     let text: String
     let isSelected: Bool
     let isMultiple: Bool
     let isEnabled: Bool
     let identifier: String
-    /// 选项文字的批注位置。
+    /// Where annotations of the option text are stored.
     let anchor: String
     let action: () -> Void
 
@@ -60,7 +60,7 @@ struct ExamChoiceRow: View {
     }
 }
 
-/// 单选圆点或多选方框。
+/// The radio button or checkbox.
 struct ExamMark: View {
     @Environment(\.examTheme) private var theme
     let isSelected: Bool
@@ -74,7 +74,7 @@ struct ExamMark: View {
     }
 }
 
-/// 填空框。没有内容时居中显示粗体题号。
+/// A blank. Shows the bold question number in the centre while empty.
 struct ExamBlank: View {
     @Environment(\.examTheme) private var theme
     @Environment(ExamSession.self) private var session
@@ -106,7 +106,7 @@ struct ExamBlank: View {
     }
 }
 
-/// 配对题的虚线空位。可以把选项拖进来，也可以先点选项再点空位。
+/// The dashed gap of a matching question. Drag an option in, or click an option and then the gap.
 struct ExamSlot: View {
     @Environment(\.examTheme) private var theme
     @Environment(ExamSession.self) private var session
@@ -146,7 +146,7 @@ struct ExamSlot: View {
             .dropDestination(for: String.self) { items, _ in
                 items.first.flatMap(OptionPayload.init).map { session.place($0, at: number, in: group, reusable: matching.reusable) } ?? false
             } isTargeted: { isTargeted = $0 }
-            // 不用 Button：它会占用鼠标按下，选项就拖不动了。
+            // Not a Button: it would capture the mouse-down and make the option impossible to drag.
             .onTapGesture(perform: tap)
             .contextMenu { if option != nil { Button("移除") { session.respond(number, nil) } } }
             .accessibilityElement(children: .ignore)
@@ -160,7 +160,7 @@ struct ExamSlot: View {
 
     private func tap() {
         if let picked = session.picked, session.place(picked, at: number, in: group, reusable: matching.reusable) { return }
-        // 点已填的空位等于拿起其中的选项，再点别处放下。
+        // Clicking a filled gap picks its option up; click another gap to put it down.
         session.picked = option.map { OptionPayload(groupID: group.id, label: $0.label, source: number) }
         session.current = number
     }
@@ -174,7 +174,7 @@ private struct DragFromSlot: ViewModifier {
     }
 }
 
-/// 可拖动的选项。不可重复使用的选项放入空位后，原处留白。
+/// Draggable options. An option that can be used only once leaves an empty space behind.
 struct ExamOptionBank: View {
     @Environment(\.examTheme) private var theme
     @Environment(ExamSession.self) private var session
@@ -195,7 +195,7 @@ struct ExamOptionBank: View {
             }
             .frame(minWidth: 120, minHeight: 60, alignment: .topLeading)
             .contentShape(.rect)
-            // 拖回这里即取消作答。
+            // Dragging an option back here clears the answer.
             .dropDestination(for: String.self) { items, _ in
                 guard let payload = items.first.flatMap(OptionPayload.init), payload.groupID == group.id, let source = payload.source else { return false }
                 session.respond(source, nil)
@@ -228,7 +228,7 @@ struct ExamOptionBank: View {
     }
 }
 
-/// 地图题和段落定位题：字母为列、题目为行的单选表格。
+/// Map and paragraph-locating questions: a table of radio buttons with letters as columns and questions as rows.
 struct ExamMatrix: View {
     @Environment(\.examTheme) private var theme
     @Environment(ExamSession.self) private var session
@@ -273,7 +273,7 @@ struct ExamMatrix: View {
 }
 
 extension Option {
-    /// 机考界面通常只显示选项文字。
+    /// The exam usually shows only the text of an option.
     func examTitle(showsLetter: Bool) -> String {
         if text.isEmpty || text == label { return label }
         return showsLetter ? "\(label)  \(text)" : text

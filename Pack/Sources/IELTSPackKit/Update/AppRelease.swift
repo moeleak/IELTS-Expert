@@ -1,6 +1,6 @@
 import Foundation
 
-/// GitHub `releases/latest` 接口中用到的字段。
+/// The fields used from the GitHub `releases/latest` endpoint.
 public struct AppRelease: Decodable, Hashable, Sendable {
     public struct Asset: Decodable, Hashable, Sendable {
         public var name: String
@@ -29,7 +29,7 @@ public struct AppRelease: Decodable, Hashable, Sendable {
         return new > old
     }
 
-    /// 在线版 DMG 是 Release 附件，只接受来自指定仓库的地址。
+    /// The online DMG is attached to the release; only addresses in the configured repository are accepted.
     public func onlineInstaller(repository: String) -> URL? {
         guard let version = SemanticVersion(tag) else { return nil }
         let name = "IELTS-Expert-Online-\(version).dmg"
@@ -39,7 +39,7 @@ public struct AppRelease: Decodable, Hashable, Sendable {
         }?.downloadURL
     }
 
-    /// 离线版超过 GitHub 单文件 2 GiB 上限，放在存储桶中。
+    /// The offline DMG exceeds GitHub's limit of 2 GiB per file and is stored in the bucket.
     public func offlineInstaller(in base: URL) -> URL? {
         SemanticVersion(tag).map { base.appendingPathComponent("IELTS-Expert-Offline-\($0).dmg") }
     }

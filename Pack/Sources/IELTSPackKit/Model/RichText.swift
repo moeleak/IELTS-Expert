@@ -1,6 +1,6 @@
 import Foundation
 
-/// 行内内容：带样式的文字、换行，或一个填空位。
+/// Inline content: styled text, a line break, or a blank.
 public enum Inline: Hashable, Sendable {
     case text(String, Style = [])
     case lineBreak
@@ -15,7 +15,7 @@ public enum Inline: Hashable, Sendable {
     }
 }
 
-/// JSON 形式：`{"text":"…","style":1}`、`{"blank":3}`、`{"break":true}`。
+/// As JSON: `{"text":"…","style":1}`, `{"blank":3}`, `{"break":true}`.
 extension Inline: Codable {
     private enum Key: String, CodingKey { case text, style, blank, lineBreak = "break" }
 
@@ -47,7 +47,7 @@ extension Inline: Codable {
 public enum Block: Hashable, Sendable {
     case text(TextBlock)
     case table(Table)
-    /// 流程图里带边框的一格。
+    /// A bordered box of a flow chart.
     case box([Block])
 
     public struct TextBlock: Codable, Hashable, Sendable {
@@ -128,7 +128,7 @@ extension [Inline] {
 }
 
 extension [Block] {
-    /// 按阅读顺序列出所有填空题号。
+    /// The numbers of all blanks in reading order.
     public var blanks: [Int] {
         flatMap { block -> [Int] in
             switch block {

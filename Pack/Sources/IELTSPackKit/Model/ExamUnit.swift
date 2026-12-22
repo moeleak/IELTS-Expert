@@ -1,6 +1,6 @@
 import Foundation
 
-/// 一套听力或阅读（对应真实考试的一个 Part / Passage）。
+/// A listening or reading unit, equal to one part or passage of the real exam.
 public struct ExamUnit: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var subject: Subject
@@ -8,9 +8,9 @@ public struct ExamUnit: Codable, Hashable, Identifiable, Sendable {
     public var titleZh: String?
     public var part: Int
     public var instructions: [Inline]
-    /// 仅阅读。听力原文在 `transcripts/` 中。
+    /// Reading only. Listening transcripts are in `transcripts/`.
     public var passage: Passage?
-    /// 仅听力，包内路径。
+    /// Listening only; a path inside the pack.
     public var audio: String?
     public var groups: [QuestionGroup]
 
@@ -40,9 +40,9 @@ public struct Passage: Codable, Hashable, Sendable {
 
     public struct Paragraph: Codable, Hashable, Sendable {
         public enum Role: String, Codable, Sendable { case body, note }
-        /// `note` 是导语、小标题或脚注，没有句子索引。
+        /// `note` is an introduction, subheading or footnote, without sentence indexes.
         public var role: Role
-        /// 段落字母，如 “A”。
+        /// The letter of the paragraph, such as "A".
         public var label: String?
         public var sentences: [Sentence]
 
@@ -54,7 +54,7 @@ public struct Passage: Codable, Hashable, Sendable {
     }
 
     public struct Sentence: Codable, Hashable, Sendable {
-        /// 解析用它定位原文；补回的段落为 nil。
+        /// Used by explanations to find the text; nil in paragraphs that were added back.
         public var index: Int?
         public var text: String
 
@@ -86,11 +86,11 @@ public struct QuestionGroup: Codable, Hashable, Identifiable, Sendable {
 
     public enum Body: Hashable, Sendable {
         case completion(content: [Block], image: String?)
-        /// 选项在各题的 `options` 中。`judgement` 表示 TRUE / FALSE / NOT GIVEN 一类。
+        /// The options are in `options` of each question. `judgement` covers TRUE / FALSE / NOT GIVEN and similar.
         case singleChoice(judgement: Bool)
         case multiChoice(stem: [Inline], options: [Option])
         case matching(Matching)
-        /// 有图为地图题；无图为“哪一段包含以下信息”。
+        /// A map question with an image; without one, "which paragraph contains the following information".
         case labelling(image: String?, options: [Option])
     }
 
@@ -98,7 +98,7 @@ public struct QuestionGroup: Codable, Hashable, Identifiable, Sendable {
         public var content: [Block]
         public var options: [Option]
         public var reusable: Bool
-        /// 段落标题配对，空位显示在文章段落前。
+        /// Matching headings; the gaps are shown above the paragraphs.
         public var headings: Bool
         public var image: String?
 
@@ -189,14 +189,14 @@ public struct Question: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var number: Int
     public var prompt: [Inline]
-    /// 仅单选题；其他题型的选项由题组共用。
+    /// Single choice only; other kinds share the options of the group.
     public var options: [Option]
-    /// 任一匹配即正确。选择类为选项标签。
+    /// Any match is correct. For choices, these are option labels.
     public var answers: [String]
     public var explanations: [Explanation]
-    /// 答案所在句子的首尾索引（含两端）。
+    /// The first and last index of the sentences with the answer, inclusive.
     public var evidence: [Int]?
-    /// 标题配对题对应 `passage.paragraphs` 的下标。
+    /// For heading questions, the index into `passage.paragraphs`.
     public var paragraph: Int?
 
     public init(id: String, number: Int, prompt: [Inline], options: [Option], answers: [String], explanations: [Explanation], evidence: [Int]?, paragraph: Int?) {

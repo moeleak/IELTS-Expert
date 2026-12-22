@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 一次听力或阅读。作答时按设置使用机考或原生界面，交卷后都进入原生的复盘界面。
+/// A listening or reading attempt. Answering uses the exam or native appearance according to the settings; reviews are always native.
 struct ExamScreen: View {
     @Environment(Navigator.self) private var navigator
     @AppStorage(ExamAppearance.key) private var appearance = ExamAppearance.computer
@@ -11,7 +11,7 @@ struct ExamScreen: View {
 
     private var session: ExamSession { run.session }
     private var usesComputerStyle: Bool { appearance == .computer && !session.isReview }
-    /// 机考的听力要先点 Play。
+    /// Listening in the exam style starts with a click on Play.
     private var isWaiting: Bool { usesComputerStyle && run.audio != nil && !hasStarted }
 
     var body: some View {
@@ -49,7 +49,7 @@ struct ExamScreen: View {
 
     private func start() {
         hasStarted = true
-        // 模考由计时开始播放，练习在这里播放。
+        // The clock starts playback in a mock exam; a practice starts here.
         if !run.isLiveMock { run.audio?.play() }
     }
 
@@ -58,7 +58,7 @@ struct ExamScreen: View {
     }
 }
 
-/// macOS 原生界面，也用于所有复盘。
+/// The native macOS screen, also used for every review.
 private struct NativeExamView: View {
     @Environment(Navigator.self) private var navigator
     @AppStorage(TextSize.key) private var textSize = TextSize.standard
@@ -131,7 +131,7 @@ private struct NativeExamView: View {
             if !session.isMock, run.showsScore {
                 ToolbarItem {
                     Button("再做一遍", systemImage: "arrow.counterclockwise") {
-                        // 上一次已交卷，关闭后重新打开就是新的作答。
+                        // The last attempt is submitted, so closing and reopening starts a new one.
                         navigator.close()
                         let id = session.unit.id
                         Task { navigator.open(.practice(unitID: id)) }
@@ -148,7 +148,7 @@ private struct NativeExamView: View {
     }
 }
 
-/// 交卷前的检查：列出未作答和已标记的题，点题号可直接跳过去。
+/// A check before submitting: lists unanswered and flagged questions; click a number to jump to it.
 private struct SubmitSheet: View {
     @Environment(\.dismiss) private var dismiss
     let session: ExamSession
@@ -193,7 +193,7 @@ struct QuestionsPane: View {
     @Environment(ExamSession.self) private var session
     @Environment(\.examTheme) private var theme
     let unit: ExamUnit
-    /// 机考听力的说明栏随题目一起滚动。
+    /// In the exam style, the listening instructions scroll with the questions.
     var showsBanner = false
 
     var body: some View {
@@ -206,7 +206,7 @@ struct QuestionsPane: View {
                 }
                 .padding(.horizontal, theme == nil ? 24 : 16)
                 .padding(.vertical, theme != nil && showsBanner ? 16 : 24)
-                // 机考界面右下角有前后箭头，留出空间让最后一题能滚到上方。
+                // The exam style has arrows in the bottom-right corner. Leave room so that the last question can scroll above them.
                 .padding(.bottom, theme == nil ? 0 : 96)
                 .frame(maxWidth: theme == nil ? 900 : .infinity, alignment: .leading)
                 .frame(maxWidth: .infinity)
@@ -220,7 +220,7 @@ struct QuestionsPane: View {
         .accessibilityIdentifier("questions")
     }
 
-    /// 多选题几个题号共用一处界面。
+    /// The numbers of a multiple-choice question share one view.
     private func scrollTarget(_ number: Int) -> Int? {
         guard let group = unit.groups.first(where: { $0.questions.contains { $0.number == number } }) else { return nil }
         if case .multiChoice = group.body { return group.questions[0].number }
@@ -228,7 +228,7 @@ struct QuestionsPane: View {
     }
 }
 
-/// 底部题号条。模考时只展开当前 Part。
+/// The strip of question numbers. A mock exam only expands the current part.
 struct NumberStrip: View {
     let session: ExamSession
 

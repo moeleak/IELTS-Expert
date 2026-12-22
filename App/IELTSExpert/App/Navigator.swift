@@ -37,11 +37,11 @@ nonisolated enum SidebarSection: String, Hashable, CaseIterable {
     }
 }
 
-/// 占满窗口的任务。进行期间侧边栏和更新提示都不显示。
+/// A task that fills the window. The sidebar and update notices are hidden while it runs.
 nonisolated enum Activity: Hashable {
-    /// 继续未完成的作答，没有则新开一次。
+    /// Continues an unfinished attempt, or starts a new one.
     case practice(unitID: String)
-    /// 继续或复盘某次作答。
+    /// Continues or reviews a particular attempt.
     case attempt(UUID)
     case mock(Subject, unitIDs: [String])
     case mistake(unitID: String, number: Int, response: String)

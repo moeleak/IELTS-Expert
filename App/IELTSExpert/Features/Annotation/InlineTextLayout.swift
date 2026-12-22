@@ -2,7 +2,7 @@ import AppKit
 import IELTSPackKit
 import SwiftUI
 
-/// 决定文字占多大地方的样式。颜色和高亮不影响排版，不在这里。
+/// The styling that determines how much room text takes. Colours and highlights don't affect layout and are not part of it.
 nonisolated struct TextMetrics: Equatable, Sendable {
     var isArial: Bool
     var points: CGFloat
@@ -32,12 +32,12 @@ nonisolated struct TextMetrics: Equatable, Sendable {
     }
 }
 
-/// 为填空位留出位置。填空框本身是盖在上面的 SwiftUI 视图。
+/// Reserves room for a blank. The blank itself is a SwiftUI view placed on top.
 nonisolated final class BlankAttachment: NSTextAttachment {
-    /// 以基线为原点。
+    /// Relative to the baseline.
     var box = CGRect.zero
 
-    /// 默认的单元会忽略下面的尺寸。
+    /// The default cell ignores the bounds below.
     override var attachmentCell: (any NSTextAttachmentCellProtocol)? {
         get { nil }
         set {}
@@ -48,12 +48,12 @@ nonisolated final class BlankAttachment: NSTextAttachment {
     override func image(forBounds imageBounds: CGRect, textContainer: NSTextContainer?, characterIndex charIndex: Int) -> NSImage? { nil }
 }
 
-/// 用独立的排版对象测量，不影响正在显示的文字。SwiftUI 可能在后台线程调用布局，因此加锁。
+/// Measures with its own layout objects, leaving the displayed text alone. SwiftUI may call layouts on a background thread, hence the lock.
 nonisolated final class TextEngine: @unchecked Sendable {
     struct Placement {
         var size = CGSize.zero
         var baseline: CGFloat = 0
-        /// 各填空位的左上角。
+        /// The top-left corner of each blank.
         var blanks: [CGPoint] = []
     }
 
@@ -79,7 +79,7 @@ nonisolated final class TextEngine: @unchecked Sendable {
         storage.addLayoutManager(manager)
     }
 
-    /// 正在显示的填空位尺寸。
+    /// The blank sizes currently on screen.
     var boxes: [CGRect] { lock.withLock { shownBoxes } }
 
     func place(_ content: TextContent, metrics: TextMetrics, width: CGFloat, boxes: [CGRect]) -> Placement {
@@ -111,7 +111,7 @@ nonisolated final class TextEngine: @unchecked Sendable {
         for (blank, box) in zip(content?.blanks ?? [], boxes) {
             let glyph = manager.glyphIndexForCharacter(at: blank.location)
             let line = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-            // 附件的坐标是左下角。
+            // An attachment is positioned by its bottom-left corner.
             let corner = manager.location(forGlyphAt: glyph)
             result.blanks.append(CGPoint(x: line.minX + corner.x, y: line.minY + corner.y - box.height))
         }
@@ -120,7 +120,7 @@ nonisolated final class TextEngine: @unchecked Sendable {
         return result
     }
 
-    /// 填空位尺寸变化时，让正在显示的文字重新排版。
+    /// Lays out the displayed text again when a blank changes size.
     func show(_ boxes: [CGRect]) {
         let isChanged = lock.withLock {
             defer { shownBoxes = boxes }
@@ -135,7 +135,7 @@ nonisolated final class TextEngine: @unchecked Sendable {
     }
 }
 
-/// 第一个子视图是文字，其余依次是填空框。
+/// The first subview is the text; the others are the blanks in order.
 nonisolated struct InlineTextLayout: Layout {
     let engine: TextEngine
     let content: TextContent
@@ -143,7 +143,7 @@ nonisolated struct InlineTextLayout: Layout {
 
     private func width(_ proposal: ProposedViewSize) -> CGFloat { min(max(proposal.width ?? 100_000, 24), 100_000) }
 
-    /// 按填空框自己的大小和基线算出附件的位置。
+    /// Derives the attachment positions from the size and baseline of each blank.
     private func boxes(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
         subviews.dropFirst().map { subview in
             let ideal = subview.dimensions(in: .unspecified).width

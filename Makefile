@@ -1,4 +1,4 @@
-# IELTS Expert 的全部构建命令。产物都在 build/，可随时删除。
+# All build commands of IELTS Expert. Products go to build/, which can be deleted at any time.
 
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
@@ -15,7 +15,7 @@ PACK = build/$(shell sed -n 's/.*"file" *: *"\([^"]*\)".*/\1/p' build/latest.jso
 OFFLINE_DMG := build/IELTS-Expert-Offline-$(VERSION).dmg
 ONLINE_DMG := build/IELTS-Expert-Online-$(VERSION).dmg
 XCODEBUILD := xcodebuild -project App/IELTSExpert.xcodeproj -scheme IELTSExpert -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=-
-# 已有编译好的 App 时可用 APP=<路径> 指定，打包就不需要 Xcode。
+# Set APP=<path> to package an app that is already built; Xcode is not needed then.
 BUILT_APP := build/DerivedData/Build/Products/Release/IELTS Expert.app
 APP ?= $(BUILT_APP)
 
@@ -47,8 +47,8 @@ test-app: require-mac
 	rm -rf build/UnitTests.xcresult
 	$(XCODEBUILD) -destination 'platform=macOS' -only-testing:IELTSExpertTests -resultBundlePath build/UnitTests.xcresult test
 
-# 界面测试会操作鼠标键盘，默认使用样例包；可用 TEST_PACK 指定真实题库包。
-# UI_TESTS 可只运行指定的几项，例如 UI_TESTS="testTrainingModules"。
+# UI tests control the mouse and keyboard and use the sample pack by default; set TEST_PACK to test a real pack.
+# UI_TESTS runs only the given tests, for example UI_TESTS="testTrainingModules".
 TEST_PACK ?= $(SAMPLE)
 UI_TESTS ?=
 test-ui: require-mac $(if $(filter $(SAMPLE),$(TEST_PACK)),sample)
@@ -67,9 +67,9 @@ ifeq ($(APP),$(BUILT_APP))
 endif
 	@[[ -d "$(APP)" ]] || { echo "找不到 App：$(APP)"; exit 1; }
 
-# macOS 自带的 make 3.81 不支持 .SHELLFLAGS，因此在命令里再写一次 set。
-# $(1) 输出文件  $(2) 要内置的题库包，可为空
-# 以后有 Developer ID 时，把 “--sign -” 换成证书名并加上 --options runtime，再对 DMG 执行 notarytool 和 stapler。
+# The make 3.81 that ships with macOS ignores .SHELLFLAGS, so repeat the set inside the recipe.
+# $(1) output file  $(2) question pack to include, may be empty
+# With a Developer ID, replace "--sign -" with the certificate name, add --options runtime, then run notarytool and stapler on the DMG.
 define make_dmg
 	set -euo pipefail; stage=$$(mktemp -d build/stage.XXXXXX); trap 'rm -rf "$$stage"' EXIT; \
 	cp -Rc "$(APP)" "$$stage/"; \

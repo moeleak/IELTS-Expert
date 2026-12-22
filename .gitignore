@@ -1,4 +1,4 @@
-# 题库与产物不进入仓库
+# Question packs and build products stay out of the repository
 /data/
 /build/
 

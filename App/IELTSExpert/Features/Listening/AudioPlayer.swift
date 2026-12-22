@@ -2,23 +2,23 @@ import AVFoundation
 import Observation
 import UniformTypeIdentifiers
 
-/// 依次播放一段或多段音频。练习只有一段；模考为开场、各 Part 和结束。
+/// Plays one or more tracks in order. A practice has one; a mock exam has an opening, its parts and an ending.
 @Observable
 final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
     struct Track {
         var data: Data
-        /// 包内路径，扩展名用来说明音频格式。
+        /// Path inside the pack; its extension tells the audio format.
         var path: String
-        /// 对应的单元，开场和结束音频为 nil。
+        /// The matching unit; nil for the opening and ending.
         var unitIndex: Int?
     }
 
     private(set) var trackIndex = 0
     private(set) var currentTime: TimeInterval = 0
     private(set) var isPlaying = false
-    /// 循环播放的区间，用于单句循环。
+    /// The range to repeat when looping a sentence.
     var loop: ClosedRange<TimeInterval>?
-    /// 播放到此处自动暂停，用于听写时只播一句。
+    /// Pauses here automatically, to play a single sentence in dictation.
     @ObservationIgnored var stopTime: TimeInterval?
     var rate: Float = 1 {
         didSet { players.forEach { $0.rate = rate } }
@@ -69,7 +69,7 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
 
     func skip(by seconds: TimeInterval) { seek(to: currentTime + seconds) }
 
-    /// 切换到某个单元的音频，已在该单元时不变。
+    /// Switches to the audio of a unit; does nothing if it is already current.
     func select(unit index: Int) {
         guard let track = unitIndices.firstIndex(of: index), track != trackIndex else { return }
         pause()
@@ -78,7 +78,7 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
         seek(to: 0)
     }
 
-    /// 按整段播放顺序定位，用于恢复中断的模考。
+    /// Seeks by the position in the whole sequence, to resume an interrupted mock exam.
     func seekOverall(to offset: TimeInterval) {
         var rest = offset
         for (index, player) in players.enumerated() {
@@ -129,6 +129,6 @@ final class AudioPlayer: NSObject, AVAudioPlayerDelegate {
         play()
     }
 
-    /// 复盘整套模考时，每段播完即停，不自动进入下一段。
+    /// When reviewing a mock exam, stop after each part instead of moving on.
     @ObservationIgnored var stopsAfterTrack = false
 }

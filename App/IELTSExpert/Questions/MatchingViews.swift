@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 配对题的空位：可点开菜单选择，也可把选项拖进来。
+/// The gap of a matching question: choose from its menu or drag an option in.
 struct OptionSlot: View {
     @Environment(ExamSession.self) private var session
     @Environment(\.examTheme) private var theme
@@ -49,11 +49,11 @@ struct OptionSlot: View {
 }
 
 extension Option {
-    /// 选项文字与标签相同时只显示一次。
+    /// Shown once when the text of an option equals its label.
     var menuTitle: String { text.isEmpty || text == label ? label : "\(label)  \(text)" }
 }
 
-/// 可拖动的选项列表。不可重复使用时，已用过的选项变淡。
+/// The list of draggable options. Options that can be used only once fade after use.
 struct OptionBank: View {
     @Environment(ExamSession.self) private var session
     let group: QuestionGroup

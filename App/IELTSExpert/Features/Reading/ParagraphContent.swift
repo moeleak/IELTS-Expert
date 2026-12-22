@@ -1,7 +1,7 @@
 import Foundation
 import IELTSPackKit
 
-/// 段落拼成的整段文字，以及每个句子在其中的位置。
+/// The whole text of a paragraph and the position of each sentence in it.
 nonisolated struct ParagraphContent: Equatable {
     let text: String
     private let sentences: [(index: Int, range: NSRange)]
@@ -19,7 +19,7 @@ nonisolated struct ParagraphContent: Equatable {
         self.sentences = sentences
     }
 
-    /// 覆盖给定句子的范围，不相交时为 nil。
+    /// The range covering the given sentences, or nil if there is none.
     func range(of indices: ClosedRange<Int>) -> NSRange? {
         let matching = sentences.filter { indices.contains($0.index) }.map(\.range)
         guard let first = matching.first else { return nil }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 顺序写出题库包。先写临时文件，`finish` 成功后才替换目标文件。
+/// Writes a pack sequentially to a temporary file; `finish` replaces the destination once everything succeeded.
 public final class PackWriter {
     private let destination: URL
     private let temporary: URL
@@ -38,7 +38,7 @@ public final class PackWriter {
         position += UInt64(data.count)
     }
 
-    /// 此后加入的条目属于文件尾，在线版打开题库时会一并下载，因此只应放小文件。
+    /// Entries added from now on belong to the tail, which the online edition downloads when opening a pack, so only add small files.
     public func beginTail() {
         if tailOffset == nil { tailOffset = position }
     }

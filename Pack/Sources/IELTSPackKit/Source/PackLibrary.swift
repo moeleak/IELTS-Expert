@@ -1,6 +1,6 @@
 import Foundation
 
-/// 在线版的题库管理：决定打开哪一版、检查更新、清理旧缓存。
+/// Manages the packs of the online edition: which version to open, checking for updates, and removing old caches.
 public actor PackLibrary {
     private static let activeFile = "active.json"
 
@@ -30,13 +30,13 @@ public actor PackLibrary {
         return release
     }
 
-    /// 已有缓存时不需要联网；首次使用则打开最新版本。
+    /// Needs no network when there is a cache; the first use opens the latest version.
     public func open() async throws -> PackReader {
         if let active = activeRelease() { return try await open(active) }
         return try await install(try await latestRelease())
     }
 
-    /// 切换到新版本，未变化的内容直接从旧缓存复制。失败时旧版本保持可用。
+    /// Switches to a new version, copying unchanged content from the old cache. The old version stays usable if this fails.
     public func install(_ release: PackRelease) async throws -> PackReader {
         guard release.supports(appVersion: appVersion) else { throw PackError.appUpdateRequired(version: release.minimumAppVersion) }
         let previous = activeRelease()
@@ -52,7 +52,7 @@ public actor PackLibrary {
         return reader
     }
 
-    /// 删除全部已下载内容。
+    /// Deletes everything that was downloaded.
     public func clear() {
         removeFiles(except: nil)
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(Self.activeFile))

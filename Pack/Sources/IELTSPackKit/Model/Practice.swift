@@ -9,7 +9,7 @@ public struct WritingTask: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var title: String
     public var titleZh: String?
-    /// 1 为小作文，2 为大作文。
+    /// Task 1 or Task 2.
     public var task: Int
     public var category: Category
     public var topic: String?
@@ -71,7 +71,7 @@ public struct SpellingSet: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// 只有答案句或梗概的机经。
+/// A recall document with only the answer sentences or a summary.
 public struct RecallDocument: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var subject: Subject
@@ -98,7 +98,7 @@ public struct RecallDocument: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
-    /// 英文与译文成对；原文没有对应翻译时只有其中一个。
+    /// English and its translation; only one of them when the source has no counterpart.
     public struct Entry: Codable, Hashable, Sendable {
         public var english: String?
         public var chinese: String?

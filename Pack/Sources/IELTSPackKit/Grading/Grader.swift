@@ -1,7 +1,7 @@
 import Foundation
 
 public struct UnitGrade: Hashable, Sendable {
-    /// 题号 → 是否正确。未作答的题记为 false。
+    /// Question number → whether it is correct. Unanswered questions are false.
     public var results: [Int: Bool]
     public var correct: Int { results.values.count { $0 } }
     public var total: Int { results.count }
@@ -10,7 +10,7 @@ public struct UnitGrade: Hashable, Sendable {
 }
 
 public enum Grader {
-    /// `responses` 以题号为键。多选题的每个题号各放一个所选标签，次序不影响得分。
+    /// `responses` is keyed by question number. Each number of a multiple-choice question holds one chosen label, in any order.
     public static func grade(_ groups: [QuestionGroup], responses: [Int: String]) -> UnitGrade {
         var results: [Int: Bool] = [:]
         for group in groups {
@@ -29,7 +29,7 @@ public enum Grader {
     }
 }
 
-/// 40 题原始分到分数段的估算。每次考试的换算略有浮动，仅供参考。
+/// Estimates the band from a raw score out of 40. The real conversion varies slightly between tests, so this is for reference only.
 public enum BandScale {
     private static let listening: [(Int, Double)] = [
         (39, 9), (37, 8.5), (35, 8), (32, 7.5), (30, 7), (26, 6.5), (23, 6), (18, 5.5), (16, 5), (13, 4.5), (11, 4), (8, 3.5), (6, 3), (4, 2.5),
@@ -38,7 +38,7 @@ public enum BandScale {
         (39, 9), (37, 8.5), (35, 8), (33, 7.5), (30, 7), (27, 6.5), (23, 6), (19, 5.5), (15, 5), (13, 4.5), (10, 4), (8, 3.5), (6, 3), (4, 2.5),
     ]
 
-    /// 只对完整的 40 题给出估算。
+    /// Only complete sets of 40 questions get an estimate.
     public static func estimate(_ subject: Subject, correct: Int, total: Int) -> Double? {
         guard total == 40, (0...40).contains(correct) else { return nil }
         let table: [(Int, Double)]

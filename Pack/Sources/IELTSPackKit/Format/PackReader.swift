@@ -1,6 +1,6 @@
 import Foundation
 
-/// 打开题库包后只持有索引和 manifest，其余内容在用到时才读取。
+/// An open pack only holds the index and manifest; everything else is read on demand.
 public final class PackReader: Sendable {
     public let source: any PackSource
     public let header: PackHeader
@@ -27,7 +27,7 @@ public final class PackReader: Sendable {
         return entry
     }
 
-    /// 返回通过 CRC 校验的内容。
+    /// Returns content that passed its CRC check.
     public func data(at path: String) async throws -> Data {
         try await source.load(try entry(at: path))
     }
@@ -50,7 +50,7 @@ extension PackReader {
     public func recall(_ id: String) async throws -> RecallDocument { try await decode(RecallDocument.self, at: PackPath.recall(id)) }
 }
 
-/// 包内固定路径。
+/// Fixed paths inside the pack.
 public enum PackPath {
     public static let manifest = "manifest.json"
     public static let catalog = "catalog.json"

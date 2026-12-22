@@ -2,7 +2,7 @@ import Foundation
 import IELTSPackKit
 import Observation
 
-/// 一篇练习或一套 Task 1 + 2 模考。
+/// A single practice, or a mock exam with Tasks 1 and 2.
 @Observable
 final class WritingRun {
     let tasks: [WritingTask]
@@ -31,7 +31,7 @@ final class WritingRun {
     var packID: String { store.packID }
     var task: WritingTask { tasks[index] }
     var wordCount: Int { WordCounter.count(texts[index]) }
-    /// 练习可以超时继续写，此时为负。
+    /// A practice may go over time; the value is negative then.
     var remaining: TimeInterval { limit - elapsed }
 
     func runClock() async {
@@ -69,7 +69,7 @@ final class WritingRun {
         isSubmitted = true
     }
 
-    /// 在已完成的版本上另起一稿，旧版本保留在历史中。
+    /// Starts a new draft from a finished version; the old version stays in the history.
     func startNewDraft(keepingText: Bool) {
         essays = tasks.map { _ in nil }
         if !keepingText { texts = tasks.map { _ in "" } }

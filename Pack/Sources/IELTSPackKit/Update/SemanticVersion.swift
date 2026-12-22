@@ -1,6 +1,6 @@
 import Foundation
 
-/// `1.2.0`、`v1.10` 或 `2026.12.22` 这类以点分隔的版本号，按数值比较。
+/// A dotted version such as `1.2.0`, `v1.10` or `2026.12.22`, compared numerically.
 public struct SemanticVersion: Comparable, Hashable, Sendable, CustomStringConvertible {
     private let parts: [Int]
     public let description: String
@@ -11,7 +11,7 @@ public struct SemanticVersion: Comparable, Hashable, Sendable, CustomStringConve
         let pieces = body.split(separator: ".", omittingEmptySubsequences: false)
         let numbers = pieces.compactMap { $0.allSatisfy(\.isASCIIDigit) ? Int($0) : nil }
         guard !pieces.isEmpty, numbers.count == pieces.count else { return nil }
-        // 末尾的 0 不影响大小：1.2 与 1.2.0 相同。
+        // Trailing zeros don't matter: 1.2 equals 1.2.0.
         parts = Array(numbers.reversed().drop { $0 == 0 }.reversed())
         description = body
     }

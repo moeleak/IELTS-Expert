@@ -5,7 +5,7 @@ import Testing
 import FoundationNetworking
 #endif
 
-/// 启动 Tests/Support/range_server.py，经真实 HTTP 连接测试。
+/// Starts Tests/Support/range_server.py and tests over real HTTP connections.
 final class RangeServer {
     let base: URL
     private let process = Process()
@@ -29,7 +29,7 @@ final class RangeServer {
         _ = try await HTTPFetcher().fetch(try #require(URL(string: "__fault?mode=\(mode)&count=\(count)", relativeTo: base)), limit: 100)
     }
 
-    /// 上次调用以来收到的文件请求。
+    /// The file requests received since the last call.
     func requests() async throws -> [String] {
         let data = try await HTTPFetcher().fetch(base.appendingPathComponent("__log"), limit: 1 << 20)
         return try #require(try JSONSerialization.jsonObject(with: data) as? [[Any]]).map { "\($0[0]) \($0[1])" }
@@ -39,7 +39,7 @@ final class RangeServer {
 @Suite struct RemoteTests {
     private static let media = (0..<12).map { ("media/\(String(format: "%02d", $0)).mp3", Sample.media($0, count: 1000 + $0 * 7)) }
 
-    /// 目录结构：bucket/ 模拟存储桶，cache/ 为本机缓存。
+    /// Directories: bucket/ stands in for the bucket, cache/ is the local cache.
     private final class Fixture {
         let directory: TemporaryDirectory
         let server: RangeServer
@@ -72,7 +72,7 @@ final class RangeServer {
         let source = try await f.open()
         let reader = try await PackReader(source: source)
         _ = try await reader.catalog()
-        #expect(try await f.server.requests().count == 2) // 文件头 + 文件尾
+        #expect(try await f.server.requests().count == 2) // Header and tail
         #expect(await source.isAvailable([PackPath.catalog]))
         #expect(await !source.isAvailable(["media/03.mp3"]))
 
@@ -80,7 +80,7 @@ final class RangeServer {
         #expect(try await reader.data(at: "media/03.mp3") == Self.media[3].1)
         #expect(try await f.server.requests().count == 1)
 
-        // 断网重开：已缓存的可用，未缓存的报网络错误。
+        // Reopened offline: cached content works, the rest reports a network error.
         try await f.server.fail("status-503")
         let again = try await PackReader(source: try await f.open())
         #expect(try await again.data(at: "media/03.mp3") == Self.media[3].1)
@@ -114,7 +114,7 @@ final class RangeServer {
 
     @Test func resumesAfterInterruption() async throws {
         let f = try Fixture()
-        // 每个条目都超过合并上限的一半，因此各自成为一次请求。
+        // Every entry is larger than half the merge limit, so each needs its own request.
         let large = (0..<4).map { ("media/\($0).mp3", Sample.media($0, count: 5 << 20)) }
         try f.publish("1", media: large)
         var source: RemotePackSource? = try await f.open()
@@ -125,7 +125,7 @@ final class RangeServer {
         try await f.server.fail("none")
         _ = try await f.server.requests()
         try await f.open().downloadAll()
-        #expect(try await f.server.requests().count == 2) // 只补 1 和 3，重开不再请求文件头
+        #expect(try await f.server.requests().count == 2) // Only fetches 1 and 3; reopening doesn't request the header again
         #expect(try Data(contentsOf: f.cache.appendingPathComponent("pack-1.ieltspack")) == Data(contentsOf: f.bucket.appendingPathComponent("pack-1.ieltspack")))
     }
 
@@ -189,7 +189,7 @@ final class RangeServer {
         #expect(try await f.open().load(entry) == Self.media[2].1)
     }
 
-    // MARK: 题库管理
+    // MARK: Pack management
 
     @Test func firstOpenThenOffline() async throws {
         let f = try Fixture()
@@ -219,7 +219,7 @@ final class RangeServer {
         #expect(await !source.isAvailable(["media/01.mp3"]))
         #expect(try await new.data(at: "media/01.mp3") == Sample.media(99, count: 1500))
         #expect(try FileManager.default.contentsOfDirectory(atPath: f.cache.path).sorted() == ["active.json", "pack-2.ieltspack.have", "pack-2.ieltspack.partial"])
-        // 切换后仍打开着的旧版本可以继续读取。
+        // An old version that is still open stays readable after the switch.
         #expect(try await old.data(at: "media/02.mp3") == Self.media[2].1)
     }
 

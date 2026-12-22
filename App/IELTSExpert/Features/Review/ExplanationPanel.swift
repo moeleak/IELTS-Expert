@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 复盘时右侧的解析。
+/// The explanations on the right during review.
 struct ExplanationPanel: View {
     @Environment(ExamSession.self) private var session
     let run: ExamRun

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 选择做题界面的外观，并调整两种外观各自的选项。
+/// Chooses the appearance of the exam screens and adjusts the options of each.
 struct AppearanceSettings: View {
     @AppStorage(ExamAppearance.key) private var appearance = ExamAppearance.computer
     @AppStorage(ExamContrast.key) private var contrast = ExamContrast.blackOnWhite
@@ -61,7 +61,7 @@ private extension ExamTextSize {
     }
 }
 
-/// 带缩略图的外观选项。
+/// An appearance option with a thumbnail.
 private struct AppearanceCard: View {
     let option: ExamAppearance
     let contrast: ExamContrast
@@ -95,7 +95,7 @@ private struct AppearanceCard: View {
     }
 }
 
-/// 几行示意文字。
+/// A few lines standing in for text.
 private struct TextLines: View {
     let widths: [CGFloat]
     let color: Color

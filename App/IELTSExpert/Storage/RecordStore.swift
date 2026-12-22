@@ -2,7 +2,7 @@ import Foundation
 import IELTSPackKit
 import SwiftData
 
-/// 做题记录的读写。集中在这里，界面不直接拼查询条件。
+/// Reads and writes the records. Kept in one place so that views don't build queries themselves.
 struct RecordStore {
     let context: ModelContext
     let packID: String
@@ -21,13 +21,13 @@ struct RecordStore {
         try ModelContainer(for: Attempt.self, Mistake.self, Annotation.self, Essay.self, SpellingRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }
 
-    // MARK: 作答
+    // MARK: Answering
 
     func attempt(_ id: UUID) -> Attempt? {
         first(FetchDescriptor<Attempt>(predicate: #Predicate { $0.id == id }))
     }
 
-    /// 某套练习未交卷的作答。
+    /// The unsubmitted attempt of a practice.
     func unfinishedPractice(unitID: String) -> Attempt? {
         let packID = packID
         let descriptor = FetchDescriptor<Attempt>(
@@ -64,9 +64,9 @@ struct RecordStore {
         mistake.lastResponse = response
     }
 
-    // MARK: 批注
+    // MARK: Annotations
 
-    /// 与没有笔记的旧高亮重叠时合并成一段；带笔记的保持独立。
+    /// Merges with overlapping highlights that have no note; those with a note stay separate.
     @discardableResult
     func annotate(unitID: String, anchor: String, range: NSRange, in content: TextContent, note: String?) -> Annotation {
         let packID = packID
@@ -88,14 +88,14 @@ struct RecordStore {
         save()
     }
 
-    // MARK: 写作
+    // MARK: Writing
 
     func draft(unitID: String) -> Essay? {
         let packID = packID
         return first(FetchDescriptor<Essay>(predicate: #Predicate { $0.packID == packID && $0.unitID == unitID && $0.submittedAt == nil && !$0.isMock }))
     }
 
-    // MARK: 拼写
+    // MARK: Spelling
 
     func recordSpelling(unitID: String, itemID: String, isCorrect: Bool) {
         let packID = packID
@@ -109,7 +109,7 @@ struct RecordStore {
         save()
     }
 
-    /// 单元 → 尚未拼对的词。
+    /// Unit → words not yet spelled correctly.
     func spellingMistakes() -> [String: Set<String>] {
         let packID = packID
         let records = (try? context.fetch(FetchDescriptor<SpellingRecord>(predicate: #Predicate { $0.packID == packID && !$0.isMastered }))) ?? []

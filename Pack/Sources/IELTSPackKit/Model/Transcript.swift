@@ -1,6 +1,6 @@
 import Foundation
 
-/// 听力原文及逐词时间轴，时间单位为毫秒。
+/// A transcript with word timings in milliseconds.
 public struct Transcript: Codable, Hashable, Sendable {
     public var segments: [Segment]
 
@@ -46,7 +46,7 @@ public struct Transcript: Codable, Hashable, Sendable {
     public var sentences: [Sentence] { segments.flatMap(\.sentences) }
 }
 
-/// 全库有二十多万个词，用 `["text", start, end]` 数组节省空间。
+/// There are more than 200,000 words in the pack; `["text", start, end]` arrays save space.
 extension Transcript.Word: Codable {
     public init(from decoder: any Decoder) throws {
         var c = try decoder.unkeyedContainer()

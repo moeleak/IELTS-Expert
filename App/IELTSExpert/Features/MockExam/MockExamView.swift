@@ -75,7 +75,7 @@ struct MockExamView: View {
     }
 }
 
-/// 可搜索的选题按钮。
+/// A button for choosing a unit, with search.
 private struct UnitPicker: View {
     struct Choice: Identifiable {
         var id: String

@@ -1,7 +1,7 @@
 import Foundation
 import IELTSPackKit
 
-/// 拼写练习的队列：答错的词排到队尾，直到拼对为止。
+/// The queue of a spelling drill: missed words go to the end until they are spelled correctly.
 nonisolated struct SpellingDrill {
     struct Entry: Identifiable, Equatable {
         let unitID: String
@@ -28,7 +28,7 @@ nonisolated struct SpellingDrill {
         total = entries.count
     }
 
-    /// 返回本次是否正确；已有结果时忽略。
+    /// Returns whether this answer is correct; ignored if there is already a result.
     mutating func check(_ answer: String) -> Bool? {
         guard feedback == nil, let current else { return nil }
         let isCorrect = AnswerMatcher.matches(answer, accepted: current.item.answers)

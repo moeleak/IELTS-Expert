@@ -2,7 +2,7 @@ import Foundation
 import IELTSPackKit
 import Observation
 
-/// 把作答状态、音频和存储连在一起：计时、自动保存、交卷。
+/// Connects the answers, audio and storage: timing, autosaving and submitting.
 @Observable
 final class ExamRun {
     let session: ExamSession
@@ -10,7 +10,7 @@ final class ExamRun {
     let transcripts: [String: Transcript]
     let title: String
     let packID: String
-    /// 从错题本打开时只供查看，不产生新记录。
+    /// Opened from the mistakes list for viewing only; creates no record.
     private let attempt: Attempt?
     @ObservationIgnored private let store: RecordStore
     @ObservationIgnored private var isStored: Bool
@@ -46,7 +46,7 @@ final class ExamRun {
         }
     }
 
-    // MARK: 创建
+    // MARK: Creation
 
     static func practice(unitID: String, content: LibraryContent, store: RecordStore) async throws -> ExamRun {
         if let unfinished = store.unfinishedPractice(unitID: unitID) { return try await resume(unfinished, content: content, store: store) }
@@ -63,7 +63,7 @@ final class ExamRun {
         return try await ExamRun(units: units, attempt: attempt, session: ExamSession(units: units, isMock: true), content: content, store: store, title: title)
     }
 
-    /// 继续未交卷的作答，或复盘已交卷的作答。
+    /// Continues an unsubmitted attempt or reviews a submitted one.
     static func resume(_ attempt: Attempt, content: LibraryContent, store: RecordStore) async throws -> ExamRun {
         let units = try await units(attempt.unitIDs, content: content)
         let session = ExamSession(
@@ -79,7 +79,7 @@ final class ExamRun {
         return try await ExamRun(units: [unit], attempt: nil, session: session, content: content, store: store, title: unit.title)
     }
 
-    /// 听力模考还需要开场和结束音频。
+    /// A listening mock exam also needs the opening and closing audio.
     static func guidance(for subject: Subject, content: LibraryContent) -> [String] {
         subject == .listening ? [content.catalog.introAudio, content.catalog.outroAudio].compactMap { $0 } : []
     }
@@ -94,14 +94,14 @@ final class ExamRun {
         return units
     }
 
-    // MARK: 进行
+    // MARK: Progress
 
     var isLiveMock: Bool { session.isMock && !session.isReview }
-    /// 错题本打开的单题没有整套成绩。
+    /// A single question opened from the mistakes list has no overall score.
     var showsScore: Bool { attempt != nil && session.isReview }
     var band: Double? { session.grade.flatMap { BandScale.estimate(session.subject, correct: $0.correct, total: $0.total) } }
 
-    /// 每秒推进计时。电脑睡眠的时间不计入。
+    /// Advances the clock every second. Time spent asleep doesn't count.
     func runClock() async {
         guard !session.isReview else { return }
         if session.isMock {
@@ -125,7 +125,7 @@ final class ExamRun {
         }
     }
 
-    /// 没有作答过的练习不留下记录；模考从开始就保存。
+    /// A practice without answers leaves no record; a mock exam is saved from the start.
     func save(force: Bool = false) {
         guard let attempt, !session.isReview, !isDiscarded else { return }
         secondsSinceSave = 0
@@ -163,9 +163,9 @@ final class ExamRun {
         attempt.updatedAt = .now
     }
 
-    // MARK: 复盘
+    // MARK: Review
 
-    /// 在原文中高亮答案句；听力同时从这一句开始播放。
+    /// Highlights the sentence with the answer; listening also starts playing from it.
     func locate(_ question: Question) {
         session.locate(question)
         guard session.subject == .listening, let range = question.evidenceRange, let audio,

@@ -1,7 +1,7 @@
 import Foundation
 import IELTSPackKit
 
-/// 题库列表中的一行，各模块共用。
+/// A row of the library, shared by all sections.
 nonisolated struct LibraryRow: Identifiable, Hashable {
     enum Status: Int, Comparable, CaseIterable {
         case new, inProgress, done
@@ -22,10 +22,10 @@ nonisolated struct LibraryRow: Identifiable, Hashable {
     var part: Int
     var kinds: [String]
     var count: Int
-    /// 平均正确率，没有数据时为 -1，排序时垫底。
+    /// Average accuracy, or -1 without data so that it sorts last.
     var accuracy: Double = -1
     var status: Status = .new
-    /// 最近一次成绩，例如 “8/10”。
+    /// The latest score, such as "8/10".
     var result: String = ""
     var isDownloaded = false
     var albums: Set<String> = []
@@ -37,7 +37,7 @@ nonisolated struct LibraryRow: Identifiable, Hashable {
     }
 }
 
-/// 列表的筛选条件。
+/// Filters of the list.
 nonisolated struct LibraryFilter: Equatable {
     var query = ""
     var album: String?

@@ -2,12 +2,12 @@ import IELTSPackKit
 import SwiftData
 import SwiftUI
 
-/// 右侧笔记面板：列出文章和题目中的所有笔记，可直接编辑和删除。
+/// The notes panel on the right: lists every note in the passage and questions, to edit or delete in place.
 struct NotesPanel: View {
     struct Source {
         let unitID: String
         let part: Int
-        /// 1.0 的笔记没有保存原文，要从文章中取。
+        /// Version 1.0 didn't store the quoted text, so it is taken from the passage.
         var passage: Passage?
     }
 

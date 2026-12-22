@@ -21,10 +21,10 @@ struct HTMLElement {
     }
 }
 
-/// 只处理题库里出现的简单 HTML：没有脚本，标签可能漏写结尾。
+/// Only handles the simple HTML found in the data: no scripts, and closing tags may be missing.
 struct HTMLParser {
     private static let void: Set<String> = ["br", "input", "meta", "img", "hr", "col", "link"]
-    /// 遇到同类标签时自动结束上一个。
+    /// These tags end a previous one of the same kind.
     private static let implicitlyClosed: [String: Set<String>] = ["td": ["td", "th"], "th": ["td", "th"], "tr": ["td", "th", "tr"], "li": ["li"]]
 
     private(set) var unknownEntities: Set<String> = []
@@ -56,7 +56,7 @@ struct HTMLParser {
         while stack.count > 1 { closeLast() }
     }
 
-    /// 正文里的 “<” 不当作标签。
+    /// A "<" in the text is not a tag.
     private var startsTag: Bool {
         guard position + 1 < characters.count else { return false }
         let next = characters[position + 1]

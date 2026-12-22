@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 写作的机考界面。
+/// The exam-style screen for writing.
 struct ComputerWritingView: View {
     @State private var isSubmitting = false
     @Bindable var run: WritingRun
@@ -74,7 +74,7 @@ private struct WritingEditor: View {
             .padding(.top, 24)
             .padding(.leading, 32)
             .padding(.trailing, 32)
-            // 给右下角的箭头留出位置。
+            // Leave room for the arrows in the bottom-right corner.
             .padding(.bottom, 104)
         }
     }

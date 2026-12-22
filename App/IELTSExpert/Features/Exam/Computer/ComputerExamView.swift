@@ -1,11 +1,11 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 听力和阅读的机考界面。
+/// The exam-style screen for listening and reading.
 struct ComputerExamView: View {
     @State private var isSubmitting = false
     let run: ExamRun
-    /// 听力在点 Play 之前不开始计时和播放。
+    /// Listening doesn't start the clock or the audio until Play is clicked.
     let isWaiting: Bool
     let onStart: () -> Void
     let onExit: () -> Void
@@ -23,7 +23,7 @@ struct ComputerExamView: View {
         ) {
             ExamStatus(run: run)
         } accessory: {
-            // 真实考试不能控制播放，这一条只在练习时出现。
+            // The real exam has no playback controls; these only appear in practice.
             if let audio = run.audio, !run.isLiveMock { AudioBar(audio: audio, isLocked: false).font(.body).frame(maxWidth: 520) }
         } content: {
             questions.annotatable(unitID: session.unit.id, packID: run.packID)
@@ -63,7 +63,7 @@ private struct ExamStatus: View {
     }
 }
 
-/// 听力开始前的提示。
+/// The notice shown before a listening test starts.
 private struct ListeningStart: View {
     let isMock: Bool
     let onStart: () -> Void
@@ -92,14 +92,14 @@ private struct ListeningStart: View {
     }
 }
 
-/// 底部导航：当前 Part 展开题号，其余只显示进度。
+/// Bottom navigation: the current part lists its question numbers, the others only show progress.
 private struct PartNavigation: View {
     @Environment(\.examTheme) private var theme
     let session: ExamSession
     @Binding var isSubmitting: Bool
 
     var body: some View {
-        // 大字号或窄窗口放不下时缩小字号，不截断题号。
+        // With large text or a narrow window, use a smaller font instead of truncating the numbers.
         ViewThatFits(in: .horizontal) {
             ForEach([1, 0.85, 0.72, 0.6], id: \.self) { row(ratio: $0) }
         }

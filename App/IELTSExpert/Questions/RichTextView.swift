@@ -2,7 +2,7 @@ import IELTSPackKit
 import SwiftUI
 
 extension [Inline] {
-    /// 不含填空位的富文本。
+    /// Rich text without the blanks.
     var attributed: AttributedString {
         reduce(into: AttributedString()) { result, inline in
             switch inline {
@@ -25,11 +25,11 @@ extension AttributedString {
     }
 }
 
-/// 题面内容。`blank` 提供填空位的界面。
+/// The content of a question. `blank` provides the view for each blank.
 struct BlocksView<Blank: View>: View {
     @Environment(\.examTheme) private var theme
     let blocks: [Block]
-    /// 批注用的位置前缀。
+    /// Prefix of the positions used for annotations.
     let anchor: String
     var isBold = false
     @ViewBuilder let blank: (Int) -> Blank
@@ -69,7 +69,7 @@ private struct TextBlockView<Blank: View>: View {
     }
 }
 
-/// 文字与填空位混排：文字拆成单词，和输入框一起换行。
+/// Mixes text and blanks: text is split into words that wrap together with the fields.
 struct InlineFlow<Blank: View>: View {
     let inlines: [Inline]
     var centered = false

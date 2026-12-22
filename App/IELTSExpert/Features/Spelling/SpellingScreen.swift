@@ -20,7 +20,7 @@ final class SpellingRun {
         drill = SpellingDrill(entries)
     }
 
-    /// 所有拼错过且尚未拼对的词。
+    /// Every word that was misspelled and not yet spelled correctly.
     static func mistakes(reader: PackReader, store: RecordStore) async throws -> SpellingRun {
         var entries: [SpellingDrill.Entry] = []
         for (unitID, items) in store.spellingMistakes().sorted(by: { $0.key < $1.key }) {
@@ -31,7 +31,7 @@ final class SpellingRun {
 
     var audioPaths: [String] { drill.queue.flatMap { [$0.item.sentenceAudio, $0.item.wordAudio].compactMap { $0 } } }
 
-    /// 回车：先检查，再进入下一个。
+    /// Return checks first, then moves on.
     func confirm() {
         guard let current = drill.current else { return }
         if drill.feedback != nil {
@@ -87,7 +87,7 @@ struct SpellingScreen: View {
                 Button("返回", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
             }
         }
-        // 在线版先把整组音频取到本机，后面切换时不用等。
+        // The online edition fetches the audio of the whole set first, so that moving on doesn't have to wait.
         .task { try? await library.prepare(run.audioPaths) { _ in } }
         .onDisappear { run.stop() }
     }

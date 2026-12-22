@@ -15,7 +15,7 @@ struct MistakesView: View {
             mistake.packID == content.packID && content.exams[mistake.unitID] != nil && (showsMastered || mistake.masteredAt == nil)
                 && (subject.map { $0.rawValue == mistake.subjectRaw } ?? true)
         }
-        // 同一套题放在一起，最近做错的排在前面。
+        // Groups mistakes by unit, the most recent first.
         let order = shown.reduce(into: [String]()) { if !$0.contains($1.unitID) { $0.append($1.unitID) } }
         let groups = Dictionary(grouping: shown, by: \.unitID)
         List(selection: $selection) {

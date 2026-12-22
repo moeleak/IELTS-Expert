@@ -14,7 +14,7 @@ public struct PackEntry: Hashable, Sendable {
     public var range: Range<UInt64> { offset..<(offset + length) }
 }
 
-/// 按路径（UTF-8 字节序）排序的条目表。
+/// The table of entries, sorted by path in UTF-8 byte order.
 public struct PackIndex: Sendable {
     static let fixedRecordSize = 24
 
@@ -39,7 +39,7 @@ public struct PackIndex: Sendable {
         var data = Data()
         for entry in entries {
             data.append(entry.kind.rawValue)
-            data.append(0) // 编码方式：0 表示原样存放
+            data.append(0) // Encoding: 0 means stored as is
             data.appendLittleEndian(UInt16(entry.path.utf8.count))
             data.appendLittleEndian(entry.crc)
             data.appendLittleEndian(entry.offset)
@@ -90,7 +90,7 @@ public struct PackIndex: Sendable {
         try self.init(entries: parsed)
     }
 
-    /// 只接受相对路径，解包时不会写到目标目录之外。
+    /// Only relative paths are accepted, so that extracting never writes outside the destination.
     static func validate(path: String) throws {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false)
         guard !path.isEmpty, path.utf8.count <= 1024, !path.contains("\\"), !path.contains("\0"),

@@ -2,13 +2,13 @@ import AppKit
 import SwiftData
 import SwiftUI
 
-/// `AnnotatedText` 中负责显示和选中文字的部分。
+/// The part of `AnnotatedText` that displays and selects text.
 struct SelectableText: NSViewRepresentable {
     let engine: TextEngine
     let content: TextContent
     let metrics: TextMetrics
     let isSecondary: Bool
-    /// 机考界面的配色，原生界面为 nil。
+    /// Colours of the exam style; nil in the native appearance.
     let theme: ExamTheme?
     let marks: [AnnotationMark]
     let evidence: NSRange?
@@ -52,7 +52,7 @@ final class AnnotatedTextView: NSTextView {
     private var marks: [AnnotationMark] { display?.marks ?? [] }
     private var theme: ExamTheme? { display?.theme }
 
-    /// 手动搭建的 TextKit 1 结构需要自己持有 storage。
+    /// A hand-built TextKit 1 stack has to retain its own storage.
     private let ownedStorage: NSTextStorage
 
     init() {
@@ -76,21 +76,21 @@ final class AnnotatedTextView: NSTextView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    /// 题目里的文字很多，按 Tab 时应该直接到下一个填空框。
+    /// Questions contain a lot of text, and Tab should go straight to the next blank.
     override var canBecomeKeyView: Bool { false }
 
-    /// 每段文字各有自己的选区，转到别处时清掉，避免同时留下好几处。
+    /// Each piece of text has its own selection. Clear it when focus moves away, so that only one is visible at a time.
     override func resignFirstResponder() -> Bool {
         guard super.resignFirstResponder() else { return false }
         setSelectedRange(NSRange(location: selectedRange().location, length: 0))
         return true
     }
 
-    // MARK: 显示
+    // MARK: Display
 
     func show(_ display: Display, boxes: [CGRect]) {
         guard display != self.display, let storage = textStorage else { return }
-        // 只有样式变化时保留选区。
+        // Keep the selection when only the styling changed.
         let selection = self.display?.content == display.content ? selectedRange() : NSRange(location: 0, length: 0)
         self.display = display
         blanks = display.content.blanks.map { _ in BlankAttachment() }
@@ -110,7 +110,7 @@ final class AnnotatedTextView: NSTextView {
         let whole = NSRange(location: 0, length: text.length)
         text.addAttribute(.foregroundColor, value: display.theme?.nsColor(\.text) ?? (display.isSecondary ? .secondaryLabelColor : .labelColor), range: whole)
         for mark in display.marks {
-            // 题库更新后文字可能变短，超出的部分忽略。
+            // Text may become shorter after a pack update; ignore whatever is out of range.
             let range = NSIntersectionRange(mark.range, whole)
             if let theme = display.theme {
                 text.addAttributes([.backgroundColor: theme.nsColor(mark.note == nil ? \.highlight : \.note), .foregroundColor: theme.nsColor(\.annotatedText)], range: range)
@@ -123,9 +123,9 @@ final class AnnotatedTextView: NSTextView {
         return text
     }
 
-    // MARK: 操作
+    // MARK: Interaction
 
-    /// `super.mouseDown` 在松开鼠标后才返回，此时选区已确定。
+    /// `super.mouseDown` returns only after the mouse is released, so the selection is final here.
     override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)
         let selection = selectedRange()
@@ -185,7 +185,7 @@ final class AnnotatedTextView: NSTextView {
         return marks.last { NSLocationInRange(character, $0.range) }
     }
 
-    // MARK: 弹出面板
+    // MARK: Popovers
 
     private func showActions(for selection: NSRange) {
         let anchor = lineRect(for: selection)
@@ -198,12 +198,12 @@ final class AnnotatedTextView: NSTextView {
         let isEnglish = theme != nil
         var items: [AnnotationMenu.Item] = [
             .init(id: "annotate-note", title: isEnglish ? "Note" : "笔记", symbol: isEnglish ? "quote.bubble.fill" : "square.and.pencil") { [weak self] in
-                // 机考界面在右侧面板中写笔记。
+                // In the exam style notes are written in the panel on the right.
                 if isEnglish { add("") } else { self?.present(NoteEditor(note: "", onSave: add, onDelete: nil), at: anchor) }
             },
             .init(id: "annotate-highlight", title: isEnglish ? "Highlight" : "高亮", symbol: "highlighter") { add(nil) },
         ]
-        // 选项中的文字点一下是选择答案，已有的批注在这里删除。
+        // A click on option text chooses the answer, so existing annotations are deleted from here.
         if !touched.isEmpty {
             items.append(.init(id: "annotate-delete", title: deleteTitle(for: touched), symbol: "trash") { [weak self] in
                 self?.popover?.close()
@@ -245,7 +245,7 @@ final class AnnotatedTextView: NSTextView {
         popover.show(content, below: anchor, in: self, appearance: theme.flatMap { NSAppearance(named: $0.colorScheme == .dark ? .darkAqua : .aqua) })
     }
 
-    /// 选区可能跨多行。取离鼠标最近的一行，并以鼠标的水平位置为准，让面板紧挨着松开鼠标的地方。
+    /// A selection can span several lines. Use the line closest to the pointer and its horizontal position, so that the popover appears right where the mouse was released.
     private func lineRect(for range: NSRange) -> NSRect {
         guard let layoutManager, let textContainer, let window else { return .zero }
         let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)

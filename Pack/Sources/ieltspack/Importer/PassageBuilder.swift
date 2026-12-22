@@ -1,9 +1,9 @@
 import Foundation
 import IELTSPackKit
 
-/// 正文以带句子索引的 segments 为准，再从 article 补回标题、导语和脚注。
+/// The segments with sentence indexes are authoritative; headings, introductions and footnotes are added back from the article.
 enum PassageBuilder {
-    /// `positions[i]` 是第 i 个原始段落在结果中的下标。
+    /// `positions[i]` is the index of raw paragraph i in the result.
     static func build(segments: [RawArticle.Segment], article: String?, fallbackTitle: String) -> (passage: Passage, positions: [Int]) {
         let raw = segments.map { segment in
             Passage.Paragraph(sentences: segment.sentences.map { .init(index: $0.index, text: collapse($0.text)) })
@@ -11,9 +11,9 @@ enum PassageBuilder {
         let (body, bodyIndex) = labelled(raw)
 
         var title = fallbackTitle
-        var notes: [Int: [String]] = [:] // 插在第几个正文段落之前
+        var notes: [Int: [String]] = [:] // The body paragraph to insert before
         if let article {
-            // 同一段在两份数据里的切分可能不同，因此与全文比较，而不是逐段比较。
+            // The two sources may split the same paragraph differently, so compare with the whole text instead of paragraph by paragraph.
             var owners: [[String]: Set<Int>] = [:]
             for (i, segment) in segments.enumerated() {
                 for shingle in shingles(words(segment.sentences.map(\.text).joined(separator: " "))) { owners[shingle, default: []].insert(i) }
@@ -28,15 +28,15 @@ enum PassageBuilder {
                 }
                 let wanted = shingles(words)
                 let found = wanted.compactMap { owners[$0] }
-                // 个别字词可能不同，六成以上三词片段相同即认为正文已包含这一段。
+                // A few words may differ; the paragraph counts as included when at least 60 % of its three-word sequences match.
                 if !wanted.isEmpty, Double(found.count) >= Double(wanted.count) * 0.6 {
-                    // 短句可能碰巧出现在后文，不能用来确定位置。
+                    // A short sentence may appear later by coincidence and can't be used to find a position.
                     guard words.count >= 15 else { continue }
                     var hits: [Int: Int] = [:]
                     for i in found.joined() { hits[i, default: 0] += 1 }
                     if let last = hits.filter({ $0.value * 5 >= found.count }).keys.max() { next = bodyIndex[last] + 1 }
                 } else if let label = parseLabel(text)?.label, labels.contains(label) {
-                    // 带段落字母的是正文的另一种措辞；句子索引只对应 segments，故以后者为准。
+                    // Paragraphs with a letter are another wording of the body; sentence indexes only match the segments, so those win.
                     if let index = body.firstIndex(where: { $0.label == label }) { next = index + 1 }
                 } else {
                     notes[next, default: []].append(text)
@@ -56,8 +56,8 @@ enum PassageBuilder {
         return (Passage(title: title, paragraphs: paragraphs), bodyIndex.map { starts[$0] })
     }
 
-    /// 段首的 “A ” 只有在 A、B、C… 连续出现时才是段落字母，否则可能是冠词。
-    /// 单独成段的 “Section A” 并入下一段。`indexes[i]` 是第 i 个输入段落的新下标。
+    /// A leading "A " is a paragraph letter only when A, B, C… appear in sequence; otherwise it may be an article.
+    /// A separate "Section A" joins the next paragraph. `indexes[i]` is the new index of input paragraph i.
     static func labelled(_ paragraphs: [Passage.Paragraph]) -> (paragraphs: [Passage.Paragraph], indexes: [Int]) {
         var found: [Int: String] = [:]
         for index in paragraphs.indices {
@@ -92,7 +92,7 @@ enum PassageBuilder {
         return (result, indexes)
     }
 
-    /// 识别 “A …”、“A.”、“(A) …” 和单独的 “Section A”。
+    /// Recognises "A …", "A.", "(A) …" and a separate "Section A".
     static func parseLabel(_ text: String) -> (label: String, rest: String)? {
         if let match = text.wholeMatch(of: /Section\s+([A-Z])\.?/) { return (String(match.output.1), "") }
         guard let match = text.firstMatch(of: /^(?:\(([A-Z])\)|([A-Z]))\.?(?:\s+|$)/), let label = match.output.1 ?? match.output.2 else { return nil }

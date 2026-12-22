@@ -1,7 +1,7 @@
 import Foundation
 import IELTSPackKit
 
-/// 生成一个小样例包：内容为自编，覆盖全部题型。没有原始题库时，用它开发和运行界面测试。
+/// Creates a small sample pack with original content that covers every question kind, for development and UI tests without the real data.
 enum SampleCommand {
     static func run(_ arguments: inout Arguments) throws {
         let output = URL(fileURLWithPath: try arguments.required("输出文件"))
@@ -58,7 +58,7 @@ enum SampleCommand {
     private static let outro = "media/sample/outro.wav"
     private static let map = "media/sample/map.png"
 
-    // MARK: 阅读
+    // MARK: Reading
 
     private static let paragraphs: [(label: String, sentences: [String])] = [
         ("A", ["Rooftop beekeeping began as a hobby for a handful of city residents.", "Within ten years it had spread to more than forty cities."]),
@@ -130,14 +130,14 @@ enum SampleCommand {
             ]),
     ]
 
-    // MARK: 听力
+    // MARK: Listening
 
     private static let spoken = [
         "Good morning, city museum, how can I help?", "I would like to book a visit for my class on Friday.", "The tour costs 12 pounds and starts at the main gate.",
         "Please bring a warm jacket because the cellar is cold.",
     ]
 
-    /// 每句 1.8 秒，词的时间平均分配。
+    /// Each sentence takes 1.8 seconds, shared evenly by its words.
     private static var transcript: Transcript {
         Transcript(segments: spoken.enumerated().map { index, text in
             let words = text.split(separator: " ").map(String.init)
@@ -186,7 +186,7 @@ enum SampleCommand {
         ExamUnit(id: "sample-l\(part)", subject: .listening, title: title, titleZh: titleZh, part: part, instructions: [], passage: nil, audio: "media/sample/l\(part).wav", groups: groups)
     }
 
-    // MARK: 其他模块
+    // MARK: Other modules
 
     private static let writing: [WritingTask] = [
         WritingTask(
@@ -212,7 +212,7 @@ enum SampleCommand {
             .init(english: "The lamp was lit every evening at dusk.", chinese: "灯每天黄昏时点亮。"), .init(english: "Keepers recorded the weather by hand.", chinese: "看守人手写记录天气。"),
         ])])
 
-    // MARK: 工具
+    // MARK: Helpers
 
     private static let judgement = ["TRUE", "FALSE", "NOT GIVEN"].map { Option(label: $0, text: $0) }
 
@@ -224,7 +224,7 @@ enum SampleCommand {
             explanations: [.init(kind: .analysis, text: "答案句直接给出了“\(answers[0])”对应的信息。")], evidence: [evidence, evidence], paragraph: paragraph)
     }
 
-    /// 8 kHz 单声道 16 位 WAV，每秒一次渐弱的提示音。
+    /// An 8 kHz mono 16-bit WAV with a fading beep every second.
     private static func tone(seconds: Int, frequency: Double) -> Data {
         let rate = 8000
         var samples = Data(capacity: seconds * rate * 2)

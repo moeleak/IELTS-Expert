@@ -1,10 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// 在选中文字旁弹出的面板。
+/// A popover shown next to the selected text.
 ///
-/// 位置出错有两个来源：内容大小在显示后才确定；`NSTextView` 的坐标是翻转的，上下边缘容易弄反。
-/// 因此先算好大小再显示，并用一个不翻转的锚点视图标出文字所在的一行。
+/// Two things used to misplace it: the content size was only known after showing it, and `NSTextView` has flipped coordinates, which makes it easy to swap the top and bottom edges.
+/// So measure the content first, and mark the line of text with an unflipped anchor view.
 final class AnnotationPopover: NSPopover, NSPopoverDelegate {
     private final class Anchor: NSView {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -12,7 +12,7 @@ final class AnnotationPopover: NSPopover, NSPopoverDelegate {
 
     private let anchor = Anchor()
 
-    /// `rect` 使用 `view` 的坐标，面板显示在它的下方；空间不足时系统会改到上方。
+    /// `rect` is in the coordinates of `view`. The popover appears below it, or above it when there is not enough room.
     func show(_ content: some View, below rect: NSRect, in view: NSView, appearance: NSAppearance?) {
         let controller = NSHostingController(rootView: content)
         controller.sizingOptions = []
@@ -30,7 +30,7 @@ final class AnnotationPopover: NSPopover, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) { anchor.removeFromSuperview() }
 }
 
-/// 选中文字或点已有高亮后的操作条。
+/// The actions shown after selecting text or clicking an existing highlight.
 struct AnnotationMenu: View {
     struct Item: Identifiable {
         let id: String
@@ -77,7 +77,7 @@ private struct AnnotationButtonStyle: ButtonStyle {
     }
 }
 
-/// 原生界面中写笔记的面板。
+/// The panel for writing a note in the native appearance.
 struct NoteEditor: View {
     @State private var text: String
     @FocusState private var isFocused: Bool

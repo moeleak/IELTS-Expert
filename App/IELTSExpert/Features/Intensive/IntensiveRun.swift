@@ -10,7 +10,7 @@ final class IntensiveRun {
 
     var current: Int?
     var isLooping = false { didSet { updateLoop() } }
-    /// 听写：隐藏原文，每次只播放一句。
+    /// Dictation hides the text and plays one sentence at a time.
     var isDictating = false {
         didSet {
             audio.pause()
@@ -61,6 +61,6 @@ final class IntensiveRun {
         audio.loop = isLooping ? currentSentence.map { Double($0.start) / 1000...Self.end(of: $0) } : nil
     }
 
-    /// 句尾多留一点，避免截断最后一个音。
+    /// Leave a little extra at the end of a sentence so that the last sound isn't cut off.
     private static func end(of sentence: Transcript.Sentence) -> TimeInterval { Double(max(sentence.end, sentence.start + 200)) / 1000 + 0.15 }
 }

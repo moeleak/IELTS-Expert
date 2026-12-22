@@ -22,7 +22,7 @@ struct IntensiveScreen: View {
                 .onChange(of: run.current) { withAnimation { proxy.scrollTo(run.current, anchor: .center) } }
             }
             .background {
-                // 单句循环和听写时，当前句由用户决定。
+                // While looping or in dictation, the user decides which sentence is current.
                 if !run.isLooping, !run.isDictating { SentenceTracker(audio: run.audio, sentences: run.sentences, current: $run.current) }
             }
             .background(.background)
@@ -98,7 +98,7 @@ private struct IntensiveRow: View {
     }
 }
 
-/// 逐词高亮。每个词是一个链接，点击后从该词开始播放。
+/// Highlights word by word. Every word is a link that starts playback from it.
 private struct WordHighlightText: View {
     let run: IntensiveRun
     let sentence: Transcript.Sentence

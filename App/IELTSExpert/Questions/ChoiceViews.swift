@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 单选和多选共用的一行选项。
+/// An option row shared by single and multiple choice.
 struct ChoiceRow: View {
     enum Mark { case none, correct, wrong }
 
@@ -11,7 +11,7 @@ struct ChoiceRow: View {
     let mark: Mark
     let isEnabled: Bool
     let identifier: String
-    /// 选项文字的批注位置。
+    /// Where annotations of the option text are stored.
     let anchor: String
     let action: () -> Void
 
@@ -58,7 +58,7 @@ struct SingleChoiceView: View {
     @Environment(\.examTheme) private var theme
     let question: Question
     let isJudgement: Bool
-    /// 仅用于机考界面；原生界面总是显示字母。
+    /// Exam style only; the native appearance always shows letters.
     let showsLetters: Bool
 
     var body: some View {
@@ -125,7 +125,7 @@ struct MultiChoiceView: View {
                     ExamChoiceRow(
                         letter: group.showsOptionLetters ? option.label : nil, text: option.text.isEmpty ? option.label : option.text,
                         isSelected: chosen.contains(option.label), isMultiple: true,
-                        // 选满后其余选项不可再选，与机考一致。
+                        // Once the maximum is chosen the other options are disabled, as in the exam.
                         isEnabled: chosen.contains(option.label) || chosen.count < group.questions.count,
                         identifier: "option-\(group.questions[0].number)-\(option.label)", anchor: "\(group.id)/option/\(option.label)"
                     ) { session.toggle(option.label, in: group) }
@@ -158,7 +158,7 @@ struct MultiChoiceView: View {
     }
 }
 
-/// 地图题和段落定位题：每题一行，直接点字母。
+/// Map and paragraph-locating questions: one line per question with letters to click.
 struct LabellingView: View {
     @Environment(ExamSession.self) private var session
     let group: QuestionGroup

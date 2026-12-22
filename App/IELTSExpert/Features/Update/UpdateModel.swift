@@ -2,7 +2,7 @@ import Foundation
 import IELTSPackKit
 import Observation
 
-/// 从 GitHub 检测 App 新版本；在线版另从存储桶检测题库新版本。
+/// Checks GitHub for new versions of the app; the online edition also checks the bucket for new packs.
 @Observable
 final class UpdateModel {
     struct Configuration {
@@ -16,14 +16,14 @@ final class UpdateModel {
     struct AppUpdate: Equatable, Identifiable {
         var version: String
         var notes: String
-        /// 与当前版本（离线或在线）对应的 DMG。
+        /// The DMG matching the current edition, offline or online.
         var installer: URL
         var id: String { version }
     }
 
     struct PackUpdate: Equatable {
         var release: PackRelease
-        /// 新题库要求更高版本的 App，需要先更新 App。
+        /// The new pack needs a newer app, which has to be updated first.
         var requiresAppUpdate: Bool
     }
 
@@ -58,7 +58,7 @@ final class UpdateModel {
         checksAutomatically = defaults.object(forKey: Self.automaticKey) as? Bool ?? true
     }
 
-    /// 启动时检查一次，之后每 24 小时一次。失败时不打扰用户。
+    /// Checks once at launch and then every 24 hours. Failures don't bother the user.
     func runAutomaticChecks(installedPack: () -> String?) async {
         while !Task.isCancelled {
             if checksAutomatically { try? await check(installedPack: installedPack(), includesSkipped: false) }
@@ -86,7 +86,7 @@ final class UpdateModel {
         guard !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
-        // 两项互不影响：一项失败时另一项的结果仍然有效。
+        // The two checks are independent: if one fails, the result of the other still counts.
         let app = await Result { try await self.findAppUpdate() }
         let pack = await Result { try await self.findPackUpdate(installed: installedPack) }
         if case .success(let update) = app {
@@ -104,7 +104,7 @@ final class UpdateModel {
         do {
             data = try await fetcher.fetch(endpoint, limit: 1 << 20)
         } catch PackError.http(status: 404) {
-            return nil  // 仓库还没有正式发布的版本
+            return nil  // The repository has no published release yet
         } catch PackError.http(status: 403), PackError.http(status: 429) {
             throw UpdateError.rateLimited
         }

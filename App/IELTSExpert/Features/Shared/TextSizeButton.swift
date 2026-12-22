@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// 工具栏的文字大小按钮，点开后用滑块调整。
+/// The text size button in the toolbar; it opens a slider.
 struct TextSizeButton: View {
     @AppStorage(TextSize.key) private var size = TextSize.standard
     @State private var isPresented = false
 
     var body: some View {
         Button { isPresented.toggle() } label: {
-            // 系统的 textformat.size 图标在中文环境会变成“大小”两个字，这里固定用一小一大两个字母。
+            // The system symbol textformat.size turns into Chinese characters in Chinese, so draw a small and a large letter instead.
             HStack(alignment: .firstTextBaseline, spacing: 1) {
                 Text("A").font(.system(size: 11, weight: .semibold))
                 Text("A").font(.system(size: 16, weight: .semibold))
@@ -38,7 +38,7 @@ struct TextSizeButton: View {
     }
 }
 
-/// 两端各有一个 A 的滑块，点 A 调整一档。
+/// A slider with an A at each end; click one to change by a step.
 struct TextSizeSlider: View {
     @Binding var size: Double
 

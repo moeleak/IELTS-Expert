@@ -2,7 +2,7 @@ import Foundation
 import IELTSPackKit
 import SwiftData
 
-/// 一次听力或阅读作答，可以是单套练习，也可以是整套模考。
+/// A listening or reading attempt, either a single unit or a whole mock exam.
 @Model
 final class Attempt {
     @Attribute(.unique) var id: UUID
@@ -38,7 +38,7 @@ final class Attempt {
 
     var subject: Subject { Subject(rawValue: subjectRaw) ?? .reading }
 
-    /// 题号 → 作答。
+    /// Question number → answer.
     var responses: [Int: String] {
         get { (try? JSONDecoder().decode([Int: String].self, from: responsesData)) ?? [:] }
         set { responsesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
@@ -47,7 +47,7 @@ final class Attempt {
     var band: Double? { submittedAt == nil ? nil : BandScale.estimate(subject, correct: correct, total: total) }
 }
 
-/// 错题。之后答对会标记为已掌握，记录仍保留。
+/// A mistake. Answering correctly later marks it as mastered; the record is kept.
 @Model
 final class Mistake {
     var packID: String
@@ -70,7 +70,7 @@ final class Mistake {
     }
 }
 
-/// 文章中的高亮或笔记，位置以段落内的 UTF-16 偏移表示。
+/// A highlight or note; its position is stored as UTF-16 offsets within the text.
 @Model
 final class Annotation {
     var packID: String
@@ -80,9 +80,9 @@ final class Annotation {
     var length: Int
     var note: String?
     var createdAt: Date
-    /// 文字在这套题中的位置。1.0 只记录文章段落，没有这一项。
+    /// Where the text is within the unit. Version 1.0 only recorded passage paragraphs and left this empty.
     var anchor: String?
-    /// 选中的原文，供笔记列表显示。
+    /// The quoted text, shown in the list of notes.
     var quote: String?
 
     init(packID: String, unitID: String, anchor: String, range: NSRange, quote: String, note: String?) {
@@ -103,7 +103,7 @@ final class Annotation {
     static func key(paragraph: Int) -> String { "paragraph/\(paragraph)" }
 }
 
-/// 作文。`submittedAt` 为空的是草稿，每道题最多一份；其余为历史版本。
+/// An essay. A draft has no `submittedAt` and there is at most one per task; the others are previous versions.
 @Model
 final class Essay {
     @Attribute(.unique) var id: UUID
@@ -128,7 +128,7 @@ final class Essay {
     }
 }
 
-/// 拼写练习中单个词的结果。
+/// The result of a single word in the spelling drill.
 @Model
 final class SpellingRecord {
     var packID: String

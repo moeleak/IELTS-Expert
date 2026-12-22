@@ -2,7 +2,7 @@ import IELTSPackKit
 import SwiftData
 import SwiftUI
 
-/// 载入任务需要的内容，然后显示对应界面。
+/// Loads what an activity needs, then shows its screen.
 struct ActivityView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(\.modelContext) private var context

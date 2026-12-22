@@ -3,11 +3,11 @@ import SwiftData
 import SwiftUI
 
 extension FocusedValues {
-    /// 当前窗口正在使用机考界面，“显示”菜单据此调整对应的文字大小。
+    /// The current window uses the exam style; the View menu then changes the matching text size.
     @Entry var isComputerExam: Bool?
 }
 
-/// 笔记面板的开合，以及正在编辑的那条。
+/// Whether the notes panel is open, and which note is being edited.
 @Observable
 final class ExamNotes {
     var isPresented = false
@@ -19,7 +19,7 @@ final class ExamNotes {
     }
 }
 
-/// 机考界面的外框：顶栏、底部导航、前后箭头、交卷页、Options 和笔记面板。
+/// The frame of the exam style: header, bottom navigation, arrows, submission page, options and notes panel.
 struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: View>: View {
     @AppStorage(ExamTextSize.key) private var textSize = ExamTextSize.regular
     @AppStorage(ExamContrast.key) private var contrast = ExamContrast.blackOnWhite
@@ -27,10 +27,10 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
     @State private var showsOptions = false
     @State private var showsMessages = false
 
-    /// 正在查看交卷页。
+    /// Whether the submission page is showing.
     @Binding var isSubmitting: Bool
     let notesPanel: NotesPanel
-    /// 交卷页上的作答情况。
+    /// The progress shown on the submission page.
     let summary: String
     let previous: (() -> Void)?
     let next: (() -> Void)?
@@ -69,7 +69,7 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
         .focusedSceneValue(\.isComputerExam, true)
     }
 
-    // MARK: 顶栏
+    // MARK: Header
 
     private var header: some View {
         HStack(spacing: 0) {
@@ -99,7 +99,7 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
         .overlay(alignment: .bottom) { theme[\.hairline].frame(height: 1) }
     }
 
-    // MARK: 底部
+    // MARK: Footer
 
     private var footer: some View {
         HStack(spacing: 0) {
@@ -177,7 +177,7 @@ private struct ArrowButton: View {
     }
 }
 
-/// 灰底说明栏。
+/// The grey box with the instructions of a part.
 struct ExamBanner: View {
     @Environment(\.examTheme) private var theme
     let part: Int
@@ -198,7 +198,7 @@ struct ExamBanner: View {
     }
 }
 
-/// 左右分栏，中间的方形手柄可以拖动。
+/// Two panes with a square handle that can be dragged.
 struct ExamSplit<Leading: View, Trailing: View>: View {
     @Environment(\.examTheme) private var theme
     @State private var fraction = 0.5
@@ -236,7 +236,7 @@ struct ExamSplit<Leading: View, Trailing: View>: View {
     }
 }
 
-/// 顶栏的计时。剩余 10 分钟和 5 分钟时闪烁提醒。
+/// The time in the header. It flashes when 10 and 5 minutes remain.
 struct ExamTimeLabel: View {
     let remaining: TimeInterval?
     let elapsed: TimeInterval

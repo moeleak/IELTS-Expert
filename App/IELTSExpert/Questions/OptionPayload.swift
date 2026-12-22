@@ -1,8 +1,8 @@
-/// 拖动选项时携带题组，避免放进别的题组。
+/// A dragged option carries its question group, so that it can't be dropped into another one.
 nonisolated struct OptionPayload: Equatable {
     let groupID: String
     let label: String
-    /// 从已填的空位拖出时，记下原来的题号。
+    /// The original question when dragged out of a filled gap.
     var source: Int?
 
     var encoded: String { "\(source ?? 0)|\(groupID)|\(label)" }

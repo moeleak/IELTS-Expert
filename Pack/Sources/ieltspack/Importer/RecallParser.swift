@@ -1,7 +1,7 @@
 import Foundation
 import IELTSPackKit
 
-/// 清理飞书导出的机经文本，并把英文句与译文配对。
+/// Cleans recall documents exported from Feishu and pairs English sentences with translations.
 enum RecallParser {
     private static let noise: Set<String> = ["登录/注册", "这套题为什么是这样的？什么是机经？", "什么是听力 P4 全词表？"]
 
@@ -34,7 +34,7 @@ enum RecallParser {
         return result
     }
 
-    /// 梗概类文档是一段英文接一段中文。
+    /// Summaries alternate between an English and a Chinese paragraph.
     private static func paired(_ lines: [String]) -> [RecallDocument.Entry] {
         var entries: [RecallDocument.Entry] = []
         for line in lines {

@@ -3,7 +3,7 @@ import IELTSPackKit
 import SwiftData
 import SwiftUI
 
-/// 写作练习或模考。作答时按设置使用机考或原生界面，完成后都用原生界面。
+/// A writing practice or mock exam. Writing uses the exam or native appearance according to the settings; a finished essay is always native.
 struct WritingScreen: View {
     @Environment(Navigator.self) private var navigator
     @AppStorage(ExamAppearance.key) private var appearance = ExamAppearance.computer
@@ -80,7 +80,7 @@ private struct NativeWritingView: View {
         }
     }
 
-    /// 各篇字数完成度的平均值。
+    /// The average completion of the word counts.
     private var progress: Double {
         run.tasks.indices.map { min(1, Double(WordCounter.count(run.texts[$0])) / Double(max(1, run.tasks[$0].minimumWords))) }.reduce(0, +) / Double(max(1, run.tasks.count))
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 导入过程中的发现。`problems` 不为空时不生成题库包。
+/// What the import found. No pack is written while `problems` isn't empty.
 struct ImportReport: Codable, Sendable {
     var problems: [String] = []
     var fixes: [String] = []

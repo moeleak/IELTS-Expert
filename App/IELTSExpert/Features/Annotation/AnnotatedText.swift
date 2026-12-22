@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 可以选中、高亮和加笔记的文字，可带填空位。文章和题目都用它显示。
+/// Text that can be selected, highlighted and annotated, optionally with blanks. Used by both passages and questions.
 struct AnnotatedText<Blank: View>: View {
     @Environment(\.examTheme) private var theme
     @Environment(\.annotations) private var annotations
@@ -9,11 +9,11 @@ struct AnnotatedText<Blank: View>: View {
     @State private var engine = TextEngine()
 
     let content: TextContent
-    /// 这段文字在本套题中的固定位置，批注按它保存。
+    /// The fixed position of this text within the unit; annotations are stored under it.
     let anchor: String
     var style = TextStyle()
     var evidence: NSRange?
-    /// 文字在选项里时，点按仍然是选择答案，拖动才是选中文字。
+    /// For text inside an option: a click still chooses the answer, a drag selects text.
     var onClick: (() -> Void)?
     @ViewBuilder let blank: (Int) -> Blank
 
@@ -35,17 +35,17 @@ struct AnnotatedText<Blank: View>: View {
     }
 }
 
-/// 文字的用途。同一段文字在两种外观中的字号规则不同。
+/// The role of the text. The two appearances use different size rules for the same role.
 struct TextStyle {
     var isBold = false
-    /// 仅用于原生界面，机考界面的文字都是同一种颜色。
+    /// Native appearance only; the exam style uses a single text colour.
     var isSecondary = false
     var isCentered = false
-    /// 文章的行距更大。
+    /// Passages use wider line spacing.
     var isArticle = false
-    /// 相对机考正文字号的倍数。
+    /// Multiple of the exam style's body size.
     var ratio: CGFloat = 1
-    /// 比原生正文大几号。
+    /// Points added to the native body size.
     var extraPoints: CGFloat = 0
 
     static let title = TextStyle(isBold: true, ratio: 1.1, extraPoints: 1)

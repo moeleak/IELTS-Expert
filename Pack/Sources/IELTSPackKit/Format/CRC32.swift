@@ -1,6 +1,6 @@
 import Foundation
 
-/// 标准 CRC-32（IEEE 802.3），每次处理 8 字节以便快速校验大音频。
+/// Standard CRC-32 (IEEE 802.3), eight bytes at a time to check large audio files quickly.
 public struct CRC32: Sendable {
     private static let tables: [UInt32] = {
         var t = [UInt32](repeating: 0, count: 8 * 256)

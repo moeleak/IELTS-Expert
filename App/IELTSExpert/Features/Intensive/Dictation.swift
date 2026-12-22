@@ -1,6 +1,6 @@
 import Foundation
 
-/// 听写结果：把输入与原句逐词对齐。
+/// The result of a dictation: aligns the input with the sentence word by word.
 nonisolated enum Dictation {
     enum State: Equatable { case correct, missed, extra }
 
@@ -43,7 +43,7 @@ nonisolated enum Dictation {
         text.split(whereSeparator: \.isWhitespace).map(String.init).filter { !key($0).isEmpty }
     }
 
-    /// 比较时忽略大小写、标点和弯直引号。
+    /// Ignores case, punctuation and curly quotes.
     private static func key(_ word: String) -> String {
         word.lowercased().filter { $0.isLetter || $0.isNumber }
     }

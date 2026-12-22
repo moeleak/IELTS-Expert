@@ -3,7 +3,7 @@ import Foundation
 public struct PackManifest: Codable, Hashable, Sendable {
     public static let currentSchema = 1
 
-    /// 重新打包后保持不变，做题记录靠它关联。
+    /// Stays the same when the pack is rebuilt; records are linked by it.
     public var packID: String
     public var contentVersion: String
     public var schemaVersion: Int
@@ -40,14 +40,14 @@ public enum QuestionKind: String, Codable, Hashable, Sendable, CaseIterable {
     case completion, singleChoice, judgement, multiChoice, matching, headings, labelling, paragraphLocating
 }
 
-/// 启动时读取的目录，只含列表需要的摘要。
+/// The catalog read at launch, with only the summaries that lists need.
 public struct Catalog: Codable, Sendable {
     public var albums: [Album]
     public var exams: [ExamSummary]
     public var writing: [WritingSummary]
     public var spelling: [DrillSummary]
     public var recall: [DrillSummary]
-    /// 听力模考的开场与结束音频。
+    /// The opening and closing audio of a listening mock exam.
     public var introAudio: String?
     public var outroAudio: String?
 
@@ -84,9 +84,9 @@ public struct ExamSummary: Codable, Hashable, Identifiable, Sendable {
     public var part: Int
     public var questionCount: Int
     public var kinds: [QuestionKind]
-    /// 原题库给出的平均正确率，0–100。
+    /// The average accuracy given by the original data, 0–100.
     public var averageAccuracy: Double?
-    /// 做这套题要读取的媒体路径，在线版据此预下载。
+    /// The media paths this unit needs, which the online edition downloads in advance.
     public var media: [String]
 
     public init(id: String, subject: Subject, title: String, titleZh: String?, part: Int, questionCount: Int, kinds: [QuestionKind], averageAccuracy: Double?, media: [String]) {
@@ -120,7 +120,7 @@ public struct WritingSummary: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// 拼写和机经共用的列表摘要。
+/// The summary shared by spelling and recall lists.
 public struct DrillSummary: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var subject: Subject

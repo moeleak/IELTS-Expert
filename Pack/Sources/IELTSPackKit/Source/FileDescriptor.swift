@@ -5,7 +5,7 @@ import Darwin
 import Glibc
 #endif
 
-/// 对文件描述符的最小封装。pread / pwrite 不移动文件指针，可以并发调用。
+/// A minimal wrapper around a file descriptor. pread and pwrite don't move the file position, so they can run concurrently.
 final class FileDescriptor: Sendable {
     private let fd: Int32
 

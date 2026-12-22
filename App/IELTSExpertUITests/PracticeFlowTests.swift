@@ -1,14 +1,14 @@
 import IELTSPackKit
 import XCTest
 
-/// 走通主要流程，答案直接从题库包读取。路径由 `make test-ui` 通过 PACK_PATH 传入，没有时跳过。
+/// Walks through the main flows, reading the answers straight from the pack. `make test-ui` passes its path in PACK_PATH; tests are skipped without it.
 @MainActor
 final class PracticeFlowTests: XCTestCase {
     private var app = XCUIApplication()
     private var reader: PackReader!
     private var catalog: Catalog!
     private var support: URL!
-    /// 做题界面的外观，与 App 中的 `ExamAppearance` 对应。
+    /// The appearance of the exam screens, matching `ExamAppearance` in the app.
     private var isComputerStyle = false
 
     override func setUp() async throws {
@@ -34,7 +34,7 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(element("sidebar-listening").waitForExistence(timeout: 20))
     }
 
-    // MARK: 流程
+    // MARK: Flows
 
     func testReadingFromAnswerToReview() async throws {
         try await answerAndReview(.reading, section: "sidebar-reading", evidence: "passage")
@@ -44,7 +44,7 @@ final class PracticeFlowTests: XCTestCase {
         try await answerAndReview(.listening, section: "sidebar-listening", evidence: "transcript")
     }
 
-    /// 做一套全是选择或填空的题，故意答错一题，核对得分、定位原文，重启后记录仍在。
+    /// Completes a unit made of choices and blanks with one deliberate mistake, then checks the score, finds the evidence, and verifies that the record survives a restart.
     private func answerAndReview(_ subject: Subject, section: String, evidence: String) async throws {
         let unit = try await unit(subject) { unit in
             unit.groups.allSatisfy { [.completion, .judgement, .singleChoice].contains($0.kind) } && unit.questions.allSatisfy { $0.evidence != nil }
@@ -79,7 +79,7 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(window.staticTexts["\(total - 1)/\(total)"].waitForExistence(timeout: 5))
     }
 
-    /// 每种题型各打开一套并作答一题。
+    /// Opens a unit for each question kind and answers one question.
     func testEveryQuestionKindCanBeAnswered() async throws {
         for kind in QuestionKind.allCases {
             let subject: Subject = [.judgement, .headings, .paragraphLocating].contains(kind) ? .reading : .listening
@@ -155,9 +155,9 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(window.staticTexts["未交卷"].waitForExistence(timeout: 5))
     }
 
-    // MARK: 机考界面
+    // MARK: Exam style
 
-    /// 每种题型各打开一套，作答整个题组并截图。
+    /// Opens a unit for each question kind, answers it and takes a screenshot.
     func testComputerStyleAnswersEveryQuestionKind() async throws {
         relaunchInComputerStyle()
         for kind in QuestionKind.allCases {
@@ -168,7 +168,7 @@ final class PracticeFlowTests: XCTestCase {
             if subject == .listening { element("start-audio").click() }
             let first = group.questions[0].number
             element("number-\(first)").click()
-            // 多选题的几个题号共用一格，全部选完才算已答。
+            // The numbers of a multiple-choice question share a cell, which counts as answered once all are chosen.
             let isMultiple = if case .multiChoice = group.body { true } else { false }
             for question in isMultiple ? group.questions : [group.questions[0]] { try answer(question, in: group, wrongly: false) }
             XCTAssertEqual(element("number-\(first)").value as? String, "已答", "\(kind)")
@@ -177,7 +177,7 @@ final class PracticeFlowTests: XCTestCase {
         }
     }
 
-    /// 配色、文字大小、笔记、交卷页，交卷后进入原生复盘界面。
+    /// Contrast, notes and the submission page; submitting leads to the native review.
     func testComputerStyleReadingUntilSubmission() async throws {
         relaunchInComputerStyle()
         let unit = try await unit(.reading) { _ in true }
@@ -194,7 +194,7 @@ final class PracticeFlowTests: XCTestCase {
         note.typeText("Check this again")
         element("exam-notes").click()
 
-        // 题目部分：选中文字后高亮，再次选中时可以删除。
+        // Questions: highlight selected text, then select it again to find the delete action.
         selectText(in: "questions")
         popover("annotate-highlight").click()
         selectText(in: "questions")
@@ -253,16 +253,16 @@ final class PracticeFlowTests: XCTestCase {
         launch()
     }
 
-    /// 与真实考试不同，练习可以从 Options 中退出。
+    /// Unlike the real exam, a practice can be left from the options.
     private func exitComputerStyle() {
         element("exam-options").click()
         element("close-activity").click()
         XCTAssert(element("sidebar-listening").waitForExistence(timeout: 5))
     }
 
-    // MARK: 原生界面的面板
+    // MARK: Native panels
 
-    /// 选中文字后，操作条应紧挨着松开鼠标的位置；打开笔记后仍在原处。
+    /// The actions must appear right next to where the mouse was released, and the note editor must stay there.
     func testAnnotationPopoverStaysNextToTheSelection() async throws {
         let unit = try await unit(.reading) { _ in true }
         open(unit, in: "sidebar-reading")
@@ -289,7 +289,7 @@ final class PracticeFlowTests: XCTestCase {
         capture("交卷确认")
     }
 
-    /// 选项里的文字点一下是选择答案，拖动是选中文字，两者互不影响。
+    /// A click on option text chooses the answer and a drag selects text, without interfering with each other.
     func testOptionTextCanBeClickedAndSelected() async throws {
         let unit = try await unit(.listening) { $0.groups.contains { $0.kind == .singleChoice } }
         let group = try XCTUnwrap(unit.groups.first { $0.kind == .singleChoice })
@@ -302,7 +302,7 @@ final class PracticeFlowTests: XCTestCase {
             let question = group.questions[style ? 1 : 0]
             element("number-\(question.number)").click()
             let option = element("option-\(question.number)-\(question.options[0].label)")
-            // 从文字开头拖动，只选中文字。
+            // Drag from the start of the text to select part of it.
             let start = option.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 62, dy: 0))
             start.click(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 40, dy: 0)))
             XCTAssert(popover("annotate-highlight").waitForExistence(timeout: 5))
@@ -333,7 +333,7 @@ final class PracticeFlowTests: XCTestCase {
         }
     }
 
-    /// 在文章或题目中较长的一段里从左向右拖动选择文字，返回松开鼠标的屏幕位置。
+    /// Drags from left to right in a longer piece of text and returns the screen position where the mouse was released.
     @discardableResult
     private func selectText(in container: String) -> CGPoint {
         let texts = element(container).textViews
@@ -349,9 +349,9 @@ final class PracticeFlowTests: XCTestCase {
         window.popovers.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", identifier, identifier, identifier)).firstMatch
     }
 
-    // MARK: 操作
+    // MARK: Interaction
 
-    /// 只在窗口内查找。从 app 开始会遍历菜单栏，系统准备苹果菜单的图标时可能卡住很久。
+    /// Search inside the window only. Starting from the app walks the menu bar, which can hang while the system prepares its icons.
     private var window: XCUIElement { app.children(matching: .window).firstMatch }
 
     private func unit(_ subject: Subject, where matches: (ExamUnit) -> Bool) async throws -> ExamUnit {
@@ -398,7 +398,7 @@ final class PracticeFlowTests: XCTestCase {
             let slot = element("slot-\(question.number)")
             if isComputerStyle {
                 let chip = element("chip-\(group.questions[0].number)-\(question.answers[0])")
-                // 两种操作都要能用：标题题先点选项再点空位，其余直接拖过去。
+                // Both ways must work: click the option and then the gap for headings, drag for the rest.
                 if matching.headings {
                     chip.click()
                     slot.click()

@@ -1,7 +1,7 @@
 import Foundation
 import IELTSPackKit
 
-/// 读取整个 data/ 目录，得到可以直接写入题库包的内容。
+/// Reads the whole data/ directory into content that can be written to a pack.
 struct Importer {
     struct Output {
         var exams: [ExamUnit] = []
@@ -22,7 +22,7 @@ struct Importer {
         var report = ImportReport()
         var media: [String: String] = [:]
 
-        // 合集与平均正确率
+        // Collections and average accuracy
         var albums: [Album] = []
         var accuracy: [String: Double] = [:]
         for raw in try load(RawResponse<RawList<RawAlbum>>.self, "catalog/albums.json").data.list {
@@ -39,7 +39,7 @@ struct Importer {
         for id in albums.flatMap(\.unitIDs) where rank[id] == nil { rank[id] = rank.count }
         func ordered(_ a: String, _ b: String) -> Bool { (rank[a] ?? .max, a) < (rank[b] ?? .max, b) }
 
-        // 听力与阅读
+        // Listening and reading
         let converted = try await convertExams(units: units)
         for result in converted {
             report.merge(result.report)
@@ -48,7 +48,7 @@ struct Importer {
         let exams = converted.map(\.unit).sorted { ordered($0.id, $1.id) }
         let transcripts = converted.compactMap { result in result.transcript.map { (result.unit.id, $0) } }.sorted { $0.0 < $1.0 }
 
-        // 写作
+        // Writing
         let writing = try files("writing/units", "json").map { file -> WritingTask in
             let raw = try load(RawResponse<RawWriting>.self, file).data
             let (task, imageSource) = try Self.writing(raw)
@@ -56,7 +56,7 @@ struct Importer {
             return task
         }.sorted { ordered($0.id, $1.id) }
 
-        // 拼写
+        // Spelling
         let spelling = try files("spelling", "json").map { file -> SpellingSet in
             let raw = try load(RawResponse<RawSpelling>.self, file).data
             func audio(_ url: String?) throws -> String? {
@@ -75,7 +75,7 @@ struct Importer {
                 })
         }.sorted { ($0.part ?? 0, $0.title, $0.id) < ($1.part ?? 0, $1.title, $1.id) }
 
-        // 机经
+        // Recall
         let recall = try files("memory_links/docs", "txt").map { file -> RecallDocument in
             let id = ((file as NSString).lastPathComponent as NSString).deletingPathExtension
             guard let unit = units[id], let subject = Subject(rawValue: unit.channel) else { throw ImportError.unexpected("机经 \(id) 不在目录中") }
@@ -84,7 +84,7 @@ struct Importer {
             return RecallDocument(id: id, subject: subject, title: Self.withoutRecallSuffix(unit.title), titleZh: unit.titleZh, part: Self.partNumber(unit.parts.first?.partNo), sections: sections)
         }.sorted { ($0.subject.rawValue, $0.part ?? 0, $0.title, $0.id) < ($1.subject.rawValue, $1.part ?? 0, $1.title, $1.id) }
 
-        // 模考用的开场与结束音频
+        // Opening and closing audio of mock exams
         var guidance: [String: String] = [:]
         for clip in try load(RawResponse<RawGuidance>.self, "guidance/guidance_audios.json").data.clips {
             let resolved = try MediaPath.resolve(clip.relKey)
@@ -92,7 +92,7 @@ struct Importer {
             guidance[clip.slotKey] = resolved.path
         }
 
-        // 目录里有但没有收录的单元
+        // Units in the catalog that aren't included
         let included = Set(exams.map(\.id) + spelling.map(\.id) + recall.map(\.id))
         for unit in index.units where !included.contains(unit.unitId) { report.skipped.append("\(unit.title)（\(unit.unitId)）") }
         let known = included.union(writing.map(\.id))
@@ -113,7 +113,7 @@ struct Importer {
         return Output(exams: exams, transcripts: transcripts, writing: writing, spelling: spelling, recall: recall, catalog: catalog, media: media, report: report)
     }
 
-    // MARK: 各部分
+    // MARK: Sections
 
     private func convertExams(units: [String: RawIndex.Unit]) async throws -> [ExamConverter.Result] {
         let files = try files("exams/listening", "json") + files("exams/reading", "json")
@@ -156,7 +156,7 @@ struct Importer {
         title.replacing(/\s*-\s*Recall\s*$/, with: "").trimmingCharacters(in: .whitespaces)
     }
 
-    // MARK: 文件
+    // MARK: Files
 
     private func load<T: Decodable>(_ type: T.Type, _ path: String) throws -> T {
         do {
@@ -173,7 +173,7 @@ struct Importer {
 }
 
 extension [String] {
-    /// 保留首次出现的次序。
+    /// Keeps the order of first appearance.
     func removingDuplicates() -> [String] {
         var seen: Set<String> = []
         return filter { seen.insert($0).inserted }

@@ -62,7 +62,7 @@ struct PassageView: View {
         let matching: QuestionGroup.Matching
     }
 
-    /// 标题配对题的空位直接放在对应段落上方。
+    /// The gaps of heading questions sit right above their paragraphs.
     private func headingSlot(for paragraph: Int) -> HeadingSlot? {
         for group in unit.groups {
             guard case .matching(let matching) = group.body, matching.headings,

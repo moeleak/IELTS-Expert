@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 按行排列文字与输入框，像正文一样换行并对齐基线。
+/// Lays out text and fields in lines, wrapping like body text with aligned baselines.
 nonisolated struct FlowLayout: Layout {
     nonisolated struct SpaceAfter: LayoutValueKey { static let defaultValue: CGFloat = 0 }
     nonisolated struct BreakAfter: LayoutValueKey { static let defaultValue = false }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 存储桶里的 `latest.json`，说明最新题库包是哪一个。
+/// The `latest.json` in the bucket, which names the newest pack.
 public struct PackRelease: Codable, Hashable, Sendable {
     public static let fileName = "latest.json"
 
@@ -18,7 +18,7 @@ public struct PackRelease: Codable, Hashable, Sendable {
         self.minimumAppVersion = minimumAppVersion
     }
 
-    /// 清单只能给出文件名，下载地址始终位于内置的存储桶下。
+    /// The file can only give a name; downloads always come from the built-in bucket.
     public func url(in base: URL) throws -> URL {
         guard file.hasSuffix(".ieltspack"), !file.hasPrefix("."),
               file.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) })

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import IELTSPackKit
 
-/// 每个测试使用独立的临时目录。
+/// Every test uses its own temporary directory.
 final class TemporaryDirectory {
     let url: URL
     init() throws {
@@ -15,9 +15,9 @@ final class TemporaryDirectory {
 enum Sample {
     static let packID = "test.pack"
 
-    /// 媒体内容由种子决定，便于构造“部分内容变化”的新版本。
+    /// The media depends on a seed, to create a new version where some of the content changed.
     static func media(_ seed: Int, count: Int) -> Data {
-        // 4 KB 伪随机块重复填充，块号写在开头，各块内容不同。
+        // Repeats a 4 KB pseudo-random block with its number at the start, so that every block differs.
         var state = UInt64(truncatingIfNeeded: seed) &* 0x9E37_79B9_7F4A_7C15 | 1
         var block = Data()
         for _ in 0..<512 {
@@ -94,7 +94,7 @@ enum Sample {
         #expect(throws: PackError.duplicatePath("x")) { try writer.add(Data(), path: "x", kind: .other) }
     }
 
-    /// 改动文件后重新打开，返回遇到的错误。
+    /// Changes the file, opens it again and returns the error.
     private func errorAfter(_ change: (inout Data) -> Void) async throws -> PackError? {
         let directory = try TemporaryDirectory()
         let url = directory.url.appendingPathComponent("a.ieltspack")
@@ -131,7 +131,7 @@ enum Sample {
         }
     }
 
-    /// 校验和正确但内容恶意的索引。
+    /// An index with a valid checksum but malicious content.
     @Test func rejectsForgedIndexes() throws {
         func parse(_ entries: [PackEntry], count: UInt32? = nil, dataEnd: UInt64 = 1000) throws {
             var data = Data()

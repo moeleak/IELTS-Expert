@@ -2,7 +2,7 @@ import Foundation
 import IELTSPackKit
 import Observation
 
-/// 已打开的题库及其目录。
+/// An open question pack and its catalog.
 struct LibraryContent {
     let reader: PackReader
     let catalog: Catalog
@@ -20,7 +20,7 @@ struct LibraryContent {
     }
 }
 
-/// 决定从哪里打开题库，并负责在线版的下载。
+/// Decides where the question pack is opened from and handles downloads for the online edition.
 @Observable
 final class LibraryModel {
     enum Phase {
@@ -37,7 +37,7 @@ final class LibraryModel {
 
     private(set) var phase: Phase = .opening
     private(set) var fullDownload: FullDownload = .idle
-    /// 在线版中内容已全部在本机的单元。
+    /// Units whose content is entirely on this Mac, in the online edition.
     private(set) var downloadedUnits: Set<String> = []
     private(set) var downloadedBytes: UInt64 = 0
     private(set) var missingBytes: UInt64 = 0
@@ -46,9 +46,9 @@ final class LibraryModel {
     private var downloadTask: Task<Void, Never>?
 
     var content: LibraryContent? { if case .ready(let content) = phase { content } else { nil } }
-    /// 只有从存储桶读取、尚未全部下载时才为 true。
+    /// True only while reading from the bucket with content still missing.
     var isStreaming: Bool { content?.remote != nil && missingBytes > 0 }
-    /// 用户自己打开的本地题库包，优先于内置或在线题库。
+    /// A local pack opened by the user; it takes precedence over the bundled or online pack.
     private(set) var customPack: URL?
     var isChoosingPack = false
     var alert: String?
@@ -60,7 +60,7 @@ final class LibraryModel {
         customPack = Self.savedCustomPack()
     }
 
-    // MARK: 打开
+    // MARK: Opening
 
     func open() async {
         phase = .opening
@@ -86,7 +86,7 @@ final class LibraryModel {
             customPack = url
             UserDefaults.standard.set(try? url.bookmarkData(), forKey: "CustomPack")
         } catch {
-            // 正在使用的题库不受影响。
+            // The pack in use is not affected.
             if content == nil { phase = .failed(error.localizedDescription) }
             alert = "无法打开“\(url.lastPathComponent)”：\(error.localizedDescription)"
         }
@@ -120,9 +120,9 @@ final class LibraryModel {
         return try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)
     }
 
-    // MARK: 下载
+    // MARK: Downloading
 
-    /// 在线版先把需要的内容取到本机；离线版立即返回。
+    /// The online edition fetches the content first; the offline edition returns immediately.
     func prepare(_ paths: [String], progress: @escaping @Sendable (DownloadProgress) -> Void) async throws {
         guard let remote = content?.remote else { return }
         try await remote.prepare(paths, progress: progress)

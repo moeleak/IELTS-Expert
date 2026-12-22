@@ -54,7 +54,7 @@ struct AppCommands: Commands {
         }
     }
 
-    /// 机考界面只有三档，与原生界面的大小分开保存。
+    /// The exam style has only three sizes, stored separately from the native text size.
     private func resize(by offset: Int) {
         if isComputerExam == true { examTextSize = examTextSize.stepped(by: offset) } else { textSize = TextSize.stepped(textSize, by: Double(offset)) }
     }

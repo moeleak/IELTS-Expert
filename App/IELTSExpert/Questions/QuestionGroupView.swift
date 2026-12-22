@@ -43,7 +43,7 @@ struct QuestionGroupView: View {
                 AnnotatedText(group.instructions, anchor: "\(group.id)/instructions", style: TextStyle(isSecondary: true))
             }
             if theme != nil, case .labelling(let image?, let options) = group.body {
-                // 机考的地图在左、作答在右，放不下时上下排列。
+                // The exam puts the map on the left and the answers on the right; stack them when there is no room.
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 32) {
                         PackImage(path: image).frame(width: 560, alignment: .topLeading)
@@ -85,7 +85,7 @@ struct QuestionGroupView: View {
         }
     }
 
-    /// 宽度足够时题目与选项并排，拖动距离更短。
+    /// With enough width, questions and options sit side by side to shorten the drag.
     private func nativeMatching(_ matching: QuestionGroup.Matching) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 24) {
@@ -103,7 +103,7 @@ struct QuestionGroupView: View {
     private func computerMatching(_ matching: QuestionGroup.Matching) -> some View {
         let bank = ExamOptionBank(group: group, matching: matching)
         if matching.headings, group.questions.allSatisfy({ $0.paragraph != nil }) {
-            // 空位在左侧文章的段落上方。
+            // The gaps are above the paragraphs in the passage on the left.
             bank
         } else {
             ViewThatFits(in: .horizontal) {
@@ -128,7 +128,7 @@ struct QuestionGroupView: View {
     }
 }
 
-/// 包内图片，点击放大。
+/// An image from the pack; click to enlarge.
 struct PackImage: View {
     @Environment(LibraryModel.self) private var library
     @State private var image: NSImage?

@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// 听力复盘时的原文，点句子即播放。
+/// The transcript shown when reviewing listening; click a sentence to play it.
 struct TranscriptPane: View {
     @Environment(ExamSession.self) private var session
     @State private var playing: Int?

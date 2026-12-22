@@ -4,7 +4,7 @@ struct AudioBar: View {
     static let rates: [Float] = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2]
 
     let audio: AudioPlayer
-    /// 模考只播一遍，不提供任何控制。
+    /// A mock exam plays once, without any controls.
     let isLocked: Bool
 
     var body: some View {

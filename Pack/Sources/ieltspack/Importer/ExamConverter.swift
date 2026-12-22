@@ -1,12 +1,12 @@
 import Foundation
 import IELTSPackKit
 
-/// 把一套原始试题和答案合并成 `ExamUnit`。
+/// Combines a raw exam and its answers into an `ExamUnit`.
 struct ExamConverter {
     struct Result: Sendable {
         var unit: ExamUnit
         var transcript: Transcript?
-        var media: [String: String] // 包内路径 → data/assets 下的路径
+        var media: [String: String] // Path inside the pack → path under data/assets
         var report: ImportReport
     }
 
@@ -60,7 +60,7 @@ struct ExamConverter {
         return Result(unit: unit, transcript: transcript, media: media, report: report)
     }
 
-    // MARK: 题组
+    // MARK: Question groups
 
     private mutating func convert(_ group: RawExam.Group, passage: Passage?, positions: [Int], sentences: Set<Int>) throws -> QuestionGroup {
         let content = html.blocks(from: group.contentHtml ?? "")
@@ -110,7 +110,7 @@ struct ExamConverter {
             title: clean(group.title), subtitle: clean(group.subtitle), body: body, questions: questions)
     }
 
-    /// 选择类答案统一成选项里的写法（原数据有 “V” 对 “v” 的情况）。
+    /// Writes choice answers the way the options do (the raw data has "V" for "v").
     private mutating func acceptedAnswers(_ question: RawExam.RawQuestion, options: [Option]?) -> [String] {
         guard let raw = answers[question.id]?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             report.problems.append("\(name) 第 \(question.qNumber) 题：没有答案")
@@ -130,7 +130,7 @@ struct ExamConverter {
 
     private mutating func headingParagraph(_ question: RawExam.RawQuestion, passage: Passage?, positions: [Int]) -> Int? {
         guard let index = question.headingParagraphIndex, let passage else { return nil }
-        // 题干写明 “Paragraph C” 时以段落字母为准。
+        // When the prompt says "Paragraph C", trust that letter.
         if let label = (question.question ?? "").firstMatch(of: /(?:Paragraph|Section)\s+([A-Z])\b/)?.output.1,
            let position = passage.paragraphs.firstIndex(where: { $0.label == String(label) }) {
             if positions.indices.contains(index - 1), positions[index - 1] != position {
@@ -148,7 +148,7 @@ struct ExamConverter {
     private mutating func evidence(_ question: RawExam.RawQuestion, sentences: Set<Int>) -> [Int]? {
         let numbers = (question.sentenceIndex ?? "").split(separator: "-").compactMap { Int($0) }
         guard let first = numbers.first, let last = numbers.last else { return nil }
-        // 只含段落字母的句子已并入段落标签，范围缩到仍存在的句子。
+        // Sentences that only held a paragraph letter were merged into its label; shrink the range to the sentences that remain.
         let kept = sentences.filter { first <= $0 && $0 <= last }
         guard let lower = kept.min(), let upper = kept.max() else {
             report.problems.append("\(name) 第 \(question.qNumber) 题：原句位置 \(question.sentenceIndex ?? "") 无效")
@@ -157,7 +157,7 @@ struct ExamConverter {
         return [lower, upper]
     }
 
-    /// 个别文章的小标题就是标题配对题的选项，去掉这部分以免泄题。
+    /// A few passages have subheadings that are the options of the heading question; remove them so that they don't give the answers away.
     private mutating func withoutSpoilers(_ passage: Passage, groups: [QuestionGroup]) -> Passage {
         let options = groups.flatMap { group -> [String] in
             if case .matching(let matching) = group.body, matching.headings { matching.options.map(\.text) } else { [] }
@@ -186,7 +186,7 @@ struct ExamConverter {
         return Explanation(kind: kind, text: text)
     }
 
-    // MARK: 原文与媒体
+    // MARK: Passage and media
 
     private static func transcript(_ article: RawArticle) -> Transcript {
         func milliseconds(_ seconds: Double) -> Int { Int((seconds * 1000).rounded()) }
@@ -219,7 +219,7 @@ enum ImportError: Error, CustomStringConvertible {
 }
 
 enum MediaPath {
-    /// `…/practice/part/<id>/part-exam-audio/<文件>` → `media/part/<id>/<文件>`
+    /// `…/practice/part/<id>/part-exam-audio/<file>` → `media/part/<id>/<file>`
     static func resolve(_ reference: String) throws -> (path: String, source: String) {
         guard let start = reference.range(of: "practice/") else { throw ImportError.unexpected("无法识别的媒体地址：\(reference)") }
         let source = String(reference[start.lowerBound...].prefix { $0 != "?" })

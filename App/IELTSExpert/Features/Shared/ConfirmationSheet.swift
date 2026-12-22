@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 进度圆环，用前景色绘制。
+/// A progress ring drawn in the foreground colour.
 struct ProgressRing: View {
     let value: Double
     var lineWidth: CGFloat = 2.5
@@ -15,7 +15,7 @@ struct ProgressRing: View {
     }
 }
 
-/// 工具栏的交卷按钮。圆环显示完成进度，全部完成后变成对勾。
+/// The submit button in the toolbar. The ring shows progress and turns into a checkmark when everything is answered.
 struct SubmitButton: View {
     let title: String
     let progress: Double
@@ -41,12 +41,12 @@ struct SubmitButton: View {
     }
 }
 
-/// 交卷、离开模考等操作前的确认面板。
+/// Asks for confirmation before submitting or leaving a mock exam.
 struct ConfirmationSheet<Details: View>: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
     let message: String
-    /// 有值时在顶部显示圆环，圆环中间为 `progressText`。
+    /// When set, a ring appears at the top with `progressText` inside.
     var progress: Double?
     var progressText = ""
     let confirmTitle: String
@@ -95,13 +95,13 @@ struct ConfirmationSheet<Details: View>: View {
 }
 
 extension ConfirmationSheet where Details == EmptyView {
-    /// 离开模考前的确认。
+    /// The confirmation before leaving a mock exam.
     static func leaving(message: String, confirmTitle: String, onConfirm: @escaping () -> Void, onDiscard: @escaping () -> Void) -> Self {
         ConfirmationSheet(title: "离开模考？", message: message, confirmTitle: confirmTitle, cancelTitle: "继续考试", destructive: ("放弃这次模考", onDiscard), onConfirm: onConfirm) { EmptyView() }
     }
 }
 
-/// 工具栏中的计时。只是信息，不画成按钮的样子。
+/// The time in the toolbar. It is only information, so it doesn't look like a button.
 struct ClockLabel: View {
     let seconds: TimeInterval
     let isUrgent: Bool
@@ -121,7 +121,7 @@ struct ClockLabel: View {
     }
 }
 
-/// macOS 26 会把相邻的工具栏按钮合进同一块玻璃，用它隔开。
+/// macOS 26 merges neighbouring toolbar buttons into one piece of glass; this separates them.
 struct ToolbarGap: ToolbarContent {
     var body: some ToolbarContent {
         if #available(macOS 26, *) { ToolbarSpacer(.fixed) }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 右上角菜单打开的整页选项：交卷页、配色、文字大小和退出。
+/// The full-page options opened from the top-right menu: submission page, contrast, text size and exit.
 struct ExamOptions: View {
     private enum Page: String { case options = "Options", contrast = "Contrast", textSize = "Text size" }
 
@@ -83,7 +83,7 @@ struct ExamOptions: View {
                 OptionRow(title: "Text size", symbol: "plus.magnifyingglass", showsDivider: false) { page = .textSize } trailing: { chevron }
                     .accessibilityIdentifier("option-text-size")
             }
-            // 真实考试没有这一项，练习需要随时能离开。
+            // The real exam doesn't have this row, but a practice must be possible to leave at any time.
             card(theme) {
                 OptionRow(title: "Save and exit", symbol: "rectangle.portrait.and.arrow.right", showsDivider: false, action: onExit) { chevron }
                     .accessibilityIdentifier("close-activity")

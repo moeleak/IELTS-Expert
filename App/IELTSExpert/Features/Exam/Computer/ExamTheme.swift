@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 extension EnvironmentValues {
-    /// 机考界面的配色与字号。原生界面中为 nil，题目控件据此选择外观。
+    /// Colours and text size of the exam style. Nil in the native appearance; question controls choose their look by it.
     @Entry var examTheme: ExamTheme?
 }
 
@@ -10,7 +10,7 @@ struct ExamTheme: Equatable {
     let contrast: ExamContrast
     let size: ExamTextSize
 
-    /// 正文字号。
+    /// Body text size.
     var points: CGFloat { CGFloat(size.rawValue) }
     var scale: CGFloat { points / CGFloat(ExamTextSize.regular.rawValue) }
     var lineSpacing: CGFloat { points * 0.35 }
@@ -36,14 +36,14 @@ struct ExamTheme: Equatable {
     nonisolated struct Palette: Sendable {
         var background: UInt32, text: UInt32, navigation: UInt32, faint: UInt32, brand: UInt32
         var banner: UInt32, bannerBorder: UInt32, hairline: UInt32
-        /// 当前题目的蓝框。
+        /// The blue frame around the current question.
         var accent: UInt32
         var selected: UInt32, hover: UInt32, mark: UInt32
-        /// 输入框、分栏手柄的边框。
+        /// Borders of text fields and the split handle.
         var control: UInt32
         var chip: UInt32
         var button: UInt32, buttonText: UInt32, previousButton: UInt32, disabledButton: UInt32, submit: UInt32
-        /// 题号上方的横线，已答时变色。
+        /// The line above a question number, which changes colour once answered.
         var track: UInt32, answered: UInt32
         var highlight: UInt32 = 0x7D4A5A, note: UInt32 = 0x1D45C0, annotatedText: UInt32 = 0xFFFFFF
 

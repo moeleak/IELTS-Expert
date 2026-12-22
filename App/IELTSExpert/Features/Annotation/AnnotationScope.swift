@@ -8,23 +8,23 @@ struct AnnotationMark: Equatable {
     var note: String?
 }
 
-/// 一套题的全部批注，以及增删改的方法。由 `annotatable` 提供给其中的文字。
+/// All annotations of a unit and the ways to change them. `annotatable` provides it to the text inside.
 struct AnnotationActions {
     let marks: [String: [AnnotationMark]]
     let add: (_ anchor: String, _ range: NSRange, _ content: TextContent, _ note: String?) -> Void
     let update: (PersistentIdentifier, String?) -> Void
     let delete: (PersistentIdentifier) -> Void
-    /// 机考界面在右侧面板中打开笔记。
+    /// The exam style opens notes in the panel on the right.
     let open: (PersistentIdentifier) -> Void
 }
 
 extension EnvironmentValues {
-    /// 为 nil 时文字只能选中和拷贝。
+    /// When nil, text can only be selected and copied.
     @Entry var annotations: AnnotationActions?
 }
 
 extension View {
-    /// 让其中的文字可以高亮和加笔记。
+    /// Lets the text inside be highlighted and annotated.
     func annotatable(unitID: String, packID: String) -> some View { modifier(AnnotationScope(unitID: unitID, packID: packID)) }
 }
 

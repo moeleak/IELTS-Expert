@@ -1,7 +1,7 @@
 import Foundation
 import IELTSPackKit
 
-/// 把题面 HTML 转成 `Block`。单列无边框表格只是排版手段，直接展开成段落。
+/// Converts question HTML into `Block`s. Borderless single-column tables are only used for layout and become plain paragraphs.
 struct HTMLConverter {
     private(set) var unknownTags: Set<String> = []
     private(set) var unknownEntities: Set<String> = []
@@ -32,7 +32,7 @@ struct HTMLConverter {
         }
     }
 
-    // MARK: 入口
+    // MARK: Entry points
 
     mutating func blocks(from html: String) -> [Block] {
         let parsed = HTMLParser.parse(html)
@@ -40,7 +40,7 @@ struct HTMLConverter {
         return blocks(parsed.nodes, Context())
     }
 
-    /// 用于题干、说明等单段文字。
+    /// For single paragraphs such as prompts and instructions.
     mutating func inlines(from html: String) -> [Inline] {
         var result: [Inline] = []
         for case .text(let text) in blocks(from: html) {
@@ -51,7 +51,7 @@ struct HTMLConverter {
         return result
     }
 
-    // MARK: 块
+    // MARK: Blocks
 
     private mutating func blocks(_ nodes: [HTMLNode], _ context: Context) -> [Block] {
         var result: [Block] = []
@@ -128,7 +128,7 @@ struct HTMLConverter {
         return result
     }
 
-    // MARK: 表格
+    // MARK: Tables
 
     private mutating func table(_ element: HTMLElement, _ context: Context) -> [Block] {
         var rows: [[HTMLElement]] = []
@@ -170,11 +170,11 @@ struct HTMLConverter {
         return !border.hasPrefix("0") && !border.contains("none")
     }
 
-    // MARK: 行内整理
+    // MARK: Inline cleanup
 
     private static let bullets: Set<Character> = ["•", "◦", "▪", "○", "·", "●"]
 
-    /// 合并相邻文字、压缩空白，并把行首的缩进空格和项目符号变成属性。
+    /// Merges neighbouring text, collapses spaces, and turns leading indents and bullets into attributes.
     private static func textBlock(_ inlines: [Inline], _ context: Context) -> Block.TextBlock? {
         var content = inlines
         var leading = 0.0

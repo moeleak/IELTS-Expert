@@ -2,7 +2,7 @@ import IELTSPackKit
 import SwiftUI
 
 struct RecallScreen: View {
-    /// 遮住一种语言，用另一种语言回忆。
+    /// Hides one language to recall it from the other.
     enum Cover: String, CaseIterable {
         case none, english, chinese
 
