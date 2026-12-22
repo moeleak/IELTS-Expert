@@ -11,7 +11,7 @@ struct SidebarStatus: View {
         VStack(alignment: .leading, spacing: 8) {
             if updates.appUpdate != nil || updates.packUpdate != nil {
                 Button { isShowingUpdate = true } label: {
-                    Label(updates.appUpdate == nil ? "题库有新版本" : "有新版本", systemImage: "arrow.down.circle.fill")
+                    Label(updates.appUpdate == nil ? "Pack Update Available" : "Update Available", systemImage: "arrow.down.circle.fill")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.bordered)
@@ -24,9 +24,9 @@ struct SidebarStatus: View {
             case .running(let progress):
                 ProgressView(value: progress.fraction) {
                     HStack {
-                        Text("下载全部题库")
+                        Text("Download Everything")
                         Spacer()
-                        Button("暂停", systemImage: "pause.fill") { library.pauseFullDownload() }
+                        Button("Pause", systemImage: "pause.fill") { library.pauseFullDownload() }
                             .labelStyle(.iconOnly).buttonStyle(.borderless)
                     }
                 } currentValueLabel: {
@@ -35,9 +35,9 @@ struct SidebarStatus: View {
                 .font(.caption)
             case .paused(let message):
                 HStack {
-                    Text(message ?? "下载已暂停").font(.caption).foregroundStyle(message == nil ? Color.secondary : .red)
+                    Text(message ?? String(localized: "Download paused")).font(.caption).foregroundStyle(message == nil ? Color.secondary : .red)
                     Spacer()
-                    Button("继续") { library.startFullDownload() }.controlSize(.small)
+                    Button("Continue") { library.startFullDownload() }.controlSize(.small)
                 }
             }
         }
@@ -62,15 +62,15 @@ private struct UpdateDetails: View {
                         ScrollView { Text(notes(update.notes)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
                             .frame(maxHeight: 220)
                     }
-                    Text("将在浏览器中下载安装包。下载后把新版本拖入“应用程序”替换即可，做题记录会保留。").font(.caption).foregroundStyle(.secondary)
+                    Text("The installer is downloaded in your browser. Drag the new version into Applications to replace this one. Your records are kept.").font(.caption).foregroundStyle(.secondary)
                     HStack {
-                        Button("跳过此版本") {
+                        Button("Skip This Version") {
                             updates.skip(update)
                             isPresented = updates.packUpdate != nil
                         }
                         Spacer()
-                        Button("稍后") { isPresented = false }
-                        Button("下载") {
+                        Button("Later") { isPresented = false }
+                        Button("Download") {
                             openURL(update.installer)
                             isPresented = false
                         }
@@ -81,16 +81,16 @@ private struct UpdateDetails: View {
             if updates.appUpdate != nil, updates.packUpdate != nil { Divider() }
             if let update = updates.packUpdate {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("题库 \(update.release.version)").font(.headline)
+                    Text("Question Pack \(update.release.version)").font(.headline)
                     if update.requiresAppUpdate {
-                        Text("新题库需要 App \(update.release.minimumAppVersion) 或更高版本，请先更新 App。").foregroundStyle(.secondary)
+                        Text("This pack needs version \(update.release.minimumAppVersion) of the app or later. Update the app first.").foregroundStyle(.secondary)
                     } else {
-                        Text("只会下载有变化的内容，更新完成前仍可使用现有题库。").font(.caption).foregroundStyle(.secondary)
+                        Text("Only changed content is downloaded. You can keep using the current pack until the update is ready.").font(.caption).foregroundStyle(.secondary)
                         if let error { Text(error).foregroundStyle(.red) }
                         HStack {
                             Spacer()
                             if isInstalling { ProgressView().controlSize(.small) }
-                            Button("更新题库") { install(update) }.disabled(isInstalling)
+                            Button("Update Pack") { install(update) }.disabled(isInstalling)
                         }
                     }
                 }
@@ -124,14 +124,14 @@ enum UpdateAlert {
         let alert = NSAlert()
         switch await updates.checkManually(installedPack: installedPack) {
         case .upToDate:
-            alert.messageText = "已是最新版本"
+            alert.messageText = String(localized: "You’re Up to Date")
             alert.informativeText = "IELTS Expert \(AppConfiguration.version)"
         case .found:
-            alert.messageText = "有可用的更新"
-            alert.informativeText = "请在主窗口侧边栏底部查看更新内容。"
+            alert.messageText = String(localized: "An Update Is Available")
+            alert.informativeText = String(localized: "See what’s new at the bottom of the sidebar in the main window.")
         case .failed(let message):
             alert.alertStyle = .warning
-            alert.messageText = "检查更新失败"
+            alert.messageText = String(localized: "Can’t Check for Updates")
             alert.informativeText = message
         }
         alert.runModal()

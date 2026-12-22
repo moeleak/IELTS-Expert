@@ -43,7 +43,7 @@ public final class HTTPFetcher: NSObject, HTTPFetching, @unchecked Sendable {
         // Compressed transfers would make byte ranges meaningless.
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         let data = try await perform(request, range: range, total: total, limit: Int(range.upperBound - range.lowerBound), progress: progress)
-        guard data.count == Int(range.upperBound - range.lowerBound) else { throw PackError.network("连接提前中断") }
+        guard data.count == Int(range.upperBound - range.lowerBound) else { throw PackError.network("the connection was interrupted") }
         return data
     }
 
@@ -74,7 +74,7 @@ public final class HTTPFetcher: NSObject, HTTPFetching, @unchecked Sendable {
     }
 
     private func check(_ response: URLResponse, for job: Job) -> PackError? {
-        guard let http = response as? HTTPURLResponse else { return .network("无效的响应") }
+        guard let http = response as? HTTPURLResponse else { return .network("the response is invalid") }
         guard let range = job.range else {
             return http.statusCode == 200 ? nil : .http(status: http.statusCode)
         }
@@ -113,7 +113,7 @@ extension HTTPFetcher: URLSessionDataDelegate {
             jobs[id] = nil // Take it out before appending to avoid copying the buffer
             job.buffer.append(data)
             let exceeded = job.buffer.count > job.limit
-            if exceeded { job.failure = .corrupted("服务器返回的数据过长") }
+            if exceeded { job.failure = .corrupted("the server returned too much data") }
             let report = (job.progress, job.buffer.count)
             jobs[id] = job
             return (report, exceeded)
@@ -131,7 +131,7 @@ extension HTTPFetcher: URLSessionDataDelegate {
         let failure = error.map { PackError.network($0.localizedDescription) }
         let job = lock.withLock { () -> Job? in
             let job = jobs.removeValue(forKey: task.taskIdentifier)
-            if job == nil { finishedEarly[task.taskIdentifier] = failure ?? .network("请求已取消") }
+            if job == nil { finishedEarly[task.taskIdentifier] = failure ?? .network("the request was cancelled") }
             return job
         }
         guard let job else { return }

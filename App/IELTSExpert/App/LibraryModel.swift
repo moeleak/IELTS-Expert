@@ -72,7 +72,7 @@ final class LibraryModel {
             } else if let online {
                 try await show(online.open())
             } else {
-                phase = .failed("没有可用的题库。请从菜单“文件 → 打开题库包…”选择一个 .ieltspack 文件。")
+                phase = .failed(String(localized: "No question pack is available. Choose File → Open Question Pack… and select an .ieltspack file."))
             }
         } catch {
             phase = .failed(error.localizedDescription)
@@ -88,7 +88,7 @@ final class LibraryModel {
         } catch {
             // The pack in use is not affected.
             if content == nil { phase = .failed(error.localizedDescription) }
-            alert = "无法打开“\(url.lastPathComponent)”：\(error.localizedDescription)"
+            alert = String(localized: "Can’t open “\(url.lastPathComponent)”: \(error.localizedDescription)")
         }
     }
 
@@ -137,7 +137,7 @@ final class LibraryModel {
     func startFullDownload() {
         guard let remote = content?.remote, downloadTask == nil else { return }
         if let free = freeSpace, free < missingBytes + (500 << 20) {
-            fullDownload = .paused(message: "磁盘空间不足：还需下载 \(missingBytes.formattedSize)，可用 \(free.formattedSize)。")
+            fullDownload = .paused(message: String(localized: "Not enough disk space: \(missingBytes.formattedSize) left to download, \(free.formattedSize) available."))
             return
         }
         fullDownload = .running(DownloadProgress(received: 0, total: missingBytes))

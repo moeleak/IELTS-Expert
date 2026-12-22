@@ -9,6 +9,8 @@ struct IELTSExpertApp: App {
     private let container: Result<ModelContainer, any Error>
 
     init() {
+        // Remember the language before the settings can change it.
+        _ = AppLanguage.launched
         let library = LibraryModel()
         _library = State(initialValue: library)
         _updates = State(initialValue: UpdateModel(
@@ -27,8 +29,8 @@ struct IELTSExpertApp: App {
                 case .failure(let error):
                     // Never recreate the store automatically, so that the user's records are not wiped.
                     ContentUnavailableView(
-                        "无法打开做题记录", systemImage: "externaldrive.badge.exclamationmark",
-                        description: Text("\(error.localizedDescription)\n记录位于 \(AppConfiguration.supportDirectory.path)"))
+                        "Can’t Open Your Records", systemImage: "externaldrive.badge.exclamationmark",
+                        description: Text("\(error.localizedDescription)\nYour records are in \(AppConfiguration.supportDirectory.path)"))
                 }
             }
             .frame(minWidth: 900, minHeight: 600)

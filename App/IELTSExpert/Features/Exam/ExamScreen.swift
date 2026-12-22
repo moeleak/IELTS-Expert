@@ -40,7 +40,7 @@ struct ExamScreen: View {
             run.save()
         }
         .sheet(isPresented: $isConfirmingLeave) {
-            ConfirmationSheet.leaving(message: "保存后可以在“历史”中从当前位置继续。", confirmTitle: "保存并离开", onConfirm: navigator.close) {
+            ConfirmationSheet.leaving(message: String(localized: "Save it to continue from this point later in History."), confirmTitle: String(localized: "Save and Leave"), onConfirm: navigator.close) {
                 run.discard()
                 navigator.close()
             }
@@ -91,10 +91,10 @@ private struct NativeExamView: View {
 
     private var subtitle: String {
         if session.isReview {
-            guard run.showsScore, let grade = session.grade else { return "查看解析" }
-            return "答对 \(grade.correct) / \(grade.total)" + (run.band.map { "，估算 \($0.formatted(.number.precision(.fractionLength(1))))" } ?? "")
+            guard run.showsScore, let grade = session.grade else { return String(localized: "Explanations") }
+            return String(localized: "\(grade.correct) / \(grade.total) correct") + (run.band.map { String(localized: ", estimated band \($0.formatted(.number.precision(.fractionLength(1))))") } ?? "")
         }
-        return "\(session.subject.partName) \(session.unit.part)，已答 \(session.answeredCount) / \(session.numbers.count)"
+        return String(localized: "\(session.subject.partName) \(session.unit.part), \(session.answeredCount) / \(session.numbers.count) answered")
     }
 
     private var panes: some View {
@@ -116,33 +116,33 @@ private struct NativeExamView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            Button("返回", systemImage: "chevron.left", action: onExit)
-                .help("返回")
+            Button("Back", systemImage: "chevron.left", action: onExit)
+                .help("Back")
                 .accessibilityIdentifier("close-activity")
         }
         if !session.isReview {
             ToolbarClock(clock: ClockLabel(
                 seconds: session.remaining ?? session.elapsed, isUrgent: session.remaining.map { $0 < 300 } ?? false,
-                label: session.remaining == nil ? "已用时间" : "剩余时间"))
+                label: session.remaining == nil ? String(localized: "Time used") : String(localized: "Time remaining")))
         }
         ToolbarItem { TextSizeButton() }
         ToolbarGap()
         if session.isReview {
             if !session.isMock, run.showsScore {
                 ToolbarItem {
-                    Button("再做一遍", systemImage: "arrow.counterclockwise") {
+                    Button("Retake", systemImage: "arrow.counterclockwise") {
                         // The last attempt is submitted, so closing and reopening starts a new one.
                         navigator.close()
                         let id = session.unit.id
                         Task { navigator.open(.practice(unitID: id)) }
                     }
-                    .help("再做一遍")
+                    .help("Retake")
                 }
             }
-            ToolbarItem { Button("解析", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("显示或隐藏解析") }
+            ToolbarItem { Button("Explanation", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("Show or hide explanations") }
         } else {
             ToolbarItem(placement: .primaryAction) {
-                SubmitButton(title: "交卷", progress: Double(session.answeredCount) / Double(max(1, session.numbers.count))) { isConfirmingSubmit = true }
+                SubmitButton(title: String(localized: "Submit"), progress: Double(session.answeredCount) / Double(max(1, session.numbers.count))) { isConfirmingSubmit = true }
             }
         }
     }
@@ -158,13 +158,13 @@ private struct SubmitSheet: View {
         let missing = session.numbers.filter { session.responses[$0]?.isEmpty != false }
         let total = session.numbers.count
         ConfirmationSheet(
-            title: missing.isEmpty ? "已全部作答" : "还有 \(missing.count) 题没有作答",
-            message: session.remaining.map { "剩余时间 \($0.clock)" } ?? "用时 \(session.elapsed.clock)",
+            title: missing.isEmpty ? String(localized: "All questions answered") : String(localized: "\(missing.count) unanswered"),
+            message: session.remaining.map { String(localized: "\($0.clock) remaining") } ?? String(localized: "Time used: \(session.elapsed.clock)"),
             progress: Double(total - missing.count) / Double(max(1, total)), progressText: "\(total - missing.count)/\(total)",
-            confirmTitle: "交卷", cancelTitle: "继续作答", onConfirm: onSubmit
+            confirmTitle: String(localized: "Submit"), cancelTitle: String(localized: "Keep Working"), onConfirm: onSubmit
         ) {
-            if !missing.isEmpty { chips("未作答", numbers: missing, symbol: "circle.dashed") }
-            if !session.flagged.isEmpty { chips("已标记", numbers: session.flagged.sorted(), symbol: "flag.fill") }
+            if !missing.isEmpty { chips(String(localized: "Not answered"), numbers: missing, symbol: "circle.dashed") }
+            if !session.flagged.isEmpty { chips(String(localized: "Flagged"), numbers: session.flagged.sorted(), symbol: "flag.fill") }
         }
     }
 
@@ -180,7 +180,7 @@ private struct SubmitSheet: View {
                         Text("\(number)").font(.callout.monospacedDigit()).frame(width: 30, height: 24).background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 6)).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .help("跳到第 \(number) 题")
+                    .help("Go to question \(number)")
                     .layoutValue(key: FlowLayout.SpaceAfter.self, value: 6)
                 }
             }
@@ -257,12 +257,12 @@ struct NumberStrip: View {
             }
             if !session.isReview, let current = session.current {
                 Button { session.toggleFlag(current) } label: {
-                    Label("标记", systemImage: session.flagged.contains(current) ? "flag.fill" : "flag")
+                    Label("Flag", systemImage: session.flagged.contains(current) ? "flag.fill" : "flag")
                 }
-                .help("标记此题，稍后检查（⌘D）")
+                .help("Flag this question to check later (⌘D)")
             }
-            Button("上一题", systemImage: "chevron.left") { session.move(by: -1) }.labelStyle(.iconOnly)
-            Button("下一题", systemImage: "chevron.right") { session.move(by: 1) }.labelStyle(.iconOnly).padding(.trailing, 16)
+            Button("Previous Question", systemImage: "chevron.left") { session.move(by: -1) }.labelStyle(.iconOnly)
+            Button("Next Question", systemImage: "chevron.right") { session.move(by: 1) }.labelStyle(.iconOnly).padding(.trailing, 16)
         }
         .font(.body)
         .background(.bar)
@@ -290,13 +290,13 @@ private struct NumberButton: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("第 \(number) 题")
+        .accessibilityLabel("Question \(number)")
         .accessibilityValue(state(isAnswered: isAnswered, isFlagged: isFlagged))
         .accessibilityIdentifier("number-\(number)")
     }
 
     private func state(isAnswered: Bool, isFlagged: Bool) -> String {
-        if let grade = session.grade { return grade.results[number] == true ? "正确" : "错误" }
-        return (isAnswered ? "已答" : "未答") + (isFlagged ? "，已标记" : "")
+        if let grade = session.grade { return grade.results[number] == true ? String(localized: "Correct") : String(localized: "Incorrect") }
+        return AnswerState.text(isAnswered: isAnswered, isFlagged: isFlagged)
     }
 }

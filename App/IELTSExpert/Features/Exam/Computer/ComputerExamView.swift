@@ -76,7 +76,7 @@ private struct ListeningStart: View {
                 .multilineTextAlignment(.center)
             Text("To continue, click Play.")
             Button(action: onStart) {
-                Label("Play", systemImage: "play.circle.fill").padding(.horizontal, 22).frame(height: 46).background(.black, in: .rect(cornerRadius: 3)).contentShape(.rect)
+                Label { Text(verbatim: "Play") } icon: { Image(systemName: "play.circle.fill") }.padding(.horizontal, 22).frame(height: 46).background(.black, in: .rect(cornerRadius: 3)).contentShape(.rect)
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.defaultAction)
@@ -161,8 +161,8 @@ private struct PartNavigation: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("第 \(marker.label) 题")
-                .accessibilityValue((isAnswered ? "已答" : "未答") + (isFlagged ? "，已标记" : ""))
+                .accessibilityLabel("Question \(marker.label)")
+                .accessibilityValue(AnswerState.text(isAnswered: isAnswered, isFlagged: isFlagged))
                 .accessibilityIdentifier("number-\(marker.id)")
             }
         }

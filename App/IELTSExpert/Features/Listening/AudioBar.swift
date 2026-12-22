@@ -19,7 +19,7 @@ struct AudioBar: View {
         HStack(spacing: 12) {
             Image(systemName: audio.isPlaying ? "speaker.wave.2.fill" : "speaker.slash")
                 .foregroundStyle(audio.isPlaying ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            Text(audio.isPlaying ? audio.currentUnit.map { "正在播放 Part \($0 + 1)" } ?? "正在播放考试说明" : "录音已结束，请检查答案")
+            Text(audio.isPlaying ? audio.currentUnit.map { String(localized: "Playing Part \($0 + 1)") } ?? String(localized: "Playing the instructions") : String(localized: "The recording has ended. Check your answers."))
             ProgressView(value: min(audio.currentTime, audio.duration), total: max(audio.duration, 0.1))
         }
         .accessibilityIdentifier("mock-audio")
@@ -27,19 +27,19 @@ struct AudioBar: View {
 
     private var controls: some View {
         HStack(spacing: 14) {
-            Button("后退 5 秒", systemImage: "gobackward.5") { audio.skip(by: -5) }
-            Button(audio.isPlaying ? "暂停" : "播放", systemImage: audio.isPlaying ? "pause.fill" : "play.fill") { audio.toggle() }
+            Button("Back 5 Seconds", systemImage: "gobackward.5") { audio.skip(by: -5) }
+            Button(audio.isPlaying ? "Pause" : "Play", systemImage: audio.isPlaying ? "pause.fill" : "play.fill") { audio.toggle() }
                 .font(.title2)
                 .frame(width: 28)
                 .accessibilityIdentifier("play-pause")
-            Button("前进 5 秒", systemImage: "goforward.5") { audio.skip(by: 5) }
+            Button("Forward 5 Seconds", systemImage: "goforward.5") { audio.skip(by: 5) }
             Text(audio.currentTime.clock).font(.callout.monospacedDigit()).frame(width: 52, alignment: .trailing)
             Slider(value: Binding(get: { min(audio.currentTime, audio.duration) }, set: { audio.seek(to: $0) }), in: 0...max(audio.duration, 0.1)) {
-                Text("播放进度")
+                Text("Playback position")
             }
             .labelsHidden()
             Text(audio.duration.clock).font(.callout.monospacedDigit()).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
-            Picker("速度", selection: Binding(get: { audio.rate }, set: { audio.rate = $0 })) {
+            Picker("Speed", selection: Binding(get: { audio.rate }, set: { audio.rate = $0 })) {
                 ForEach(Self.rates, id: \.self) { Text("\($0.formatted())×").tag($0) }
             }
             .labelsHidden()

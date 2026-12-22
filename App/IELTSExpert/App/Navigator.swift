@@ -10,15 +10,15 @@ nonisolated enum SidebarSection: String, Hashable, CaseIterable {
 
     var label: String {
         switch self {
-        case .listening: "听力"
-        case .reading: "阅读"
-        case .writing: "写作"
-        case .intensive: "精听"
-        case .spelling: "拼写"
-        case .recall: "机经回忆"
-        case .mock: "全真模考"
-        case .history: "历史"
-        case .mistakes: "错题本"
+        case .listening: String(localized: "Listening")
+        case .reading: String(localized: "Reading")
+        case .writing: String(localized: "Writing")
+        case .intensive: String(localized: "Intensive Listening")
+        case .spelling: String(localized: "Spelling")
+        case .recall: String(localized: "Recall")
+        case .mock: String(localized: "Mock Exam")
+        case .history: String(localized: "History")
+        case .mistakes: String(localized: "Mistakes")
         }
     }
 

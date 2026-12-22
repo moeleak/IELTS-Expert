@@ -15,7 +15,7 @@ struct QuestionNumber: View {
                 .background(session.current == number ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 5))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("第 \(number) 题")
+        .accessibilityLabel("Question \(number)")
     }
 }
 
@@ -146,10 +146,10 @@ struct PackImage: View {
                         .clipShape(.rect(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)
-                .help("点击放大")
-                .accessibilityLabel("题目图片")
+                .help("Click to enlarge")
+                .accessibilityLabel("Question image")
             } else if let error {
-                ContentUnavailableView("图片无法显示", systemImage: "photo", description: Text(error))
+                ContentUnavailableView("Can’t Show Image", systemImage: "photo", description: Text(error))
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 160)
             }
@@ -158,7 +158,7 @@ struct PackImage: View {
             do {
                 guard let data = try await library.content?.reader.data(at: path) else { return }
                 image = NSImage(data: data)
-                if image == nil { error = "图片格式无法识别" }
+                if image == nil { error = String(localized: "The image format isn’t recognised") }
             } catch { self.error = error.localizedDescription }
         }
         .sheet(isPresented: $isZoomed) {
@@ -180,8 +180,8 @@ private struct ZoomedImage: View {
         }
         .frame(minWidth: 700, idealWidth: 960, minHeight: 500, idealHeight: 700)
         .toolbar {
-            ToolbarItem { Slider(value: $scale, in: 0.5...3) { Text("缩放") }.frame(width: 160) }
-            ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+            ToolbarItem { Slider(value: $scale, in: 0.5...3) { Text("Zoom") }.frame(width: 160) }
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
         }
     }
 }

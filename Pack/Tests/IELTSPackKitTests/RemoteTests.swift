@@ -261,9 +261,9 @@ final class RangeServer {
         await library.clear()
         #expect(try FileManager.default.contentsOfDirectory(atPath: f.cache.path).isEmpty)
         try Data("<html>".utf8).write(to: f.bucket.appendingPathComponent(PackRelease.fileName))
-        await #expect(throws: PackError.corrupted("无法解析 latest.json")) { try await library.open() }
+        await #expect(throws: PackError.corrupted("can’t parse latest.json")) { try await library.open() }
         try Data(count: 100 << 10).write(to: f.bucket.appendingPathComponent(PackRelease.fileName))
-        await #expect(throws: PackError.corrupted("服务器返回的数据过长")) { try await library.latestRelease() }
+        await #expect(throws: PackError.corrupted("the server returned too much data")) { try await library.latestRelease() }
     }
 }
 

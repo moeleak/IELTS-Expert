@@ -20,7 +20,7 @@ struct ByteReader {
     }
 
     mutating func bytes(_ count: Int) throws -> Data {
-        guard count >= 0, data.endIndex - position >= count else { throw PackError.corrupted("数据被截断") }
+        guard count >= 0, data.endIndex - position >= count else { throw PackError.corrupted("the data is truncated") }
         defer { position += count }
         return data[position..<(position + count)]
     }

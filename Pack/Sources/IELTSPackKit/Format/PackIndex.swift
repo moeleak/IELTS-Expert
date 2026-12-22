@@ -51,10 +51,10 @@ public struct PackIndex: Sendable {
 
     init(parsing data: Data, header: PackHeader) throws {
         guard UInt64(data.count) == header.indexLength, CRC32.checksum(data) == header.indexCRC else {
-            throw PackError.corrupted("索引校验失败")
+            throw PackError.corrupted("the index checksum doesn’t match")
         }
         guard UInt64(header.entryCount) * UInt64(Self.fixedRecordSize) <= header.indexLength else {
-            throw PackError.corrupted("索引条目数无效")
+            throw PackError.corrupted("the number of index entries is invalid")
         }
         var reader = ByteReader(data)
         var parsed: [PackEntry] = []
@@ -67,24 +67,24 @@ public struct PackIndex: Sendable {
             let offset: UInt64 = try reader.integer()
             let length: UInt64 = try reader.integer()
             guard let path = String(validating: try reader.bytes(Int(pathLength)), as: UTF8.self) else {
-                throw PackError.corrupted("索引路径不是有效文本")
+                throw PackError.corrupted("an index path is not valid text")
             }
-            guard encoding == 0 else { throw PackError.corrupted("未知的编码方式 \(encoding)") }
+            guard encoding == 0 else { throw PackError.corrupted("unknown encoding \(encoding)") }
             try Self.validate(path: path)
             let (end, overflow) = offset.addingReportingOverflow(length)
             guard !overflow, offset >= UInt64(PackHeader.size), end <= header.indexOffset else {
-                throw PackError.corrupted("条目位置越界：\(path)")
+                throw PackError.corrupted("entry out of bounds: \(path)")
             }
             if let last = parsed.last, !last.path.utf8.lexicographicallyPrecedes(path.utf8) {
-                throw PackError.corrupted("索引未按路径排序")
+                throw PackError.corrupted("the index is not sorted by path")
             }
             parsed.append(PackEntry(path: path, kind: kind, crc: crc, offset: offset, length: length))
         }
-        guard reader.isAtEnd else { throw PackError.corrupted("索引末尾有多余数据") }
+        guard reader.isAtEnd else { throw PackError.corrupted("there is extra data after the index") }
 
         var end = UInt64(PackHeader.size)
         for entry in parsed.sorted(by: { ($0.offset, $0.length) < ($1.offset, $1.length) }) {
-            guard entry.offset >= end else { throw PackError.corrupted("条目互相重叠：\(entry.path)") }
+            guard entry.offset >= end else { throw PackError.corrupted("overlapping entry: \(entry.path)") }
             end = entry.offset + entry.length
         }
         try self.init(entries: parsed)

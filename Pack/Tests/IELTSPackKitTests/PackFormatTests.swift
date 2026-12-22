@@ -40,7 +40,7 @@ enum Sample {
         for (path, data) in media { try writer.add(data, path: path, kind: .audio) }
         writer.beginTail()
         try writer.add(try JSONEncoder().encode(catalog), path: PackPath.catalog, kind: .json)
-        try writer.add(try JSONEncoder().encode(PackManifest(packID: packID, contentVersion: version, title: "测试", createdAt: "", counts: .init())), path: PackPath.manifest, kind: .json)
+        try writer.add(try JSONEncoder().encode(PackManifest(packID: packID, contentVersion: version, title: "Test", createdAt: "", counts: .init())), path: PackPath.manifest, kind: .json)
         return try writer.finish()
     }
 }
@@ -114,9 +114,9 @@ enum Sample {
         #expect(try await errorAfter { $0 = Data("hello".utf8) } == .notAPack)
         #expect(try await errorAfter { $0 = Data(repeating: 0, count: 500) } == .notAPack)
         #expect(try await errorAfter { $0[8] = 2 } == .unsupportedVersion(major: 2, minor: 0))
-        #expect(try await errorAfter { $0[20] ^= 1 } == .corrupted("文件头校验失败"))
+        #expect(try await errorAfter { $0[20] ^= 1 } == .corrupted("the header checksum doesn’t match"))
         #expect(try await errorAfter { $0[100] ^= 1 } == .checksumMismatch(path: "media/a.mp3"))
-        #expect(try await errorAfter { $0[$0.count - 3] ^= 1 } == .corrupted("索引校验失败"))
+        #expect(try await errorAfter { $0[$0.count - 3] ^= 1 } == .corrupted("the index checksum doesn’t match"))
         #expect(try await errorAfter { $0.append(0) } != nil)
     }
 
@@ -141,15 +141,15 @@ enum Sample {
         }
         func entry(_ path: String, _ offset: UInt64, _ length: UInt64) -> PackEntry { .init(path: path, kind: .other, crc: 0, offset: offset, length: length) }
         try parse([entry("a", 64, 10), entry("b", 80, 10)])
-        #expect(throws: PackError.corrupted("条目互相重叠：b")) { try parse([entry("a", 64, 32), entry("b", 80, 10)]) }
-        #expect(throws: PackError.corrupted("条目位置越界：a")) { try parse([entry("a", 990, 20)]) }
-        #expect(throws: PackError.corrupted("条目位置越界：a")) { try parse([entry("a", .max - 1, 10)]) }
-        #expect(throws: PackError.corrupted("条目位置越界：a")) { try parse([entry("a", 0, 10)]) }
-        #expect(throws: PackError.corrupted("索引未按路径排序")) { try parse([entry("b", 64, 1), entry("a", 80, 1)]) }
-        #expect(throws: PackError.corrupted("索引未按路径排序")) { try parse([entry("a", 64, 1), entry("a", 80, 1)]) }
+        #expect(throws: PackError.corrupted("overlapping entry: b")) { try parse([entry("a", 64, 32), entry("b", 80, 10)]) }
+        #expect(throws: PackError.corrupted("entry out of bounds: a")) { try parse([entry("a", 990, 20)]) }
+        #expect(throws: PackError.corrupted("entry out of bounds: a")) { try parse([entry("a", .max - 1, 10)]) }
+        #expect(throws: PackError.corrupted("entry out of bounds: a")) { try parse([entry("a", 0, 10)]) }
+        #expect(throws: PackError.corrupted("the index is not sorted by path")) { try parse([entry("b", 64, 1), entry("a", 80, 1)]) }
+        #expect(throws: PackError.corrupted("the index is not sorted by path")) { try parse([entry("a", 64, 1), entry("a", 80, 1)]) }
         #expect(throws: PackError.invalidPath("../a")) { try parse([entry("../a", 64, 1)]) }
-        #expect(throws: PackError.corrupted("索引条目数无效")) { try parse([entry("a", 64, 1)], count: .max) }
-        #expect(throws: PackError.corrupted("索引末尾有多余数据")) { try parse([entry("a", 64, 1), entry("b", 80, 1)], count: 1) }
+        #expect(throws: PackError.corrupted("the number of index entries is invalid")) { try parse([entry("a", 64, 1)], count: .max) }
+        #expect(throws: PackError.corrupted("there is extra data after the index")) { try parse([entry("a", 64, 1), entry("b", 80, 1)], count: 1) }
     }
 
     @Test func newerMinorVersionStillOpens() throws {

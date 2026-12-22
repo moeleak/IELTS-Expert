@@ -93,7 +93,7 @@ import Testing
 
     private func appRelease(tag: String = "v1.10.0", draft: Bool = false, prerelease: Bool = false, url: String = "https://github.com/me/ielts/releases/download/v1.10.0/IELTS-Expert-Online-1.10.0.dmg") throws -> AppRelease {
         try JSONDecoder().decode(AppRelease.self, from: Data("""
-            {"tag_name":"\(tag)","body":"说明","draft":\(draft),"prerelease":\(prerelease),"extra":1,
+            {"tag_name":"\(tag)","body":"Notes","draft":\(draft),"prerelease":\(prerelease),"extra":1,
              "assets":[{"name":"IELTS-Expert-Online-1.10.0.dmg","browser_download_url":"\(url)","size":5}]}
             """.utf8))
     }

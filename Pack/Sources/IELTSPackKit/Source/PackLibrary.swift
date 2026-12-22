@@ -24,7 +24,7 @@ public actor PackLibrary {
     public func latestRelease() async throws -> PackRelease {
         let data = try await fetcher.fetch(base.appendingPathComponent(PackRelease.fileName), limit: 64 << 10)
         guard let release = try? JSONDecoder().decode(PackRelease.self, from: data) else {
-            throw PackError.corrupted("无法解析 \(PackRelease.fileName)")
+            throw PackError.corrupted("can’t parse \(PackRelease.fileName)")
         }
         _ = try release.url(in: base)
         return release

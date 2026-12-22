@@ -37,12 +37,12 @@ private enum FirstVersion {
             let old = try ModelContainer(
                 for: Attempt.self, Mistake.self, FirstVersion.Annotation.self, Essay.self, SpellingRecord.self,
                 configurations: ModelConfiguration(url: directory.appending(path: "Records.store")))
-            old.mainContext.insert(FirstVersion.Annotation(paragraph: 2, note: "旧笔记"))
+            old.mainContext.insert(FirstVersion.Annotation(paragraph: 2, note: "Old note"))
             try old.mainContext.save()
         }
         let container = try RecordStore.makeContainer(directory: directory)
         let annotation = try #require(try container.mainContext.fetch(FetchDescriptor<IELTSExpert.Annotation>()).first)
-        #expect(annotation.note == "旧笔记")
+        #expect(annotation.note == "Old note")
         #expect(annotation.key == IELTSExpert.Annotation.key(paragraph: 2))
         #expect(annotation.range == NSRange(location: 4, length: 6))
     }

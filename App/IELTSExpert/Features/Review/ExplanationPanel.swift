@@ -13,7 +13,7 @@ struct ExplanationPanel: View {
                 if let number = session.current, let question = session.question(number), session.isReview {
                     detail(question)
                 } else {
-                    ContentUnavailableView("选择一道题", systemImage: "text.magnifyingglass", description: Text("点题号查看解析。"))
+                    ContentUnavailableView("Select a Question", systemImage: "text.magnifyingglass", description: Text("Click a question number to see its explanation."))
                 }
             }
             .padding(16)
@@ -24,10 +24,10 @@ struct ExplanationPanel: View {
     private func score(_ grade: UnitGrade) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(grade.correct) / \(grade.total)").font(.largeTitle.bold().monospacedDigit()).accessibilityIdentifier("score")
-            Text("用时 \(session.elapsed.clock)").foregroundStyle(.secondary)
+            Text("Time used: \(session.elapsed.clock)").foregroundStyle(.secondary)
             if let band = run.band {
-                Text("估算分数段 \(band.formatted(.number.precision(.fractionLength(1))))").font(.headline)
-                Text("按公开的常用换算表估算，仅供参考。").font(.caption).foregroundStyle(.secondary)
+                Text("Estimated band \(band.formatted(.number.precision(.fractionLength(1))))").font(.headline)
+                Text("Estimated from a widely used public conversion table, for reference only.").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -36,14 +36,14 @@ struct ExplanationPanel: View {
     private func detail(_ question: Question) -> some View {
         Divider()
         VStack(alignment: .leading, spacing: 8) {
-            Text("第 \(question.number) 题").font(.headline)
+            Text("Question \(question.number)").font(.headline)
             AnswerBadge(number: question.number)
             if question.evidenceRange != nil {
-                Button("定位原文", systemImage: "text.viewfinder") { run.locate(question) }
+                Button("Find in Text", systemImage: "text.viewfinder") { run.locate(question) }
                     .accessibilityIdentifier("locate")
             }
         }
-        if question.explanations.isEmpty { Text("这道题没有解析。").foregroundStyle(.secondary) }
+        if question.explanations.isEmpty { Text("There is no explanation for this question.").foregroundStyle(.secondary) }
         ForEach(Array(question.explanations.enumerated()), id: \.offset) { _, explanation in
             VStack(alignment: .leading, spacing: 4) {
                 Label(explanation.kind.label, systemImage: explanation.kind.symbol).font(.caption.bold()).foregroundStyle(explanation.kind.tint)

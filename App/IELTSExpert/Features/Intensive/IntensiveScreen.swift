@@ -32,12 +32,12 @@ struct IntensiveScreen: View {
         }
         .font(.system(size: textSize))
         .navigationTitle(run.unit.title)
-        .navigationSubtitle(run.unit.titleZh ?? "精听")
+        .navigationSubtitle(run.unit.titleZh ?? String(localized: "Intensive Listening"))
         .focusedSceneValue(\.audioPlayer, run.audio)
         .onDisappear { run.audio.pause() }
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Button("返回", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
+                Button("Back", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
             }
             ToolbarItem { TextSizeButton() }
         }
@@ -45,13 +45,13 @@ struct IntensiveScreen: View {
 
     private var controls: some View {
         HStack(spacing: 16) {
-            Button("上一句", systemImage: "backward.end") { run.move(by: -1) }.keyboardShortcut(.upArrow, modifiers: .command)
-            Button("重听本句", systemImage: "arrow.counterclockwise") { if let sentence = run.currentSentence { run.play(sentence) } }
+            Button("Previous Sentence", systemImage: "backward.end") { run.move(by: -1) }.keyboardShortcut(.upArrow, modifiers: .command)
+            Button("Repeat Sentence", systemImage: "arrow.counterclockwise") { if let sentence = run.currentSentence { run.play(sentence) } }
                 .keyboardShortcut("r")
-            Button("下一句", systemImage: "forward.end") { run.move(by: 1) }.keyboardShortcut(.downArrow, modifiers: .command)
+            Button("Next Sentence", systemImage: "forward.end") { run.move(by: 1) }.keyboardShortcut(.downArrow, modifiers: .command)
             Spacer()
-            Toggle("单句循环", systemImage: "repeat.1", isOn: $run.isLooping).disabled(run.isDictating)
-            Toggle("听写", systemImage: "keyboard", isOn: $run.isDictating).accessibilityIdentifier("dictation")
+            Toggle("Loop Sentence", systemImage: "repeat.1", isOn: $run.isLooping).disabled(run.isDictating)
+            Toggle("Dictation", systemImage: "keyboard", isOn: $run.isDictating).accessibilityIdentifier("dictation")
         }
         .toggleStyle(.button)
         .font(.body)
@@ -71,7 +71,7 @@ private struct IntensiveRow: View {
                 .buttonStyle(.borderless)
                 .font(.caption.monospacedDigit())
                 .frame(width: 44, alignment: .trailing)
-                .help("从这一句开始播放")
+                .help("Play from this sentence")
             text.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 10)
@@ -133,13 +133,13 @@ private struct DictationField: View {
 
     var body: some View {
         HStack {
-            TextField("写下你听到的内容，按回车检查", text: Binding(get: { run.inputs[sentence.index] ?? "" }, set: { run.inputs[sentence.index] = $0 }), axis: .vertical)
+            TextField("Type what you hear, then press Return to check", text: Binding(get: { run.inputs[sentence.index] ?? "" }, set: { run.inputs[sentence.index] = $0 }), axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
                 .focused($isFocused)
                 .onSubmit { run.check(sentence) }
                 .accessibilityIdentifier("dictation-field")
-            Button("检查") { run.check(sentence) }
+            Button("Check") { run.check(sentence) }
         }
         .onAppear { isFocused = true }
     }
@@ -153,8 +153,8 @@ private struct DictationResult: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(attributed).textSelection(.enabled)
             HStack(spacing: 12) {
-                Text("听对 \(words.count { $0.state == .correct }) / \(words.count { $0.state != .extra }) 词").foregroundStyle(.secondary)
-                Button("重写", action: onRetry).buttonStyle(.link)
+                Text("\(words.count { $0.state == .correct }) / \(words.count { $0.state != .extra }) words correct").foregroundStyle(.secondary)
+                Button("Rewrite", action: onRetry).buttonStyle(.link)
             }
             .font(.caption)
         }

@@ -4,9 +4,9 @@ import SwiftUI
 struct SettingsView: View {
     var body: some View {
         TabView {
-            Tab("通用", systemImage: "gearshape") { GeneralSettings() }
-            Tab("外观", systemImage: "paintbrush") { AppearanceSettings() }
-            Tab("题库", systemImage: "shippingbox") { PackSettings() }
+            Tab("General", systemImage: "gearshape") { GeneralSettings() }
+            Tab("Appearance", systemImage: "paintbrush") { AppearanceSettings() }
+            Tab("Question Pack", systemImage: "shippingbox") { PackSettings() }
         }
         .frame(width: 520)
         .scenePadding()
@@ -19,10 +19,11 @@ private struct GeneralSettings: View {
     var body: some View {
         @Bindable var updates = updates
         Form {
-            Toggle("自动检查更新", isOn: $updates.checksAutomatically)
-            Text("启动时和每 24 小时检查一次。做题时不会提示，也不会自动安装。").font(.caption).foregroundStyle(.secondary)
-            LabeledContent("版本", value: "\(AppConfiguration.version)（\(AppConfiguration.isOfflineEdition ? "离线版" : "在线版")）")
-            LabeledContent("做题记录") { Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([AppConfiguration.supportDirectory]) } }
+            LanguagePicker()
+            Toggle("Check for updates automatically", isOn: $updates.checksAutomatically)
+            Text("Checks at launch and every 24 hours. Never interrupts a practice and never installs anything by itself.").font(.caption).foregroundStyle(.secondary)
+            LabeledContent("Version", value: AppConfiguration.isOfflineEdition ? String(localized: "\(AppConfiguration.version) (Offline)") : String(localized: "\(AppConfiguration.version) (Online)"))
+            LabeledContent("Practice Records") { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([AppConfiguration.supportDirectory]) } }
         }
         .formStyle(.grouped)
     }
@@ -36,45 +37,45 @@ private struct PackSettings: View {
     var body: some View {
         Form {
             if let manifest = library.content?.reader.manifest {
-                LabeledContent("题库", value: manifest.title)
-                LabeledContent("版本", value: manifest.contentVersion)
-                LabeledContent("内容", value: "听力 \(manifest.counts.listening)、阅读 \(manifest.counts.reading)、写作 \(manifest.counts.writing)、拼写 \(manifest.counts.spelling)、机经 \(manifest.counts.recall)")
+                LabeledContent("Question Pack", value: manifest.title)
+                LabeledContent("Version", value: manifest.contentVersion)
+                LabeledContent("Contents", value: String(localized: "Listening \(manifest.counts.listening), Reading \(manifest.counts.reading), Writing \(manifest.counts.writing), Spelling \(manifest.counts.spelling), Recall \(manifest.counts.recall)"))
             } else {
-                Text("题库尚未打开。")
+                Text("No question pack is open.")
             }
             if let pack = library.customPack {
-                LabeledContent("当前文件", value: pack.lastPathComponent)
-                Button("改用默认题库") { Task { await library.useDefaultPack() } }.disabled(navigator.activity != nil)
+                LabeledContent("Current File", value: pack.lastPathComponent)
+                Button("Switch to Default Pack") { Task { await library.useDefaultPack() } }.disabled(navigator.activity != nil)
             } else if library.online != nil {
                 online
             }
         }
         .formStyle(.grouped)
-        .confirmationDialog("清除已下载的题库？", isPresented: $isConfirmingClear) {
-            Button("清除", role: .destructive) { Task { await library.clearDownloads() } }
+        .confirmationDialog("Clear downloaded content?", isPresented: $isConfirmingClear) {
+            Button("Clear", role: .destructive) { Task { await library.clearDownloads() } }
         } message: {
-            Text("做题记录、笔记和作文不受影响。之后做题需要重新下载。")
+            Text("Your records, notes and essays are kept. Exercises will have to be downloaded again.")
         }
     }
 
     @ViewBuilder
     private var online: some View {
-        LabeledContent("已下载", value: library.isStreaming ? library.downloadedBytes.formattedSize : "全部内容，可离线使用")
+        LabeledContent("Downloaded", value: library.isStreaming ? library.downloadedBytes.formattedSize : String(localized: "Everything, available offline"))
         if library.isStreaming {
             switch library.fullDownload {
             case .running(let progress):
-                LabeledContent("下载全部") {
+                LabeledContent("Download All") {
                     HStack {
                         ProgressView(value: progress.fraction)
-                        Button("暂停") { library.pauseFullDownload() }
+                        Button("Pause") { library.pauseFullDownload() }
                     }
                 }
-            case .idle: Button("下载全部内容（还需 \(library.missingBytes.formattedSize)）") { library.startFullDownload() }
+            case .idle: Button("Download Everything (\(library.missingBytes.formattedSize) left)") { library.startFullDownload() }
             case .paused(let message):
                 if let message { Text(message).foregroundStyle(.red) }
-                Button("继续下载（还需 \(library.missingBytes.formattedSize)）") { library.startFullDownload() }
+                Button("Resume Download (\(library.missingBytes.formattedSize) left)") { library.startFullDownload() }
             }
         }
-        Button("清除已下载内容…", role: .destructive) { isConfirmingClear = true }.disabled(navigator.activity != nil)
+        Button("Clear Downloaded Content…", role: .destructive) { isConfirmingClear = true }.disabled(navigator.activity != nil)
     }
 }

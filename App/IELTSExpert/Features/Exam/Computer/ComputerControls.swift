@@ -16,7 +16,7 @@ struct ExamNumber: View {
                 .padding(.vertical, 3)
                 .frame(minWidth: 29 * theme.scale)
                 .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(isCurrent ? theme[\.accent] : .clear, lineWidth: 2) }
-                .accessibilityLabel("第 \(marker.label) 题")
+                .accessibilityLabel("Question \(marker.label)")
         }
     }
 }
@@ -100,7 +100,7 @@ struct ExamBlank: View {
                 .onSubmit { session.move(by: 1) }
                 .onChange(of: isFocused) { if isFocused { session.current = number } }
                 .onChange(of: session.focusRequest) { _, request in if request.number == number { isFocused = true } }
-                .accessibilityLabel("第 \(number) 题")
+                .accessibilityLabel("Question \(number)")
                 .accessibilityIdentifier("blank-\(number)")
         }
     }
@@ -148,12 +148,12 @@ struct ExamSlot: View {
             } isTargeted: { isTargeted = $0 }
             // Not a Button: it would capture the mouse-down and make the option impossible to drag.
             .onTapGesture(perform: tap)
-            .contextMenu { if option != nil { Button("移除") { session.respond(number, nil) } } }
+            .contextMenu { if option != nil { Button("Remove") { session.respond(number, nil) } } }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, tap)
-            .accessibilityLabel("第 \(number) 题")
-            .accessibilityValue(option.map { $0.examTitle(showsLetter: true) } ?? "未作答")
+            .accessibilityLabel("Question \(number)")
+            .accessibilityValue(option.map { $0.examTitle(showsLetter: true) } ?? String(localized: "Not answered"))
             .accessibilityIdentifier("slot-\(number)")
         }
     }

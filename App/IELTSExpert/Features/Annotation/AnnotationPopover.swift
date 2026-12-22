@@ -92,7 +92,7 @@ struct NoteEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("笔记").font(.headline)
+            Text("Note").font(.headline)
             TextEditor(text: $text)
                 .font(.body)
                 .scrollContentBackground(.hidden)
@@ -101,9 +101,9 @@ struct NoteEditor: View {
                 .focused($isFocused)
                 .accessibilityIdentifier("note-field")
             HStack {
-                if let onDelete { Button("删除", role: .destructive, action: onDelete) }
+                if let onDelete { Button("Delete", role: .destructive, action: onDelete) }
                 Spacer()
-                Button("保存") {
+                Button("Save") {
                     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
                     onSave(trimmed.isEmpty ? nil : trimmed)
                 }

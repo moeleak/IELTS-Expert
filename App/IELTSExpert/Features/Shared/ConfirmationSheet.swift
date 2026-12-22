@@ -35,7 +35,7 @@ struct SubmitButton: View {
         }
         .buttonStyle(.borderedProminent)
         .keyboardShortcut(.return, modifiers: .command)
-        .help("\(title)（⌘↩）")
+        .help("\(title) (⌘↩)")
         .accessibilityLabel(title)
         .accessibilityIdentifier("submit")
     }
@@ -97,7 +97,7 @@ struct ConfirmationSheet<Details: View>: View {
 extension ConfirmationSheet where Details == EmptyView {
     /// The confirmation before leaving a mock exam.
     static func leaving(message: String, confirmTitle: String, onConfirm: @escaping () -> Void, onDiscard: @escaping () -> Void) -> Self {
-        ConfirmationSheet(title: "离开模考？", message: message, confirmTitle: confirmTitle, cancelTitle: "继续考试", destructive: ("放弃这次模考", onDiscard), onConfirm: onConfirm) { EmptyView() }
+        ConfirmationSheet(title: String(localized: "Leave the mock exam?"), message: message, confirmTitle: confirmTitle, cancelTitle: String(localized: "Continue Exam"), destructive: (String(localized: "Discard This Mock Exam"), onDiscard), onConfirm: onConfirm) { EmptyView() }
     }
 }
 

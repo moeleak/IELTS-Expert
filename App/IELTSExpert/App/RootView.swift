@@ -15,7 +15,7 @@ struct RootView: View {
         Group {
             switch library.phase {
             case .opening:
-                ProgressView(AppConfiguration.isOfflineEdition ? "正在打开题库…" : "正在连接题库…")
+                ProgressView(AppConfiguration.isOfflineEdition ? "Opening question pack…" : "Connecting to question pack…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message): failure(message)
             case .ready(let content):
@@ -43,8 +43,8 @@ struct RootView: View {
             case .failure(let error): library.alert = error.localizedDescription
             }
         }
-        .alert("提示", isPresented: Binding(get: { library.alert != nil }, set: { if !$0 { library.alert = nil } })) {
-            Button("好") {}
+        .alert("Notice", isPresented: Binding(get: { library.alert != nil }, set: { if !$0 { library.alert = nil } })) {
+            Button("OK") {}
         } message: {
             Text(library.alert ?? "")
         }
@@ -52,7 +52,7 @@ struct RootView: View {
 
     private func open(_ url: URL) {
         guard navigator.activity == nil else {
-            library.alert = "请先结束当前练习，再打开其他题库包。"
+            library.alert = String(localized: "Finish the current practice before opening another question pack.")
             return
         }
         Task { await library.openCustomPack(url) }
@@ -60,13 +60,13 @@ struct RootView: View {
 
     private func failure(_ message: String) -> some View {
         ContentUnavailableView {
-            Label("无法打开题库", systemImage: "shippingbox")
+            Label("Can’t Open Question Pack", systemImage: "shippingbox")
         } description: {
             Text(message)
         } actions: {
-            Button("重试") { Task { await library.open() } }.buttonStyle(.borderedProminent)
-            Button("打开题库包…") { library.isChoosingPack = true }
-            if library.customPack != nil { Button("使用默认题库") { Task { await library.useDefaultPack() } } }
+            Button("Try Again") { Task { await library.open() } }.buttonStyle(.borderedProminent)
+            Button("Open Question Pack…") { library.isChoosingPack = true }
+            if library.customPack != nil { Button("Use Default Pack") { Task { await library.useDefaultPack() } } }
         }
     }
 }

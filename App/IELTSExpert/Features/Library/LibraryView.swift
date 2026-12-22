@@ -23,21 +23,21 @@ struct LibraryView: View {
                 if shown.isEmpty {
                     if filter.isActive {
                         ContentUnavailableView {
-                            Label("没有符合条件的题目", systemImage: "line.3.horizontal.decrease")
-                        } actions: { Button("清除筛选") { filter.clear() } }
+                            Label("No Matching Exercises", systemImage: "line.3.horizontal.decrease")
+                        } actions: { Button("Clear Filters") { filter.clear() } }
                     } else {
                         ContentUnavailableView.search(text: filter.query)
                     }
                 }
             }
-            .navigationSubtitle(shown.count == all.count ? "共 \(all.count) 套" : "\(shown.count) / \(all.count) 套")
-            .searchable(text: $filter.query, prompt: "搜索中英文标题")
+            .navigationSubtitle(shown.count == all.count ? "\(all.count) sets" : "\(shown.count) of \(all.count) sets")
+            .searchable(text: $filter.query, prompt: "Search titles")
             .toolbar { toolbar(all) }
     }
 
     private func table(_ rows: [LibraryRow]) -> some View {
         Table(rows, selection: $selection, sortOrder: $sortOrder) {
-            TableColumn("标题", value: \.title) { row in
+            TableColumn("Title", value: \.title) { row in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).lineLimit(1)
                     if !row.titleZh.isEmpty { Text(row.titleZh).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
@@ -48,26 +48,26 @@ struct LibraryView: View {
             .width(min: 220, ideal: 340)
             TableColumn(section.partTitle, value: \.part) { Text($0.part == 0 ? "—" : "\($0.part)").monospacedDigit() }
                 .width(min: 44, ideal: 56, max: 80)
-            TableColumn(section == .writing ? "类别" : "题型", value: \.kindsLabel) { Text($0.kindsLabel).foregroundStyle(.secondary).lineLimit(1) }
+            TableColumn(section == .writing ? "Category" : "Question Type", value: \.kindsLabel) { Text($0.kindsLabel).foregroundStyle(.secondary).lineLimit(1) }
                 .width(min: 80, ideal: 150)
-            TableColumn("平均正确率", value: \.accuracy) { row in
+            TableColumn("Average Accuracy", value: \.accuracy) { row in
                 Text(row.accuracy < 0 ? "—" : (row.accuracy / 100).formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
             }
-            .width(min: 70, ideal: 84, max: 110)
-            TableColumn("状态", value: \.status) { StatusLabel(row: $0) }
+            .width(min: 70, ideal: 112, max: 130)
+            TableColumn("Status", value: \.status) { StatusLabel(row: $0) }
                 .width(min: 80, ideal: 110)
             if library.isStreaming, section.usesExams {
-                TableColumn("已下载") { row in
-                    if row.isDownloaded { Image(systemName: "checkmark.circle").foregroundStyle(.secondary).accessibilityLabel("已下载") }
+                TableColumn("Downloaded") { row in
+                    if row.isDownloaded { Image(systemName: "checkmark.circle").foregroundStyle(.secondary).accessibilityLabel("Downloaded") }
                 }
                 .width(50)
             }
         }
         .contextMenu(forSelectionType: String.self) { ids in
             if let id = ids.first {
-                Button("打开") { open(id) }
-                if section == .listening { Button("精听") { navigator.open(.intensive(unitID: id)) } }
-                if section == .intensive { Button("做题") { navigator.open(.practice(unitID: id)) } }
+                Button("Open") { open(id) }
+                if section == .listening { Button("Intensive Listening") { navigator.open(.intensive(unitID: id)) } }
+                if section == .intensive { Button("Practise") { navigator.open(.practice(unitID: id)) } }
             }
         } primaryAction: { ids in
             if let id = ids.first { open(id) }
@@ -78,37 +78,37 @@ struct LibraryView: View {
     private func toolbar(_ rows: [LibraryRow]) -> some ToolbarContent {
         ToolbarItemGroup {
             if section == .spelling, spellings.contains(where: { $0.packID == content.packID && !$0.isMastered }) {
-                Button("重练错词", systemImage: "arrow.counterclockwise") { navigator.open(.spellingMistakes) }
+                Button("Practise Misspelled Words", systemImage: "arrow.counterclockwise") { navigator.open(.spellingMistakes) }
             }
             Menu {
                 let albums = content.catalog.albums.filter { $0.subject == section.subject }
                 if section.usesExams || section == .writing, albums.count > 1 {
-                    Picker("合集", selection: $filter.album) {
-                        Text("全部").tag(String?.none)
+                    Picker("Collection", selection: $filter.album) {
+                        Text("All").tag(String?.none)
                         ForEach(albums) { Text($0.title).tag(String?.some($0.id)) }
                     }
                 }
                 Picker(section.partTitle, selection: $filter.part) {
-                    Text("全部").tag(Int?.none)
-                    ForEach(Set(rows.map(\.part)).sorted(), id: \.self) { Text($0 == 0 ? "未标注" : "\(section.partTitle) \($0)").tag(Int?.some($0)) }
+                    Text("All").tag(Int?.none)
+                    ForEach(Set(rows.map(\.part)).sorted(), id: \.self) { Text($0 == 0 ? String(localized: "Unspecified") : "\(section.partTitle) \($0)").tag(Int?.some($0)) }
                 }
-                Picker(section == .writing ? "类别" : "题型", selection: $filter.kind) {
-                    Text("全部").tag(String?.none)
+                Picker(section == .writing ? "Category" : "Question Type", selection: $filter.kind) {
+                    Text("All").tag(String?.none)
                     ForEach(Set(rows.flatMap(\.kinds)).sorted(), id: \.self) { Text($0).tag(String?.some($0)) }
                 }
-                Picker("状态", selection: $filter.status) {
-                    Text("全部").tag(LibraryRow.Status?.none)
+                Picker("Status", selection: $filter.status) {
+                    Text("All").tag(LibraryRow.Status?.none)
                     ForEach(LibraryRow.Status.allCases, id: \.self) { Text($0.label).tag(LibraryRow.Status?.some($0)) }
                 }
                 Divider()
-                Button("清除筛选") { filter.clear() }.disabled(!filter.isActive)
+                Button("Clear Filters") { filter.clear() }.disabled(!filter.isActive)
             } label: {
-                Label("筛选", systemImage: filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                Label("Filter", systemImage: filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
             }
-            .help("筛选")
-            Button("开始", systemImage: "play.fill") { if let selection { open(selection) } }
+            .help("Filter")
+            Button("Start", systemImage: "play.fill") { if let selection { open(selection) } }
                 .disabled(selection == nil)
-                .help("打开选中的题目")
+                .help("Open the selected exercise")
                 .accessibilityIdentifier("open-unit")
         }
     }

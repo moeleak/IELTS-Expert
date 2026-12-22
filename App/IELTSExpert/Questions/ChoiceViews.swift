@@ -152,7 +152,7 @@ struct MultiChoiceView: View {
             }
             .padding(.leading, 28)
             if !session.isReview {
-                Text("已选 \(chosen.count) / \(group.questions.count)").font(.caption).foregroundStyle(.secondary).padding(.leading, 28)
+                Text("\(chosen.count) / \(group.questions.count) selected").font(.caption).foregroundStyle(.secondary).padding(.leading, 28)
             }
         }
     }

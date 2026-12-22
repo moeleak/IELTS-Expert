@@ -67,7 +67,7 @@ struct NotesPanel: View {
                 .background(theme[\.background])
                 .border(theme[\.accent])
                 .accessibilityIdentifier("note-field")
-            Button("Delete") { store.delete(annotation) }.buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .trailing)
+            Button { store.delete(annotation) } label: { Text(verbatim: "Delete") }.buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(16)
         .foregroundStyle(isFocused ? theme[\.annotatedText] : theme[\.text])

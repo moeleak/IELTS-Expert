@@ -37,7 +37,7 @@ final class FileDescriptor: Sendable {
                     if errno == EINTR { continue }
                     throw Self.error()
                 }
-                guard n > 0 else { throw PackError.corrupted("数据被截断") }
+                guard n > 0 else { throw PackError.corrupted("the data is truncated") }
                 done += n
             }
         }
@@ -60,6 +60,6 @@ final class FileDescriptor: Sendable {
 
     private static func error(_ context: String = "") -> PackError {
         let reason = String(cString: strerror(errno))
-        return .io(context.isEmpty ? reason : "\(reason)（\(context)）")
+        return .io(context.isEmpty ? reason : "\(reason) (\(context))")
     }
 }

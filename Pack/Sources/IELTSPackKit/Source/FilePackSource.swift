@@ -18,7 +18,7 @@ public final class FilePackSource: PackSource {
 
     public func read(_ range: Range<UInt64>) throws -> Data {
         guard range.upperBound <= size else {
-            throw size < UInt64(PackHeader.size) ? PackError.notAPack : PackError.corrupted("数据被截断")
+            throw size < UInt64(PackHeader.size) ? PackError.notAPack : PackError.corrupted("the data is truncated")
         }
         return try file.read(at: range.lowerBound, count: Int(range.upperBound - range.lowerBound))
     }

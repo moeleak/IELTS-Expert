@@ -9,9 +9,9 @@ nonisolated struct LibraryRow: Identifiable, Hashable {
 
         var label: String {
             switch self {
-            case .new: "未做"
-            case .inProgress: "进行中"
-            case .done: "已完成"
+            case .new: String(localized: "Not Started")
+            case .inProgress: String(localized: "In Progress")
+            case .done: String(localized: "Completed")
             }
         }
     }
@@ -30,7 +30,7 @@ nonisolated struct LibraryRow: Identifiable, Hashable {
     var isDownloaded = false
     var albums: Set<String> = []
 
-    var kindsLabel: String { kinds.joined(separator: "、") }
+    var kindsLabel: String { kinds.formatted(.list(type: .and, width: .narrow)) }
 
     func matches(_ query: String) -> Bool {
         query.isEmpty || title.localizedStandardContains(query) || titleZh.localizedStandardContains(query)

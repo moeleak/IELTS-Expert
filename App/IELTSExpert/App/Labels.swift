@@ -4,9 +4,9 @@ import SwiftUI
 extension Subject {
     var label: String {
         switch self {
-        case .listening: "听力"
-        case .reading: "阅读"
-        case .writing: "写作"
+        case .listening: String(localized: "Listening")
+        case .reading: String(localized: "Reading")
+        case .writing: String(localized: "Writing")
         }
     }
 
@@ -19,19 +19,39 @@ extension Subject {
     }
 
     var partName: String { self == .reading ? "Passage" : "Part" }
+
+    var mockTitle: String {
+        switch self {
+        case .listening: String(localized: "Listening Mock Exam")
+        case .reading: String(localized: "Reading Mock Exam")
+        case .writing: String(localized: "Writing Mock Exam")
+        }
+    }
+}
+
+/// How the state of a question is described to assistive technologies.
+enum AnswerState {
+    static func text(isAnswered: Bool, isFlagged: Bool) -> String {
+        switch (isAnswered, isFlagged) {
+        case (true, false): String(localized: "Answered")
+        case (true, true): String(localized: "Answered, flagged")
+        case (false, false): String(localized: "Unanswered")
+        case (false, true): String(localized: "Unanswered, flagged")
+        }
+    }
 }
 
 extension QuestionKind {
     var label: String {
         switch self {
-        case .completion: "填空"
-        case .singleChoice: "单选"
-        case .judgement: "判断"
-        case .multiChoice: "多选"
-        case .matching: "配对"
-        case .headings: "段落标题"
-        case .labelling: "地图标注"
-        case .paragraphLocating: "段落定位"
+        case .completion: String(localized: "Completion")
+        case .singleChoice: String(localized: "Multiple Choice")
+        case .judgement: String(localized: "True/False/Not Given")
+        case .multiChoice: String(localized: "Multiple Answers")
+        case .matching: String(localized: "Matching")
+        case .headings: String(localized: "Headings")
+        case .labelling: String(localized: "Map Labelling")
+        case .paragraphLocating: String(localized: "Paragraph Matching")
         }
     }
 }
@@ -39,16 +59,16 @@ extension QuestionKind {
 extension WritingTask.Category {
     var label: String {
         switch self {
-        case .dataChart: "数据图"
-        case .map: "地图"
-        case .process: "流程图"
-        case .diagram: "示意图"
-        case .opinion: "观点"
-        case .discussion: "双边讨论"
-        case .report: "报告"
-        case .mixed: "混合"
-        case .comparison: "比较"
-        case .advantageDisadvantage: "利弊"
+        case .dataChart: String(localized: "Chart")
+        case .map: String(localized: "Map")
+        case .process: String(localized: "Process")
+        case .diagram: String(localized: "Diagram")
+        case .opinion: String(localized: "Opinion")
+        case .discussion: String(localized: "Discussion")
+        case .report: String(localized: "Problem and Solution")
+        case .mixed: String(localized: "Mixed")
+        case .comparison: String(localized: "Comparison")
+        case .advantageDisadvantage: String(localized: "Advantages and Disadvantages")
         }
     }
 }
@@ -56,9 +76,9 @@ extension WritingTask.Category {
 extension Explanation.Kind {
     var label: String {
         switch self {
-        case .analysis: "解析"
-        case .quote: "原句"
-        case .trap: "干扰"
+        case .analysis: String(localized: "Explanation")
+        case .quote: String(localized: "Quote")
+        case .trap: String(localized: "Distractor")
         }
     }
 

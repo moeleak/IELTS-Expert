@@ -12,9 +12,9 @@ struct MockExamView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                card(.listening, "4 个 Part，40 题。录音只播放一遍，播完后有 2 分钟检查。")
-                card(.reading, "3 篇文章，40 题，60 分钟。")
-                card(.writing, "Task 1 和 Task 2，60 分钟。不自动评分。")
+                card(.listening, "4 parts, 40 questions. The recording is played once only, followed by 2 minutes to check your answers.")
+                card(.reading, "3 passages, 40 questions, 60 minutes.")
+                card(.writing, "Task 1 and Task 2, 60 minutes. Not graded automatically.")
             }
             .padding(24)
             .frame(maxWidth: 760)
@@ -23,13 +23,13 @@ struct MockExamView: View {
         .onAppear { for subject in Subject.allCases where papers[subject] == nil { draw(subject) } }
     }
 
-    private func card(_ subject: Subject, _ summary: String) -> some View {
+    private func card(_ subject: Subject, _ summary: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label(subject.label, systemImage: subject.symbol).font(.title3.bold())
                 Spacer()
-                Button("重新抽取", systemImage: "shuffle") { draw(subject) }
-                Button("开始") { start(subject) }
+                Button("Shuffle", systemImage: "shuffle") { draw(subject) }
+                Button("Start") { start(subject) }
                     .buttonStyle(.borderedProminent)
                     .disabled(papers[subject] == nil)
                     .accessibilityIdentifier("start-\(subject.rawValue)")
@@ -44,7 +44,7 @@ struct MockExamView: View {
                     }
                 }
             } else {
-                Text("当前题库缺少部分 Part，无法组成完整试卷。").foregroundStyle(.secondary)
+                Text("This question pack is missing some parts needed for a full paper.").foregroundStyle(.secondary)
             }
         }
         .padding(18)
@@ -92,7 +92,7 @@ private struct UnitPicker: View {
         let chosen = choices.first { $0.id == selection }
         Button { isPresented = true } label: {
             HStack {
-                Text(chosen?.title ?? "选择").lineLimit(1)
+                Text(chosen?.title ?? String(localized: "Choose")).lineLimit(1)
                 Text(chosen?.titleZh ?? "").foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
@@ -100,7 +100,7 @@ private struct UnitPicker: View {
         }
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             VStack(spacing: 0) {
-                TextField("搜索", text: $query).textFieldStyle(.roundedBorder).padding(10)
+                TextField("Search", text: $query).textFieldStyle(.roundedBorder).padding(10)
                 List(choices.filter { query.isEmpty || $0.title.localizedStandardContains(query) || $0.titleZh.localizedStandardContains(query) }) { choice in
                     Button {
                         selection = choice.id

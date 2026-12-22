@@ -13,7 +13,7 @@ final class PracticeFlowTests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        guard let path = ProcessInfo.processInfo.environment["PACK_PATH"], !path.isEmpty else { throw XCTSkip("没有设置 PACK_PATH") }
+        guard let path = ProcessInfo.processInfo.environment["PACK_PATH"], !path.isEmpty else { throw XCTSkip("PACK_PATH is not set") }
         reader = try await PackReader(contentsOf: URL(fileURLWithPath: path))
         catalog = try await reader.catalog()
         support = FileManager.default.temporaryDirectory.appendingPathComponent("IELTSExpertUITests-\(UUID().uuidString)", isDirectory: true)
@@ -25,11 +25,12 @@ final class PracticeFlowTests: XCTestCase {
         if let support { try? FileManager.default.removeItem(at: support) }
     }
 
-    private func launch(dark: Bool = false, overridesAppearance: Bool = true) {
+    /// Uses English unless told otherwise; nil follows the system and the settings of the app.
+    private func launch(dark: Bool = false, language: String? = "en", overridesAppearance: Bool = true) {
         app.launchArguments = [
             "-PackPath", ProcessInfo.processInfo.environment["PACK_PATH"] ?? "", "-SupportDirectory", support.path,
             "-AutomaticUpdateChecks", "NO", "-ApplePersistenceIgnoreState", "YES", "-NSQuitAlwaysKeepsWindows", "NO",
-        ] + (dark ? ["-ForceDarkMode", "YES"] : []) + (overridesAppearance ? ["-ExamAppearance", isComputerStyle ? "computer" : "native"] : [])
+        ] + (language.map { ["-AppleLanguages", "(\($0))"] } ?? []) + (dark ? ["-ForceDarkMode", "YES"] : []) + (overridesAppearance ? ["-ExamAppearance", isComputerStyle ? "computer" : "native"] : [])
         app.launch()
         XCTAssert(element("sidebar-listening").waitForExistence(timeout: 20))
     }
@@ -64,12 +65,12 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(element("score").waitForExistence(timeout: 5))
         let total = unit.questions.count
         XCTAssertEqual(element("score").value as? String ?? element("score").label, "\(total - 1) / \(total)")
-        capture("复盘-\(subject.rawValue)")
+        capture("review-\(subject.rawValue)")
 
         element("number-\(wrong)").click()
         element("locate").click()
         XCTAssert(element(evidence).exists)
-        capture("定位原文-\(subject.rawValue)")
+        capture("evidence-\(subject.rawValue)")
         element("close-activity").click()
 
         app.terminate()
@@ -89,20 +90,21 @@ final class PracticeFlowTests: XCTestCase {
             let question = group.questions[0]
             element("number-\(question.number)").click()
             try answer(question, in: group, wrongly: false)
-            XCTAssertEqual(element("number-\(question.number)").value as? String, "已答", "\(kind)")
-            capture("题型-\(kind.rawValue)")
+            XCTAssertEqual(element("number-\(question.number)").value as? String, "Answered", "\(kind)")
+            capture("kind-\(kind.rawValue)")
             element("close-activity").click()
             XCTAssert(element("sidebar-listening").waitForExistence(timeout: 5))
         }
     }
 
-    func testEverySectionOpensInBothAppearances() {
-        for dark in [false, true] {
+    func testEverySectionOpensInBothAppearancesAndLanguages() {
+        for (dark, language) in [(false, "en"), (true, "zh-Hans")] {
             app.terminate()
-            launch(dark: dark)
+            launch(dark: dark, language: language)
+            XCTAssert(window.staticTexts[language == "en" ? "Listening" : "听力"].firstMatch.waitForExistence(timeout: 5), language)
             for section in ["listening", "reading", "writing", "intensive", "spelling", "recall", "mock", "history", "mistakes"] {
                 element("sidebar-\(section)").click()
-                capture("\(dark ? "深色" : "浅色")-\(section)")
+                capture("\(dark ? "dark" : "light")-\(language)-\(section)")
             }
         }
     }
@@ -112,18 +114,18 @@ final class PracticeFlowTests: XCTestCase {
         open(id: listening.id, title: listening.title, in: "sidebar-intensive")
         XCTAssert(element("play-pause").waitForExistence(timeout: 10))
         element("play-pause").click()
-        capture("精听")
+        capture("intensive")
         element("dictation").click()
         XCTAssert(element("dictation-field").waitForExistence(timeout: 5))
-        capture("听写")
+        capture("dictation")
         element("close-activity").click()
 
         let spelling = try await reader.spelling(catalog.spelling[0].id)
         open(id: spelling.id, title: spelling.title, in: "sidebar-spelling")
         XCTAssert(element("spelling-field").waitForExistence(timeout: 10))
         element("spelling-field").typeText(spelling.items[0].answers[0] + "\r")
-        XCTAssert(window.staticTexts["正确"].waitForExistence(timeout: 3))
-        capture("拼写")
+        XCTAssert(window.staticTexts["Correct"].waitForExistence(timeout: 3))
+        capture("spelling")
         element("close-activity").click()
 
         let writing = catalog.writing[0]
@@ -131,28 +133,28 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(element("essay").waitForExistence(timeout: 10))
         element("essay").click()
         element("essay").typeText("The diagrams show how a solar panel works.")
-        XCTAssert(window.staticTexts["8 / 150 词"].waitForExistence(timeout: 3))
-        capture("写作")
+        XCTAssert(window.staticTexts["8 / 150 words"].waitForExistence(timeout: 3))
+        capture("writing")
         element("close-activity").click()
 
         let recall = catalog.recall[0]
         open(id: recall.id, title: recall.title, in: "sidebar-recall")
         XCTAssert(element("close-activity").waitForExistence(timeout: 10))
-        capture("机经")
+        capture("recall")
     }
 
     func testMockExamKeepsRunningAndCanBeLeft() {
         element("sidebar-mock").click()
         element("start-listening").click()
         XCTAssert(element("mock-audio").waitForExistence(timeout: 30))
-        XCTAssertFalse(element("play-pause").exists, "模考不能控制播放")
+        XCTAssertFalse(element("play-pause").exists, "a mock exam has no playback controls")
         XCTAssert(element("part-2").exists)
-        capture("听力模考")
+        capture("mock-listening")
         element("close-activity").click()
         XCTAssert(element("confirm-submit").waitForExistence(timeout: 5))
         element("confirm-submit").click()
         element("sidebar-history").click()
-        XCTAssert(window.staticTexts["未交卷"].waitForExistence(timeout: 5))
+        XCTAssert(window.staticTexts["Not submitted"].waitForExistence(timeout: 5))
     }
 
     // MARK: Exam style
@@ -171,8 +173,8 @@ final class PracticeFlowTests: XCTestCase {
             // The numbers of a multiple-choice question share a cell, which counts as answered once all are chosen.
             let isMultiple = if case .multiChoice = group.body { true } else { false }
             for question in isMultiple ? group.questions : [group.questions[0]] { try answer(question, in: group, wrongly: false) }
-            XCTAssertEqual(element("number-\(first)").value as? String, "已答", "\(kind)")
-            capture("机考-\(kind.rawValue)")
+            XCTAssertEqual(element("number-\(first)").value as? String, "Answered", "\(kind)")
+            capture("exam-\(kind.rawValue)")
             exitComputerStyle()
         }
     }
@@ -182,11 +184,11 @@ final class PracticeFlowTests: XCTestCase {
         relaunchInComputerStyle()
         let unit = try await unit(.reading) { _ in true }
         open(unit, in: "sidebar-reading")
-        capture("机考-阅读")
+        capture("exam-reading")
 
         selectText(in: "passage")
         XCTAssert(popover("annotate-note").waitForExistence(timeout: 5))
-        capture("机考-选中文字")
+        capture("exam-selection")
         popover("annotate-note").click()
         let note = element("note-field")
         XCTAssert(note.waitForExistence(timeout: 5))
@@ -198,27 +200,27 @@ final class PracticeFlowTests: XCTestCase {
         selectText(in: "questions")
         popover("annotate-highlight").click()
         selectText(in: "questions")
-        XCTAssert(popover("annotate-delete").waitForExistence(timeout: 5), "题目的高亮没有保存")
+        XCTAssert(popover("annotate-delete").waitForExistence(timeout: 5), "the highlight in the question was not saved")
         popover("annotate-note").click()
         XCTAssert(element("note-field").waitForExistence(timeout: 5))
-        capture("机考-笔记")
+        capture("exam-notes-panel")
         element("exam-notes").click()
 
         element("exam-options").click()
-        capture("机考-Options")
-        for (option, name) in [("White on black", "黑底白字"), ("Yellow on black", "黑底黄字"), ("Black on white", "白底黑字")] {
-            if name != "黑底白字" { element("exam-options").click() }
+        capture("exam-options")
+        for (option, name) in [("White on black", "white-on-black"), ("Yellow on black", "yellow-on-black"), ("Black on white", "black-on-white")] {
+            if name != "white-on-black" { element("exam-options").click() }
             element("option-contrast").click()
             window.buttons[option].firstMatch.click()
             element("close-options").click()
-            if name != "白底黑字" { capture("机考-\(name)") }
+            if name != "black-on-white" { capture("exam-\(name)") }
         }
 
         element("submit").click()
-        capture("机考-交卷页")
+        capture("exam-submission")
         element("confirm-submit").click()
         XCTAssert(element("score").waitForExistence(timeout: 5))
-        capture("机考-交卷后复盘")
+        capture("exam-review")
     }
 
     func testComputerStyleMockAndWriting() async throws {
@@ -226,15 +228,15 @@ final class PracticeFlowTests: XCTestCase {
         element("sidebar-mock").click()
         element("start-listening").click()
         XCTAssert(element("start-audio").waitForExistence(timeout: 30))
-        capture("机考-听力开始")
+        capture("exam-listening-start")
         element("start-audio").click()
         XCTAssert(element("mock-audio").waitForExistence(timeout: 10))
-        XCTAssertFalse(element("play-pause").exists, "模考不能控制播放")
-        capture("机考-听力模考")
+        XCTAssertFalse(element("play-pause").exists, "a mock exam has no playback controls")
+        capture("exam-mock-listening")
         element("exam-options").click()
         element("close-activity").click()
         XCTAssert(element("confirm-submit").waitForExistence(timeout: 5))
-        capture("离开模考")
+        capture("mock-leave")
         element("confirm-submit").click()
 
         let writing = catalog.writing[0]
@@ -243,7 +245,7 @@ final class PracticeFlowTests: XCTestCase {
         element("essay").click()
         element("essay").typeText("The diagrams show how a solar panel works.")
         XCTAssert(window.staticTexts["Words: 8"].waitForExistence(timeout: 3))
-        capture("机考-写作")
+        capture("exam-writing")
         exitComputerStyle()
     }
 
@@ -266,27 +268,27 @@ final class PracticeFlowTests: XCTestCase {
     func testAnnotationPopoverStaysNextToTheSelection() async throws {
         let unit = try await unit(.reading) { _ in true }
         open(unit, in: "sidebar-reading")
-        for (container, name) in [("passage", "文章"), ("questions", "题目")] {
+        for container in ["passage", "questions"] {
             let end = selectText(in: container)
             for (button, limit) in [("annotate-highlight", 90.0), ("note-field", 260.0)] {
                 let target = popover(button)
                 XCTAssert(target.waitForExistence(timeout: 5))
-                capture("\(name)-" + (button == "note-field" ? "写笔记" : "选中文字"))
+                capture("\(container)-" + (button == "note-field" ? "note" : "selection"))
                 let frame = target.frame
-                XCTAssertLessThan(abs(frame.midY - end.y), limit, "\(name) \(button) 上下偏离：\(frame)，鼠标 \(end)")
-                XCTAssertLessThan(abs(frame.midX - end.x), 160, "\(name) \(button) 左右偏离：\(frame)，鼠标 \(end)")
+                XCTAssertLessThan(abs(frame.midY - end.y), limit, "\(container) \(button) is off vertically: \(frame), mouse at \(end)")
+                XCTAssertLessThan(abs(frame.midX - end.x), 160, "\(container) \(button) is off horizontally: \(frame), mouse at \(end)")
                 if button == "annotate-highlight" { popover("annotate-note").click() }
             }
             app.typeKey(.escape, modifierFlags: [])
         }
 
         element("text-size").click()
-        XCTAssert(popover("恢复默认").waitForExistence(timeout: 5))
-        capture("文字大小")
+        XCTAssert(popover("Reset to Default").waitForExistence(timeout: 5))
+        capture("text-size")
         app.typeKey(.escape, modifierFlags: [])
         element("submit").click()
         XCTAssert(element("confirm-submit").waitForExistence(timeout: 5))
-        capture("交卷确认")
+        capture("submit-confirmation")
     }
 
     /// A click on option text chooses the answer and a drag selects text, without interfering with each other.
@@ -306,31 +308,60 @@ final class PracticeFlowTests: XCTestCase {
             let start = option.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 62, dy: 0))
             start.click(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 40, dy: 0)))
             XCTAssert(popover("annotate-highlight").waitForExistence(timeout: 5))
-            XCTAssertEqual(element("number-\(question.number)").value as? String, "未答", "拖动不应选择答案")
+            XCTAssertEqual(element("number-\(question.number)").value as? String, "Unanswered", "a drag must not choose the answer")
             popover("annotate-highlight").click()
             start.click()
-            XCTAssertEqual(element("number-\(question.number)").value as? String, "已答", "点文字应选择答案")
-            capture(style ? "机考-选项文字" : "选项文字")
+            XCTAssertEqual(element("number-\(question.number)").value as? String, "Answered", "a click on the text must choose the answer")
+            capture(style ? "exam-option-text" : "option-text")
         }
     }
 
     func testAppearanceCanBeChosenInSettings() async throws {
         app.terminate()
         launch(overridesAppearance: false)
-        app.typeKey(",", modifierFlags: .command)
-        let settings = app.windows.containing(.any, identifier: "com_apple_SwiftUI_Settings_window").firstMatch.exists
-            ? app.windows.matching(identifier: "com_apple_SwiftUI_Settings_window").firstMatch : app.windows.element(boundBy: 0)
-        settings.toolbars.buttons["外观"].firstMatch.click()
+        let settings = openSettings()
+        settings.toolbars.buttons["Appearance"].firstMatch.click()
         for style in ["native", "computer"] {
             let card = settings.descendants(matching: .any).matching(identifier: "appearance-\(style)").firstMatch
             XCTAssert(card.waitForExistence(timeout: 5))
             card.click()
             XCTAssert(card.isSelected)
-            let attachment = XCTAttachment(screenshot: settings.screenshot())
-            attachment.name = "设置-外观-\(style)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
+            capture("settings-appearance-\(style)", of: settings)
         }
+    }
+
+    /// Chooses Chinese, restarts from the settings, and goes back to the system language.
+    func testLanguageCanBeChosenInSettings() async throws {
+        app.terminate()
+        launch(language: nil)
+        XCTAssert(window.staticTexts["Listening"].firstMatch.exists, "the system language of the test machine is not English")
+        var settings = openSettings()
+        choose("简体中文", in: settings)
+        let restart = settings.buttons["Restart Now"].firstMatch
+        XCTAssert(restart.waitForExistence(timeout: 5))
+        capture("settings-language", of: settings)
+        restart.click()
+        XCTAssert(app.wait(for: .notRunning, timeout: 15))
+
+        app = XCUIApplication()
+        XCTAssert(app.wait(for: .runningForeground, timeout: 20), "the app did not come back")
+        XCTAssert(window.staticTexts["听力"].firstMatch.waitForExistence(timeout: 20))
+        settings = openSettings()
+        capture("settings-language-chinese", of: settings)
+        choose("跟随系统", in: settings)
+    }
+
+    private func choose(_ language: String, in settings: XCUIElement) {
+        let picker = settings.descendants(matching: .any).matching(identifier: "language").firstMatch
+        XCTAssert(picker.waitForExistence(timeout: 5))
+        picker.click()
+        picker.menuItems[language].firstMatch.click()
+    }
+
+    private func openSettings() -> XCUIElement {
+        app.typeKey(",", modifierFlags: .command)
+        let settings = app.windows.matching(identifier: "com_apple_SwiftUI_Settings_window").firstMatch
+        return settings.waitForExistence(timeout: 5) ? settings : app.windows.element(boundBy: 0)
     }
 
     /// Drags from left to right in a longer piece of text and returns the screen position where the mouse was released.
@@ -359,7 +390,7 @@ final class PracticeFlowTests: XCTestCase {
             let unit = try await reader.exam(summary.id)
             if matches(unit) { return unit }
         }
-        throw XCTSkip("题库中没有符合条件的题目")
+        throw XCTSkip("the pack has no matching unit")
     }
 
     private func open(_ unit: ExamUnit, in section: String) {
@@ -425,8 +456,8 @@ final class PracticeFlowTests: XCTestCase {
         window.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    private func capture(_ name: String) {
-        let attachment = XCTAttachment(screenshot: window.screenshot())
+    private func capture(_ name: String, of element: XCUIElement? = nil) {
+        let attachment = XCTAttachment(screenshot: (element ?? window).screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

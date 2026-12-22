@@ -30,7 +30,7 @@ final class ExamRun {
         if session.subject == .listening {
             for (index, unit) in units.enumerated() {
                 transcripts[unit.id] = try await content.reader.transcript(unit.id)
-                guard let path = unit.audio else { throw PackError.entryNotFound("\(unit.title) 的音频") }
+                guard let path = unit.audio else { throw PackError.entryNotFound("\(unit.title) (audio)") }
                 tracks.append(.init(data: try await content.reader.data(at: path), path: path, unitIndex: index))
             }
             if session.isMock, !session.isReview {
@@ -57,7 +57,7 @@ final class ExamRun {
 
     static func mock(_ subject: Subject, unitIDs: [String], content: LibraryContent, store: RecordStore) async throws -> ExamRun {
         let units = try await units(unitIDs, content: content)
-        let title = "\(subject.label)模考"
+        let title = subject.mockTitle
         let attempt = Attempt(
             packID: content.packID, subject: subject, isMock: true, title: title, unitIDs: unitIDs, total: units.reduce(0) { $0 + $1.questions.count })
         return try await ExamRun(units: units, attempt: attempt, session: ExamSession(units: units, isMock: true), content: content, store: store, title: title)
@@ -69,7 +69,8 @@ final class ExamRun {
         let session = ExamSession(
             units: units, isMock: attempt.isMock, responses: attempt.responses, flagged: Set(attempt.flagged), elapsed: attempt.elapsed,
             isSubmitted: attempt.submittedAt != nil)
-        return try await ExamRun(units: units, attempt: attempt, session: session, content: content, store: store, title: attempt.title)
+        return try await ExamRun(units: units, attempt: attempt, session: session, content: content, store: store,
+            title: attempt.isMock ? attempt.subject.mockTitle : attempt.title)
     }
 
     static func mistake(unitID: String, number: Int, response: String, content: LibraryContent, store: RecordStore) async throws -> ExamRun {

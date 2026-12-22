@@ -134,9 +134,9 @@ nonisolated enum UpdateError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .rateLimited: "GitHub 暂时限制了请求次数，请稍后再试。"
-        case .invalidResponse: "无法识别 GitHub 返回的内容。"
-        case .missingInstaller(let version): "发现新版本 \(version)，但没有找到对应的安装包。"
+        case .rateLimited: String(localized: "GitHub is limiting requests right now. Try again later.")
+        case .invalidResponse: String(localized: "GitHub returned an unexpected response.")
+        case .missingInstaller(let version): String(localized: "Version \(version) is available, but no matching installer was found.")
         }
     }
 }

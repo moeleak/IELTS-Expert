@@ -106,7 +106,7 @@ import Testing
         session.toggle("B", in: group)
         #expect(session.submit().correct == 2)
         session.toggle("B", in: group)
-        #expect(session.chosenLabels(in: group) == ["B", "D"], "交卷后不能再改")
+        #expect(session.chosenLabels(in: group) == ["B", "D"], "answers are final after submitting")
     }
 
     @Test func navigationCrossesUnits() {
@@ -179,7 +179,7 @@ import Testing
         let payload = try #require(OptionPayload(OptionPayload(groupID: "g1", label: "A", source: 1).encoded))
         #expect(session.place(payload, at: 2, in: unit.groups[0], reusable: true))
         #expect(session.responses == [2: "A"])
-        #expect(!session.place(payload, at: 3, in: unit.groups[1], reusable: true), "不能放进别的题组")
+        #expect(!session.place(payload, at: 3, in: unit.groups[1], reusable: true), "options stay in their own group")
     }
 
     @Test(arguments: [(3600.0, "60 minutes remaining"), (3541, "60 minutes remaining"), (60, "1 minute remaining"), (0, "Time is up"), (-5, "Time is up")])

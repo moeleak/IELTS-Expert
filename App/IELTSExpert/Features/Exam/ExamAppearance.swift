@@ -13,15 +13,15 @@ nonisolated enum ExamAppearance: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .computer: "雅思机考"
-        case .native: "macOS 原生"
+        case .computer: String(localized: "Computer-Delivered IELTS")
+        case .native: String(localized: "macOS")
         }
     }
 
     var summary: String {
         switch self {
-        case .computer: "版式、配色和操作仿照雅思机考。复盘使用原生界面。"
-        case .native: "使用 macOS 标准控件，跟随系统的浅色或深色外观。"
+        case .computer: String(localized: "Follows the layout, colours and controls of the computer-delivered IELTS. Reviews use the macOS style.")
+        case .native: String(localized: "Uses standard macOS controls and follows the system’s light or dark appearance.")
         }
     }
 }

@@ -12,7 +12,7 @@
 			<key>UTTypeIdentifier</key>
 			<string>com.ieltsexpert.ieltspack</string>
 			<key>UTTypeDescription</key>
-			<string>IELTS 题库包</string>
+			<string>IELTS Question Pack</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
@@ -30,7 +30,7 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>IELTS 题库包</string>
+			<string>IELTS Question Pack</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>

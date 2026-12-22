@@ -47,7 +47,7 @@ public struct PackHeader: Equatable, Sendable {
 
     public init(parsing data: Data) throws {
         guard data.count >= Self.magic.count, data.prefix(Self.magic.count) == Self.magic else { throw PackError.notAPack }
-        guard data.count >= Self.size else { throw PackError.corrupted("文件头不完整") }
+        guard data.count >= Self.size else { throw PackError.corrupted("the header is incomplete") }
         let raw = Data(data.prefix(Self.size))
         var reader = ByteReader(raw)
         _ = try reader.bytes(Self.magic.count)
@@ -64,11 +64,11 @@ public struct PackHeader: Equatable, Sendable {
         tailOffset = try reader.integer()
         _ = try reader.integer(UInt32.self)
         let checksum: UInt32 = try reader.integer()
-        guard CRC32.checksum(raw.prefix(Self.size - 4)) == checksum else { throw PackError.corrupted("文件头校验失败") }
+        guard CRC32.checksum(raw.prefix(Self.size - 4)) == checksum else { throw PackError.corrupted("the header checksum doesn’t match") }
 
         let (end, overflow) = indexOffset.addingReportingOverflow(indexLength)
         guard !overflow, end == fileLength, indexLength <= Self.maximumIndexLength,
               tailOffset >= UInt64(Self.size), tailOffset <= indexOffset
-        else { throw PackError.corrupted("文件头中的位置无效") }
+        else { throw PackError.corrupted("an offset in the header is invalid") }
     }
 }

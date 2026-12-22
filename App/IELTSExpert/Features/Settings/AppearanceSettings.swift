@@ -17,18 +17,18 @@ struct AppearanceSettings: View {
                 }
                 .padding(.vertical, 6)
             } header: {
-                Text("做题界面")
+                Text("Exam Style")
             } footer: {
                 Text(appearance.summary).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             if appearance == .computer {
-                Section("雅思机考") {
-                    Picker("配色", selection: $contrast) { ForEach(ExamContrast.allCases) { Text($0.localizedLabel).tag($0) } }
-                    Picker("文字大小", selection: $examTextSize) { ForEach(ExamTextSize.allCases) { Text($0.localizedLabel).tag($0) } }
+                Section("Computer-Delivered IELTS") {
+                    Picker("Contrast", selection: $contrast) { ForEach(ExamContrast.allCases) { Text($0.localizedLabel).tag($0) } }
+                    Picker("Text Size", selection: $examTextSize) { ForEach(ExamTextSize.allCases) { Text($0.localizedLabel).tag($0) } }
                 }
             }
-            Section(appearance == .computer ? "复盘、精听和机经" : "macOS 原生") {
-                LabeledContent("文字大小") {
+            Section(appearance == .computer ? "Reviews, Intensive Listening and Recall" : "macOS") {
+                LabeledContent("Text Size") {
                     HStack(spacing: 10) {
                         TextSizeSlider(size: $textSize)
                         Text("\(Int(textSize))").monospacedDigit().frame(width: 22, alignment: .trailing)
@@ -44,9 +44,9 @@ struct AppearanceSettings: View {
 private extension ExamContrast {
     var localizedLabel: String {
         switch self {
-        case .blackOnWhite: "白底黑字"
-        case .whiteOnBlack: "黑底白字"
-        case .yellowOnBlack: "黑底黄字"
+        case .blackOnWhite: String(localized: "Black on White")
+        case .whiteOnBlack: String(localized: "White on Black")
+        case .yellowOnBlack: String(localized: "Yellow on Black")
         }
     }
 }
@@ -54,9 +54,9 @@ private extension ExamContrast {
 private extension ExamTextSize {
     var localizedLabel: String {
         switch self {
-        case .regular: "标准"
-        case .large: "大"
-        case .extraLarge: "特大"
+        case .regular: String(localized: "Regular")
+        case .large: String(localized: "Large")
+        case .extraLarge: String(localized: "Extra Large")
         }
     }
 }

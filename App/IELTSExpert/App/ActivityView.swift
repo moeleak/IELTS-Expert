@@ -24,7 +24,7 @@ struct ActivityView: View {
                     try await ExamRun.resume(attempt, content: content, store: store)
                 } content: { ExamScreen(run: $0) }
             } else {
-                MissingContent(message: "这次作答的记录已不存在。")
+                MissingContent(message: String(localized: "This attempt no longer exists."))
             }
         case .mock(let subject, let ids):
             LoadingView(paths: ids.flatMap(library.paths(forExam:)) + ExamRun.guidance(for: subject, content: content)) {
@@ -47,7 +47,7 @@ struct ActivityView: View {
         case .intensive(let id):
             LoadingView(paths: library.paths(forExam: id)) {
                 let unit = try await reader.exam(id)
-                guard let path = unit.audio else { throw PackError.entryNotFound("\(unit.title) 的音频") }
+                guard let path = unit.audio else { throw PackError.entryNotFound("\(unit.title) (audio)") }
                 let audio = try AudioPlayer(tracks: [.init(data: try await reader.data(at: path), path: path, unitIndex: 0)])
                 return IntensiveRun(unit: unit, transcript: try await reader.transcript(id), audio: audio)
             } content: { IntensiveScreen(run: $0) }
@@ -72,11 +72,11 @@ struct MissingContent: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("无法打开", systemImage: "exclamationmark.triangle")
+            Label("Can’t Open", systemImage: "exclamationmark.triangle")
         } description: {
             Text(message)
         } actions: {
-            Button("返回") { navigator.close() }
+            Button("Back") { navigator.close() }
         }
     }
 }
@@ -99,16 +99,16 @@ struct LoadingView<Value, Content: View>: View {
                 content(value)
             } else if let error {
                 ContentUnavailableView {
-                    Label("无法载入", systemImage: library.isStreaming ? "wifi.exclamationmark" : "exclamationmark.triangle")
+                    Label("Can’t Load", systemImage: library.isStreaming ? "wifi.exclamationmark" : "exclamationmark.triangle")
                 } description: {
-                    Text(library.isStreaming ? "\(error)\n这部分内容尚未下载，需要联网。" : error)
+                    Text(library.isStreaming ? String(localized: "\(error)\nThis content hasn’t been downloaded yet. Connect to the internet to load it.") : error)
                 } actions: {
-                    Button("重试") {
+                    Button("Try Again") {
                         self.error = nil
                         attempt += 1
                     }
                     .buttonStyle(.borderedProminent)
-                    Button("返回") { navigator.close() }
+                    Button("Back") { navigator.close() }
                 }
             } else {
                 loading
@@ -129,7 +129,7 @@ struct LoadingView<Value, Content: View>: View {
         VStack(spacing: 12) {
             if let progress, progress.total > 0 {
                 ProgressView(value: progress.fraction) {
-                    Text("正在下载")
+                    Text("Downloading")
                 } currentValueLabel: {
                     Text("\(progress.received.formattedSize) / \(progress.total.formattedSize)").monospacedDigit()
                 }
@@ -137,7 +137,7 @@ struct LoadingView<Value, Content: View>: View {
             } else {
                 ProgressView()
             }
-            Button("取消") { navigator.close() }
+            Button("Cancel") { navigator.close() }
         }
     }
 }

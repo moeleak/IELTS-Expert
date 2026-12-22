@@ -8,9 +8,9 @@ struct RecallScreen: View {
 
         var label: String {
             switch self {
-            case .none: "中英对照"
-            case .english: "遮住英文"
-            case .chinese: "遮住中文"
+            case .none: String(localized: "English and Chinese")
+            case .english: String(localized: "Hide English")
+            case .chinese: String(localized: "Hide Chinese")
             }
         }
     }
@@ -38,14 +38,14 @@ struct RecallScreen: View {
         .background(.background)
         .font(.system(size: textSize))
         .navigationTitle(document.title)
-        .navigationSubtitle(document.titleZh ?? "机经回忆")
+        .navigationSubtitle(document.titleZh ?? String(localized: "Recall"))
         .onChange(of: cover) { revealed = [] }
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Button("返回", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
+                Button("Back", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
             }
             ToolbarItemGroup {
-                Picker("显示", selection: $cover) { ForEach(Cover.allCases, id: \.self) { Text($0.label).tag($0) } }
+                Picker("Show", selection: $cover) { ForEach(Cover.allCases, id: \.self) { Text($0.label).tag($0) } }
                     .pickerStyle(.segmented)
                 TextSizeButton()
             }
@@ -66,10 +66,10 @@ struct RecallScreen: View {
     private func line(_ text: String, isCovered: Bool, id: String) -> some View {
         if isCovered, !revealed.contains(id) {
             Button { revealed.insert(id) } label: {
-                Text(text).hidden().overlay { RoundedRectangle(cornerRadius: 5).fill(.quaternary).overlay { Text("点击显示").font(.caption).foregroundStyle(.secondary) } }
+                Text(text).hidden().overlay { RoundedRectangle(cornerRadius: 5).fill(.quaternary).overlay { Text("Click to reveal").font(.caption).foregroundStyle(.secondary) } }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("已遮住，点击显示")
+            .accessibilityLabel("Hidden. Click to reveal.")
         } else {
             Text(text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }

@@ -11,10 +11,10 @@ struct MainView: View {
         @Bindable var navigator = navigator
         NavigationSplitView {
             List(selection: $navigator.section) {
-                Section("练习") { rows([.listening, .reading, .writing]) }
-                Section("训练") { rows([.intensive, .spelling, .recall]) }
-                Section("考试") { rows([.mock]) }
-                Section("记录") { rows([.history, .mistakes]) }
+                Section("Practice") { rows([.listening, .reading, .writing]) }
+                Section("Training") { rows([.intensive, .spelling, .recall]) }
+                Section("Exam") { rows([.mock]) }
+                Section("Records") { rows([.history, .mistakes]) }
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 280)
             .safeAreaInset(edge: .bottom) { SidebarStatus() }

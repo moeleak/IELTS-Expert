@@ -17,38 +17,38 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            Button("检查更新…") { Task { await UpdateAlert.check(updates, installedPack: library.content?.reader.manifest.contentVersion) } }
+            Button("Check for Updates…") { Task { await UpdateAlert.check(updates, installedPack: library.content?.reader.manifest.contentVersion) } }
                 .disabled(updates.isChecking || navigator.activity != nil)
         }
         CommandGroup(replacing: .newItem) {
-            Button("打开题库包…") { library.isChoosingPack = true }
+            Button("Open Question Pack…") { library.isChoosingPack = true }
                 .keyboardShortcut("o")
                 .disabled(navigator.activity != nil)
         }
         CommandGroup(before: .toolbar) {
-            Button("放大文字") { resize(by: 1) }.keyboardShortcut("+")
-            Button("缩小文字") { resize(by: -1) }.keyboardShortcut("-")
-            Button("默认文字大小") { if isComputerExam == true { examTextSize = .regular } else { textSize = TextSize.standard } }.keyboardShortcut("0")
+            Button("Make Text Bigger") { resize(by: 1) }.keyboardShortcut("+")
+            Button("Make Text Smaller") { resize(by: -1) }.keyboardShortcut("-")
+            Button("Actual Text Size") { if isComputerExam == true { examTextSize = .regular } else { textSize = TextSize.standard } }.keyboardShortcut("0")
             Divider()
         }
-        CommandMenu("练习") {
-            Button("上一题") { run?.session.move(by: -1) }
+        CommandMenu("Practice") {
+            Button("Previous Question") { run?.session.move(by: -1) }
                 .keyboardShortcut("[")
                 .disabled(run == nil)
-            Button("下一题") { run?.session.move(by: 1) }
+            Button("Next Question") { run?.session.move(by: 1) }
                 .keyboardShortcut("]")
                 .disabled(run == nil)
-            Button("标记此题") { if let session = run?.session, let number = session.current { session.toggleFlag(number) } }
+            Button("Flag Question") { if let session = run?.session, let number = session.current { session.toggleFlag(number) } }
                 .keyboardShortcut("d")
                 .disabled(run == nil || run?.session.isReview == true)
             Divider()
-            Button(audio?.isPlaying == true ? "暂停" : "播放") { audio?.toggle() }
+            Button(audio?.isPlaying == true ? "Pause" : "Play") { audio?.toggle() }
                 .keyboardShortcut("p")
                 .disabled(audio == nil)
-            Button("后退 5 秒") { audio?.skip(by: -5) }
+            Button("Back 5 Seconds") { audio?.skip(by: -5) }
                 .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
                 .disabled(audio == nil)
-            Button("前进 5 秒") { audio?.skip(by: 5) }
+            Button("Forward 5 Seconds") { audio?.skip(by: 5) }
                 .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
                 .disabled(audio == nil)
         }

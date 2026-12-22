@@ -28,7 +28,7 @@ extension Inline: Codable {
         } else if c.contains(.lineBreak) {
             self = .lineBreak
         } else {
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "未知的行内内容"))
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "unknown inline content"))
         }
     }
 

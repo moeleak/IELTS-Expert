@@ -181,11 +181,12 @@
 				};
 			};
 			buildConfigurationList = A10000000000000000000300 /* Build configuration list for PBXProject "IELTSExpert" */;
-			developmentRegion = "zh-Hans";
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				"zh-Hans",
+				en,
 				Base,
+				"zh-Hans",
 			);
 			mainGroup = A10000000000000000000050;
 			minimizedProjectReferenceProxies = 1;

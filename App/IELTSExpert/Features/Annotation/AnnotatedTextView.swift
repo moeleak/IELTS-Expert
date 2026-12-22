@@ -142,7 +142,7 @@ final class AnnotatedTextView: NSTextView {
         let menu = super.menu(for: event)
         guard annotations != nil else { return menu }
         var items: [NSMenuItem] = []
-        if selectedRange().length > 0 { items.append(NSMenuItem(title: theme == nil ? "高亮" : "Highlight", action: #selector(highlightSelection), keyEquivalent: "")) }
+        if selectedRange().length > 0 { items.append(NSMenuItem(title: theme == nil ? String(localized: "Highlight") : "Highlight", action: #selector(highlightSelection), keyEquivalent: "")) }
         if let mark = mark(at: event) {
             let item = NSMenuItem(title: deleteTitle(for: [mark]).replacingOccurrences(of: "\n", with: " "), action: #selector(deleteMark), keyEquivalent: "")
             item.representedObject = mark.id
@@ -173,7 +173,7 @@ final class AnnotatedTextView: NSTextView {
 
     private func deleteTitle(for marks: [AnnotationMark]) -> String {
         let hasNote = marks.contains { $0.note != nil }
-        return theme == nil ? (hasNote ? "删除笔记" : "取消高亮") : (hasNote ? "Delete\nNote" : "Delete\nHighlight")
+        return theme == nil ? (hasNote ? String(localized: "Delete Note") : String(localized: "Remove Highlight")) : (hasNote ? "Delete\nNote" : "Delete\nHighlight")
     }
 
     private func mark(at event: NSEvent) -> AnnotationMark? {
@@ -197,11 +197,11 @@ final class AnnotatedTextView: NSTextView {
         }
         let isEnglish = theme != nil
         var items: [AnnotationMenu.Item] = [
-            .init(id: "annotate-note", title: isEnglish ? "Note" : "笔记", symbol: isEnglish ? "quote.bubble.fill" : "square.and.pencil") { [weak self] in
+            .init(id: "annotate-note", title: isEnglish ? "Note" : String(localized: "Note"), symbol: isEnglish ? "quote.bubble.fill" : "square.and.pencil") { [weak self] in
                 // In the exam style notes are written in the panel on the right.
                 if isEnglish { add("") } else { self?.present(NoteEditor(note: "", onSave: add, onDelete: nil), at: anchor) }
             },
-            .init(id: "annotate-highlight", title: isEnglish ? "Highlight" : "高亮", symbol: "highlighter") { add(nil) },
+            .init(id: "annotate-highlight", title: isEnglish ? "Highlight" : String(localized: "Highlight"), symbol: "highlighter") { add(nil) },
         ]
         // A click on option text chooses the answer, so existing annotations are deleted from here.
         if !touched.isEmpty {
@@ -232,7 +232,7 @@ final class AnnotatedTextView: NSTextView {
             edit()
         } else {
             present(AnnotationMenu(items: [
-                .init(id: "annotate-note", title: "笔记", symbol: "square.and.pencil") { edit() },
+                .init(id: "annotate-note", title: String(localized: "Note"), symbol: "square.and.pencil") { edit() },
                 .init(id: "annotate-delete", title: deleteTitle(for: [mark]), symbol: "trash", action: delete),
             ], theme: nil), at: anchor)
         }

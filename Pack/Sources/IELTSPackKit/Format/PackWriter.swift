@@ -16,7 +16,7 @@ public final class PackWriter {
         temporary = destination.deletingLastPathComponent()
             .appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).tmp")
         guard FileManager.default.createFile(atPath: temporary.path, contents: nil) else {
-            throw PackError.io("无法创建 \(temporary.path)")
+            throw PackError.io("can’t create \(temporary.path)")
         }
         handle = try FileHandle(forWritingTo: temporary)
         try handle.write(contentsOf: Data(count: PackHeader.size))

@@ -25,7 +25,7 @@ struct OptionSlot: View {
             }
             if chosen != nil {
                 Divider()
-                Button("清除", role: .destructive) { session.respond(number, nil) }
+                Button("Clear", role: .destructive) { session.respond(number, nil) }
             }
         } label: {
             if let chosen, let option = matching.options.first(where: { $0.label == chosen }) {
@@ -43,7 +43,7 @@ struct OptionSlot: View {
         .dropDestination(for: String.self) { items, _ in
             items.first.flatMap(OptionPayload.init).map { session.place($0, at: number, in: group, reusable: matching.reusable) } ?? false
         } isTargeted: { isTargeted = $0 }
-        .accessibilityLabel("第 \(number) 题")
+        .accessibilityLabel("Question \(number)")
         .accessibilityIdentifier("slot-\(number)")
     }
 }
@@ -76,7 +76,7 @@ struct OptionBank: View {
                 .contentShape(.rect)
                 .draggable(OptionPayload(groupID: group.id, label: option.label).encoded)
             }
-            if matching.reusable { Text("选项可以重复使用").font(.caption).foregroundStyle(.secondary) }
+            if matching.reusable { Text("Options can be used more than once").font(.caption).foregroundStyle(.secondary) }
         }
     }
 }

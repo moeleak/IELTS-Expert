@@ -26,7 +26,7 @@ final class SpellingRun {
         for (unitID, items) in store.spellingMistakes().sorted(by: { $0.key < $1.key }) {
             entries += try await reader.spelling(unitID).items.filter { items.contains($0.id) }.map { .init(unitID: unitID, item: $0) }
         }
-        return SpellingRun(title: "重练错词", entries: entries, reader: reader, store: store)
+        return SpellingRun(title: String(localized: "Practise Misspelled Words"), entries: entries, reader: reader, store: store)
     }
 
     var audioPaths: [String] { drill.queue.flatMap { [$0.item.sentenceAudio, $0.item.wordAudio].compactMap { $0 } } }
@@ -57,7 +57,7 @@ final class SpellingRun {
             player = next
             next.play()
             audioError = nil
-        } catch { audioError = "音频无法播放：\(error.localizedDescription)" }
+        } catch { audioError = String(localized: "Can’t play the audio: \(error.localizedDescription)") }
     }
 
     func stop() { player?.pause() }
@@ -73,7 +73,7 @@ struct SpellingScreen: View {
         VStack(spacing: 0) {
             ProgressView(value: Double(run.drill.finishedCount), total: Double(max(run.drill.total, 1)))
                 .padding(.horizontal, 24).padding(.top, 16)
-                .accessibilityLabel("进度")
+                .accessibilityLabel("Progress")
             Group {
                 if let entry = run.drill.current { card(entry) } else { summary }
             }
@@ -84,7 +84,7 @@ struct SpellingScreen: View {
         .navigationSubtitle("\(run.drill.finishedCount) / \(run.drill.total)")
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Button("返回", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
+                Button("Back", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
             }
         }
         // The online edition fetches the audio of the whole set first, so that moving on doesn't have to wait.
@@ -96,10 +96,10 @@ struct SpellingScreen: View {
         let item = entry.item
         return VStack(spacing: 24) {
             HStack(spacing: 12) {
-                Button("播放句子", systemImage: "speaker.wave.2") { Task { await run.play(item.sentenceAudio) } }
+                Button("Play Sentence", systemImage: "speaker.wave.2") { Task { await run.play(item.sentenceAudio) } }
                     .keyboardShortcut("r")
                     .disabled(item.sentenceAudio == nil)
-                Button("播放单词", systemImage: "textformat.abc") { Task { await run.play(item.wordAudio) } }
+                Button("Play Word", systemImage: "textformat.abc") { Task { await run.play(item.wordAudio) } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                     .disabled(item.wordAudio == nil)
             }
@@ -130,7 +130,7 @@ struct SpellingScreen: View {
                 run.confirm()
                 isFocused = true
             }
-            .accessibilityLabel("输入单词")
+            .accessibilityLabel("Type the word")
             .accessibilityIdentifier("spelling-field")
     }
 
@@ -148,18 +148,18 @@ struct SpellingScreen: View {
             switch run.drill.feedback {
             case nil:
                 HStack {
-                    Button("看答案") { run.reveal() }
-                    Button("检查") { run.confirm() }.buttonStyle(.borderedProminent)
+                    Button("Show Answer") { run.reveal() }
+                    Button("Check") { run.confirm() }.buttonStyle(.borderedProminent)
                 }
             case .correct:
-                Label("正确", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.title3)
+                Label("Correct", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.title3)
                 meaning(item)
-                Button("继续") { run.confirm() }.buttonStyle(.borderedProminent)
+                Button("Continue") { run.confirm() }.buttonStyle(.borderedProminent)
             case .wrong:
                 Text(item.answers.joined(separator: " / ")).font(.title2.bold()).foregroundStyle(.green).textSelection(.enabled)
                 meaning(item)
-                Text("稍后会再次出现").font(.caption).foregroundStyle(.secondary)
-                Button("继续") { run.confirm() }.buttonStyle(.borderedProminent)
+                Text("It will come up again later").font(.caption).foregroundStyle(.secondary)
+                Button("Continue") { run.confirm() }.buttonStyle(.borderedProminent)
             }
         }
         .frame(minHeight: 140, alignment: .top)
@@ -172,11 +172,11 @@ struct SpellingScreen: View {
 
     private var summary: some View {
         ContentUnavailableView {
-            Label(run.drill.total == 0 ? "没有需要重练的词" : "全部拼对了", systemImage: "checkmark.seal")
+            Label(run.drill.total == 0 ? "No Words to Practise" : "All Words Spelled Correctly", systemImage: "checkmark.seal")
         } description: {
-            if run.drill.total > 0 { Text("共 \(run.drill.total) 个词，\(run.drill.firstTryCount) 个一次拼对。") }
+            if run.drill.total > 0 { Text("\(run.drill.total) words, \(run.drill.firstTryCount) right the first time.") }
         } actions: {
-            Button("返回") { navigator.close() }.buttonStyle(.borderedProminent)
+            Button("Back") { navigator.close() }.buttonStyle(.borderedProminent)
         }
     }
 }

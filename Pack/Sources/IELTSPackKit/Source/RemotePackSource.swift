@@ -79,7 +79,7 @@ public actor RemotePackSource: PackSource {
 
     public func read(_ range: Range<UInt64>) async throws -> Data {
         if range.upperBound <= UInt64(PackHeader.size) || range.lowerBound >= header.tailOffset {
-            guard range.upperBound <= header.fileLength else { throw PackError.corrupted("数据被截断") }
+            guard range.upperBound <= header.fileLength else { throw PackError.corrupted("the data is truncated") }
             return try file.read(at: range.lowerBound, count: Int(range.upperBound - range.lowerBound))
         }
         return try await fetcher.fetch(url, range: range, total: header.fileLength, progress: { _ in })
@@ -265,13 +265,13 @@ struct LocalCache {
         let isComplete = FileManager.default.fileExists(atPath: base)
         file = try FileDescriptor(path: isComplete ? base : base + RemotePackSource.partialSuffix, flags: isComplete ? O_RDONLY : O_RDWR)
         header = try PackHeader(parsing: try file.read(at: 0, count: PackHeader.size))
-        guard try file.size() == header.fileLength else { throw PackError.corrupted("缓存长度不符") }
+        guard try file.size() == header.fileLength else { throw PackError.corrupted("the cache has the wrong length") }
         index = try PackIndex(parsing: try file.read(at: header.indexOffset, count: Int(header.indexLength)), header: header)
         if isComplete {
             present = Array(repeating: true, count: index.entries.count)
         } else {
             let ledger = try FileDescriptor(path: ledgerPath, flags: O_RDONLY)
-            guard try ledger.read(at: 0, count: PackHeader.size) == header.encoded() else { throw PackError.corrupted("缓存与题库不符") }
+            guard try ledger.read(at: 0, count: PackHeader.size) == header.encoded() else { throw PackError.corrupted("the cache doesn’t belong to this question pack") }
             present = try ledger.read(at: UInt64(PackHeader.size), count: index.entries.count).map { $0 == 1 }
         }
     }

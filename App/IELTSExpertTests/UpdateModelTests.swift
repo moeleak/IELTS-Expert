@@ -12,7 +12,7 @@ private struct StubFetcher: HTTPFetching {
     }
 
     func fetch(_ url: URL, limit: Int) async throws -> Data {
-        guard let response = responses[url.lastPathComponent] else { throw PackError.network("没有预设 \(url)") }
+        guard let response = responses[url.lastPathComponent] else { throw PackError.network("no canned response for \(url)") }
         return Data(try response.get().utf8)
     }
 }
@@ -24,7 +24,7 @@ private struct StubFetcher: HTTPFetching {
     private func release(_ tag: String, draft: Bool = false, prerelease: Bool = false, repository: String = "owner/repo") -> String {
         let version = tag.trimmingPrefix("v")
         return """
-        {"tag_name":"\(tag)","body":"更新说明","draft":\(draft),"prerelease":\(prerelease),"assets":[
+        {"tag_name":"\(tag)","body":"Release notes","draft":\(draft),"prerelease":\(prerelease),"assets":[
           {"name":"IELTS-Expert-Online-\(version).dmg","size":10,"browser_download_url":"https://github.com/\(repository)/releases/download/\(tag)/IELTS-Expert-Online-\(version).dmg"}]}
         """
     }
@@ -50,7 +50,7 @@ private struct StubFetcher: HTTPFetching {
         let model = model(github: .success(release("v1.10.0")))
         #expect(await model.checkManually(installedPack: "2026.12.22") == .found)
         #expect(model.appUpdate?.version == "1.10.0")
-        #expect(model.appUpdate?.notes == "更新说明")
+        #expect(model.appUpdate?.notes == "Release notes")
         #expect(model.packUpdate == nil)
     }
 
@@ -83,11 +83,11 @@ private struct StubFetcher: HTTPFetching {
         #expect(await model(github: .failure(.http(status: 404))).checkManually(installedPack: "2026.12.22") == .upToDate)
         #expect(await model(github: .failure(.http(status: 403))).checkManually(installedPack: "2026.12.22") == .failed(UpdateError.rateLimited.localizedDescription))
         #expect(await model(github: .success("<html>")).checkManually(installedPack: "2026.12.22") == .failed(UpdateError.invalidResponse.localizedDescription))
-        #expect(await model(github: .failure(.network("断网"))).checkManually(installedPack: "2026.12.22") == .failed(PackError.network("断网").localizedDescription))
+        #expect(await model(github: .failure(.network("offline"))).checkManually(installedPack: "2026.12.22") == .failed(PackError.network("offline").localizedDescription))
     }
 
     @Test func packUpdateSurvivesGitHubFailure() async {
-        let model = model(github: .failure(.network("断网")), latest: .success(pack("2027.1.3")))
+        let model = model(github: .failure(.network("offline")), latest: .success(pack("2027.1.3")))
         _ = await model.checkManually(installedPack: "2026.12.22")
         #expect(model.packUpdate?.release.version == "2027.1.3")
         #expect(model.packUpdate?.requiresAppUpdate == false)

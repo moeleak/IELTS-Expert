@@ -29,7 +29,7 @@ struct BlankField: View {
             .onSubmit { session.move(by: 1) }
             .onChange(of: isFocused) { if isFocused { session.current = number } }
             .onChange(of: session.focusRequest) { _, request in if request.number == number { isFocused = true } }
-            .accessibilityLabel("第 \(number) 题")
+            .accessibilityLabel("Question \(number)")
             .accessibilityIdentifier("blank-\(number)")
     }
 }
@@ -46,7 +46,7 @@ struct AnswerBadge: View {
             HStack(spacing: 6) {
                 Text("\(number)").font(.caption.monospacedDigit().bold()).foregroundStyle(.secondary)
                 if response.isEmpty {
-                    Text("未作答").foregroundStyle(.secondary)
+                    Text("Not answered").foregroundStyle(.secondary)
                 } else {
                     Text(response).strikethrough(!isCorrect).foregroundStyle(isCorrect ? .green : .red)
                 }
@@ -61,6 +61,6 @@ struct AnswerBadge: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("answer-\(number)")
-        .accessibilityLabel("第 \(number) 题，\(isCorrect ? "正确" : "错误")")
+        .accessibilityLabel(isCorrect ? "Question \(number), correct" : "Question \(number), incorrect")
     }
 }

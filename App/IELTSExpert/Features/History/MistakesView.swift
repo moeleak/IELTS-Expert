@@ -27,44 +27,44 @@ struct MistakesView: View {
                         Text(content.exams[unitID]?.title ?? "")
                         Text(content.exams[unitID]?.titleZh ?? "").foregroundStyle(.secondary)
                         Spacer()
-                        Button("重做这套") { navigator.open(.practice(unitID: unitID)) }.buttonStyle(.link)
+                        Button("Practise Again") { navigator.open(.practice(unitID: unitID)) }.buttonStyle(.link)
                     }
                 }
             }
         }
         .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
             if let mistake = mistakes.first(where: { ids.contains($0.persistentModelID) }) {
-                Button("查看解析") { open(mistake) }
-                Button(mistake.masteredAt == nil ? "标为已掌握" : "移回错题") { mistake.masteredAt = mistake.masteredAt == nil ? .now : nil }
+                Button("Explanations") { open(mistake) }
+                Button(mistake.masteredAt == nil ? "Mark as Mastered" : "Mark as Not Mastered") { mistake.masteredAt = mistake.masteredAt == nil ? .now : nil }
             }
         } primaryAction: { ids in
             if let mistake = mistakes.first(where: { ids.contains($0.persistentModelID) }) { open(mistake) }
         }
         .overlay {
-            if shown.isEmpty { ContentUnavailableView("没有错题", systemImage: "checkmark.circle", description: Text("交卷后答错的题会自动收集到这里，之后答对会标为已掌握。")) }
+            if shown.isEmpty { ContentUnavailableView("No Mistakes", systemImage: "checkmark.circle", description: Text("Questions you get wrong are collected here when you submit. Answer one correctly later and it is marked as mastered.")) }
         }
-        .navigationSubtitle("\(shown.count) 题")
+        .navigationSubtitle("\(shown.count) questions")
         .toolbar {
             ToolbarItemGroup {
-                Picker("科目", selection: $subject) {
-                    Text("全部").tag(Subject?.none)
-                    Text("听力").tag(Subject?.some(.listening))
-                    Text("阅读").tag(Subject?.some(.reading))
+                Picker("Subject", selection: $subject) {
+                    Text("All").tag(Subject?.none)
+                    Text("Listening").tag(Subject?.some(.listening))
+                    Text("Reading").tag(Subject?.some(.reading))
                 }
                 .pickerStyle(.segmented)
-                Toggle("包含已掌握", systemImage: "checkmark.circle", isOn: $showsMastered).help("包含已掌握的题")
+                Toggle("Include Mastered", systemImage: "checkmark.circle", isOn: $showsMastered).help("Include mastered questions")
             }
         }
     }
 
     private func row(_ mistake: Mistake) -> some View {
         HStack(spacing: 12) {
-            Text("第 \(mistake.number) 题").monospacedDigit().frame(width: 64, alignment: .leading)
-            Text(mistake.lastResponse.isEmpty ? "未作答" : "你的答案：\(mistake.lastResponse)").foregroundStyle(.secondary).lineLimit(1)
+            Text("Question \(mistake.number)").monospacedDigit().frame(width: 64, alignment: .leading)
+            Text(mistake.lastResponse.isEmpty ? "Not answered" : "Your answer: \(mistake.lastResponse)").foregroundStyle(.secondary).lineLimit(1)
             Spacer()
-            if mistake.masteredAt != nil { Label("已掌握", systemImage: "checkmark").foregroundStyle(.green).font(.caption) }
-            if mistake.wrongCount > 1 { Text("错 \(mistake.wrongCount) 次").font(.caption).foregroundStyle(.orange) }
-            Button("查看解析", systemImage: "chevron.right") { open(mistake) }.labelStyle(.iconOnly).buttonStyle(.borderless)
+            if mistake.masteredAt != nil { Label("Mastered", systemImage: "checkmark").foregroundStyle(.green).font(.caption) }
+            if mistake.wrongCount > 1 { Text("Wrong \(mistake.wrongCount) times").font(.caption).foregroundStyle(.orange) }
+            Button("Explanations", systemImage: "chevron.right") { open(mistake) }.labelStyle(.iconOnly).buttonStyle(.borderless)
         }
     }
 

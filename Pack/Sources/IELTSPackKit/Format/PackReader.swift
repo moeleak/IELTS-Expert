@@ -11,7 +11,7 @@ public final class PackReader: Sendable {
         self.source = source
         header = try PackHeader(parsing: try await source.read(0..<UInt64(PackHeader.size)))
         let length = try await source.length()
-        guard length == header.fileLength else { throw PackError.corrupted("文件长度不符，可能没有下载完整") }
+        guard length == header.fileLength else { throw PackError.corrupted("the file length is wrong, so the download may be incomplete") }
         let raw = try await source.read(header.indexOffset..<(header.indexOffset + header.indexLength))
         index = try PackIndex(parsing: raw, header: header)
         guard let entry = index[PackPath.manifest] else { throw PackError.entryNotFound(PackPath.manifest) }
@@ -37,7 +37,7 @@ public final class PackReader: Sendable {
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, from data: Data, path: String) throws -> T {
-        do { return try JSONDecoder().decode(type, from: data) } catch { throw PackError.corrupted("无法解析 \(path)") }
+        do { return try JSONDecoder().decode(type, from: data) } catch { throw PackError.corrupted("can’t parse \(path)") }
     }
 }
 

@@ -14,8 +14,8 @@ struct TextSizeButton: View {
             }
             .padding(.horizontal, 4)
         }
-        .help("文字大小（⌘+ 放大，⌘− 缩小）")
-        .accessibilityLabel("文字大小")
+        .help("Text size (⌘+ bigger, ⌘− smaller)")
+        .accessibilityLabel("Text Size")
         .accessibilityIdentifier("text-size")
         .popover(isPresented: $isPresented, arrowEdge: .bottom) { panel }
     }
@@ -23,12 +23,12 @@ struct TextSizeButton: View {
     private var panel: some View {
         VStack(spacing: 14) {
             HStack {
-                Text("文字大小").font(.headline)
+                Text("Text Size").font(.headline)
                 Spacer()
                 Text("\(Int(size))").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
             }
             TextSizeSlider(size: $size)
-            Button("恢复默认") { size = TextSize.standard }
+            Button("Reset to Default") { size = TextSize.standard }
                 .buttonStyle(.link)
                 .font(.callout)
                 .disabled(size == TextSize.standard)
@@ -44,13 +44,13 @@ struct TextSizeSlider: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            step("缩小", points: 12, offset: -1)
-            Slider(value: Binding(get: { size }, set: { size = $0.rounded() }), in: TextSize.range) { Text("文字大小") }.labelsHidden()
-            step("放大", points: 20, offset: 1)
+            step("Smaller", points: 12, offset: -1)
+            Slider(value: Binding(get: { size }, set: { size = $0.rounded() }), in: TextSize.range) { Text("Text Size") }.labelsHidden()
+            step("Bigger", points: 20, offset: 1)
         }
     }
 
-    private func step(_ title: String, points: CGFloat, offset: Double) -> some View {
+    private func step(_ title: LocalizedStringKey, points: CGFloat, offset: Double) -> some View {
         Button { size = TextSize.stepped(size, by: offset) } label: {
             Text("A").font(.system(size: points, weight: .medium)).frame(width: 26, height: 26).contentShape(.rect)
         }
