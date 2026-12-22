@@ -4,9 +4,9 @@ import IELTSPackKit
 /// Creates a small sample pack with original content that covers every question kind, for development and UI tests without the real data.
 enum SampleCommand {
     static func run(_ arguments: inout Arguments) throws {
-        let output = URL(fileURLWithPath: try arguments.required("输出文件"))
+        let output = URL(fileURLWithPath: try arguments.required("output file"))
         try write(to: output)
-        print("已生成 \(output.path)")
+        print("Created \(output.path)")
     }
 
     static func write(to output: URL) throws {

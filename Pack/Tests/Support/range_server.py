@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""测试与开发用的静态文件服务器，支持 HTTP Range，并能模拟存储桶故障。
+"""A static file server for tests and development with HTTP Range support, which can also imitate a failing bucket.
 
-用法：range_server.py <目录> [端口]      端口缺省时自动分配，启动后打印 “PORT <端口>”。
+Usage: range_server.py <directory> [port]    Picks a free port by default and prints "PORT <port>" once it runs.
 
-GET /__fault?mode=<模式>&count=<次数>     之后的若干次文件请求按该模式出错：
+GET /__fault?mode=<mode>&count=<n>          Makes the next n file requests fail in this way:
   none | ignore-range | truncate | corrupt | status-503 | status-404 | wrong-total
-GET /__log                                返回并清空请求记录。
+GET /__log                                  Returns and clears the request log.
 """
 import json, os, re, signal, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -86,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-# Swift 测试运行器会把屏蔽了 SIGTERM 的信号掩码传给子进程，不解除就无法正常结束。
+# The Swift test runner passes on a signal mask that blocks SIGTERM; without unblocking it the server could not be stopped.
 signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})
 
 

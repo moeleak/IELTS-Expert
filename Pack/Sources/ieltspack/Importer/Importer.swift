@@ -27,7 +27,7 @@ struct Importer {
         var accuracy: [String: Double] = [:]
         for raw in try load(RawResponse<RawList<RawAlbum>>.self, "catalog/albums.json").data.list {
             let list = try load(RawResponse<RawList<RawAlbumUnit>>.self, "catalog/albums/\(raw.id).json").data.list
-            guard let subject = raw.channel.flatMap(Subject.init) else { throw ImportError.unexpected("合集 \(raw.title) 科目未知") }
+            guard let subject = raw.channel.flatMap(Subject.init) else { throw ImportError.unexpected("collection \(raw.title) has an unknown subject") }
             albums.append(Album(id: raw.id, title: raw.title, subject: subject, unitIDs: list.compactMap { $0.unitId ?? $0.id }))
             for unit in list { if let id = unit.unitId ?? unit.id { accuracy[id] = unit.averageAccuracy } }
         }
@@ -78,9 +78,9 @@ struct Importer {
         // Recall
         let recall = try files("memory_links/docs", "txt").map { file -> RecallDocument in
             let id = ((file as NSString).lastPathComponent as NSString).deletingPathExtension
-            guard let unit = units[id], let subject = Subject(rawValue: unit.channel) else { throw ImportError.unexpected("机经 \(id) 不在目录中") }
+            guard let unit = units[id], let subject = Subject(rawValue: unit.channel) else { throw ImportError.unexpected("recall document \(id) is not in the catalog") }
             let sections = RecallParser.parse(try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8))
-            if sections.isEmpty { report.problems.append("机经 \(unit.title)（\(id)）：没有内容") }
+            if sections.isEmpty { report.problems.append("recall document \(unit.title) (\(id)): no content") }
             return RecallDocument(id: id, subject: subject, title: Self.withoutRecallSuffix(unit.title), titleZh: unit.titleZh, part: Self.partNumber(unit.parts.first?.partNo), sections: sections)
         }.sorted { ($0.subject.rawValue, $0.part ?? 0, $0.title, $0.id) < ($1.subject.rawValue, $1.part ?? 0, $1.title, $1.id) }
 
@@ -94,9 +94,9 @@ struct Importer {
 
         // Units in the catalog that aren't included
         let included = Set(exams.map(\.id) + spelling.map(\.id) + recall.map(\.id))
-        for unit in index.units where !included.contains(unit.unitId) { report.skipped.append("\(unit.title)（\(unit.unitId)）") }
+        for unit in index.units where !included.contains(unit.unitId) { report.skipped.append("\(unit.title) (\(unit.unitId))") }
         let known = included.union(writing.map(\.id))
-        for album in albums where !known.isSuperset(of: album.unitIDs) { report.problems.append("合集 \(album.title) 引用了不存在的单元") }
+        for album in albums where !known.isSuperset(of: album.unitIDs) { report.problems.append("Collection \(album.title) refers to a unit that doesn’t exist") }
 
         let catalog = Catalog(
             albums: albums,
@@ -133,17 +133,17 @@ struct Importer {
     }
 
     private static func writing(_ raw: RawWriting) throws -> (WritingTask, (path: String, source: String)?) {
-        guard raw.parts.count == 1, let part = raw.parts.first else { throw ImportError.unexpected("写作 \(raw.unit.title) 结构异常") }
+        guard raw.parts.count == 1, let part = raw.parts.first else { throw ImportError.unexpected("writing task \(raw.unit.title) has an unexpected structure") }
         let categories: [String: WritingTask.Category] = [
             "task1_data_chart": .dataChart, "task1_map": .map, "task1_process": .process, "task1_diagram": .diagram,
             "task2_opinion": .opinion, "task2_discussion": .discussion, "task2_report": .report, "task2_mixed": .mixed,
             "task2_comparison": .comparison, "task2_advantage_disadvantage": .advantageDisadvantage,
         ]
-        guard let category = categories[part.writingTaskType] else { throw ImportError.unexpected("未知的写作类型 \(part.writingTaskType)") }
+        guard let category = categories[part.writingTaskType] else { throw ImportError.unexpected("unknown writing type \(part.writingTaskType)") }
         let article = try JSONDecoder().decode(RawArticle.self, from: Data(part.articleJson.utf8))
         let task = part.writingTaskType.hasPrefix("task1") ? 1 : 2
         let image = try part.assets?.first.map { try MediaPath.resolve($0.relKey) }
-        if task == 1, image == nil { throw ImportError.unexpected("小作文 \(raw.unit.title) 没有图片") }
+        if task == 1, image == nil { throw ImportError.unexpected("Task 1 \(raw.unit.title) has no image") }
         return (WritingTask(
             id: raw.unit.id, title: raw.unit.title, titleZh: raw.unit.titleZh, task: task, category: category, topic: part.writingTopicType,
             prompt: article.segments.map { PassageBuilder.collapse($0.sentences.map(\.text).joined(separator: " ")) }.filter { !$0.isEmpty },
@@ -162,7 +162,7 @@ struct Importer {
         do {
             return try JSONDecoder().decode(type, from: Data(contentsOf: root.appendingPathComponent(path)))
         } catch {
-            throw ImportError.unexpected("读取 \(path) 失败：\(error)")
+            throw ImportError.unexpected("can’t read \(path): \(error)")
         }
     }
 

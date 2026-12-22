@@ -26,13 +26,13 @@ struct ExamConverter {
         self.answers = Dictionary(answers.details.map { ($0.questionId, $0.rightAnswer) }, uniquingKeysWith: { first, _ in first })
     }
 
-    private var name: String { "\(raw.title)（\(raw.id)）" }
+    private var name: String { "\(raw.title) (\(raw.id))" }
 
     private mutating func run(titleZh: String?) throws -> Result {
         guard let subject = Subject(rawValue: raw.channel), raw.parts.count == 1, let part = raw.parts.first,
               let number = part.label.split(separator: " ").last.flatMap({ Int($0) })
-        else { throw ImportError.unexpected("\(name)：科目或 Part 无法识别") }
-        guard let articleJSON = part.articleJson else { throw ImportError.unexpected("\(name)：没有原文") }
+        else { throw ImportError.unexpected("\(name): unknown subject or part") }
+        guard let articleJSON = part.articleJson else { throw ImportError.unexpected("\(name): no passage") }
         let article = try JSONDecoder().decode(RawArticle.self, from: Data(articleJSON.utf8))
 
         var passage: Passage?
@@ -46,7 +46,7 @@ struct ExamConverter {
             positions = built.positions
         } else {
             transcript = Self.transcript(article)
-            guard let url = part.audioUrl else { throw ImportError.unexpected("\(name)：没有音频") }
+            guard let url = part.audioUrl else { throw ImportError.unexpected("\(name): no audio") }
             audio = try addMedia(url)
         }
 
@@ -75,25 +75,25 @@ struct ExamConverter {
         case "single-choice":
             body = .singleChoice(judgement: shared.contains { $0.text.uppercased() == "NOT GIVEN" })
         case "multiple-choice":
-            guard Set(group.questions.map { PassageBuilder.collapse($0.question ?? "") }).count == 1 else { throw ImportError.unexpected("\(name)：多选题题干不一致") }
+            guard Set(group.questions.map { PassageBuilder.collapse($0.question ?? "") }).count == 1 else { throw ImportError.unexpected("\(name): the prompts of a multiple-choice question differ") }
             body = .multiChoice(stem: html.inlines(from: group.questions[0].question ?? ""), options: shared)
         case "matching":
             body = .matching(.init(content: content, options: shared, reusable: group.reuse == "1", headings: isHeadings, image: image))
         case "map":
             body = .labelling(image: image, options: shared)
         default:
-            throw ImportError.unexpected("\(name)：未知题型 \(group.type)")
+            throw ImportError.unexpected("\(name): unknown question kind \(group.type)")
         }
 
-        if case .completion = body, content.blanks.isEmpty { report.problems.append("\(name) \(group.qRange)：没有填空位") }
+        if case .completion = body, content.blanks.isEmpty { report.problems.append("\(name) \(group.qRange): no blanks") }
         let numbers = group.questions.compactMap { Int($0.qNumber) }
         if !content.isEmpty, content.blanks.sorted() != numbers.sorted() {
-            report.problems.append("\(name) \(group.qRange)：填空位 \(content.blanks) 与题号不一致")
+            report.problems.append("\(name) \(group.qRange): the blanks \(content.blanks) don’t match the question numbers")
         }
 
         let isChoice = group.type != "fill-in-the-blank"
         let questions = try group.questions.map { question -> Question in
-            guard let number = Int(question.qNumber) else { throw ImportError.unexpected("\(name)：题号 \(question.qNumber) 无效") }
+            guard let number = Int(question.qNumber) else { throw ImportError.unexpected("\(name): invalid question number \(question.qNumber)") }
             let own = group.type == "single-choice" ? Self.options(question.options) ?? shared : []
             return Question(
                 id: question.id, number: number, prompt: html.inlines(from: question.question ?? ""), options: own,
@@ -113,7 +113,7 @@ struct ExamConverter {
     /// Writes choice answers the way the options do (the raw data has "V" for "v").
     private mutating func acceptedAnswers(_ question: RawExam.RawQuestion, options: [Option]?) -> [String] {
         guard let raw = answers[question.id]?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
-            report.problems.append("\(name) 第 \(question.qNumber) 题：没有答案")
+            report.problems.append("\(name) question \(question.qNumber): no answer")
             return []
         }
         guard let options else {
@@ -121,10 +121,10 @@ struct ExamConverter {
         }
         if options.contains(where: { $0.label == raw }) { return [raw] }
         if let option = options.first(where: { $0.label.lowercased() == raw.lowercased() }) {
-            report.fixes.append("\(name) 第 \(question.qNumber) 题：答案 \(raw) 改为选项 \(option.label)")
+            report.fixes.append("\(name) question \(question.qNumber): answer \(raw) changed to option \(option.label)")
             return [option.label]
         }
-        report.problems.append("\(name) 第 \(question.qNumber) 题：答案 \(raw) 不在选项中")
+        report.problems.append("\(name) question \(question.qNumber): answer \(raw) is not an option")
         return [raw]
     }
 
@@ -134,12 +134,12 @@ struct ExamConverter {
         if let label = (question.question ?? "").firstMatch(of: /(?:Paragraph|Section)\s+([A-Z])\b/)?.output.1,
            let position = passage.paragraphs.firstIndex(where: { $0.label == String(label) }) {
             if positions.indices.contains(index - 1), positions[index - 1] != position {
-                report.fixes.append("\(name) 第 \(question.qNumber) 题：标题位置按段落 \(label) 校正")
+                report.fixes.append("\(name) question \(question.qNumber): heading moved to paragraph \(label)")
             }
             return position
         }
         guard positions.indices.contains(index - 1) else {
-            report.problems.append("\(name) 第 \(question.qNumber) 题：段落序号 \(index) 无效")
+            report.problems.append("\(name) question \(question.qNumber): invalid paragraph index \(index)")
             return nil
         }
         return positions[index - 1]
@@ -151,7 +151,7 @@ struct ExamConverter {
         // Sentences that only held a paragraph letter were merged into its label; shrink the range to the sentences that remain.
         let kept = sentences.filter { first <= $0 && $0 <= last }
         guard let lower = kept.min(), let upper = kept.max() else {
-            report.problems.append("\(name) 第 \(question.qNumber) 题：原句位置 \(question.sentenceIndex ?? "") 无效")
+            report.problems.append("\(name) question \(question.qNumber): invalid sentence index \(question.sentenceIndex ?? "")")
             return nil
         }
         return [lower, upper]
@@ -168,7 +168,7 @@ struct ExamConverter {
             guard let range = options.lazy.compactMap({ text.range(of: $0, options: .caseInsensitive) }).first else { continue }
             let rest = text.replacingCharacters(in: range, with: "").trimmingCharacters(in: CharacterSet(charactersIn: " -–—:."))
             passage.paragraphs[i].sentences[0].text = rest
-            report.fixes.append("\(name)：小标题 “\(text)” 含有标题配对题的选项，已去掉")
+            report.fixes.append("\(name): removed the subheading “\(text)”, which is an option of the heading question")
         }
         return passage
     }
@@ -221,10 +221,10 @@ enum ImportError: Error, CustomStringConvertible {
 enum MediaPath {
     /// `…/practice/part/<id>/part-exam-audio/<file>` → `media/part/<id>/<file>`
     static func resolve(_ reference: String) throws -> (path: String, source: String) {
-        guard let start = reference.range(of: "practice/") else { throw ImportError.unexpected("无法识别的媒体地址：\(reference)") }
+        guard let start = reference.range(of: "practice/") else { throw ImportError.unexpected("unknown media address: \(reference)") }
         let source = String(reference[start.lowerBound...].prefix { $0 != "?" })
         let parts = source.split(separator: "/").map(String.init)
-        guard parts.count == 5, !parts.contains("..") else { throw ImportError.unexpected("无法识别的媒体地址：\(reference)") }
+        guard parts.count == 5, !parts.contains("..") else { throw ImportError.unexpected("unknown media address: \(reference)") }
         let owner = parts[1] == "listening-guidance-audio" ? "guidance" : parts[1]
         return ("media/\(owner)/\(parts[2])/\(parts[4])", source)
     }

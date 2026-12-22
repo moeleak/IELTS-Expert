@@ -5,10 +5,10 @@ enum BuildCommand {
     static let packID = "ielts-expert.main"
 
     static func run(_ arguments: inout Arguments) async throws {
-        let root = URL(fileURLWithPath: try arguments.required("data 目录"), isDirectory: true)
+        let root = URL(fileURLWithPath: try arguments.required("data directory"), isDirectory: true)
         let output = URL(fileURLWithPath: try arguments.requiredOption("-o"), isDirectory: true)
         let version = try arguments.requiredOption("--version")
-        guard SemanticVersion(version) != nil else { throw UsageError(message: "版本号应为以点分隔的数字，例如 2026.12.22") }
+        guard SemanticVersion(version) != nil else { throw UsageError(message: "The version must be numbers separated by dots, such as 2026.12.22") }
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
         let content = try await Importer(root: root).run()
@@ -18,7 +18,7 @@ enum BuildCommand {
         pretty.outputFormatting = [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]
         try pretty.encode(content.report).write(to: output.appendingPathComponent("import-report.json"), options: .atomic)
         guard content.report.problems.isEmpty else {
-            throw UsageError(message: "发现 \(content.report.problems.count) 个问题，未生成题库包：\n" + content.report.problems.prefix(20).joined(separator: "\n"))
+            throw UsageError(message: "Found \(content.report.problems.count) problems, no pack was written:\n" + content.report.problems.prefix(20).joined(separator: "\n"))
         }
 
         let file = output.appendingPathComponent("IELTS-Expert-\(version).ieltspack")
@@ -50,10 +50,10 @@ enum BuildCommand {
         let release = PackRelease(packID: packID, version: version, file: file.lastPathComponent, size: header.fileLength, minimumAppVersion: arguments.option("--min-app") ?? "1.0.0")
         try pretty.encode(release).write(to: output.appendingPathComponent(PackRelease.fileName), options: .atomic)
 
-        print("已生成 \(file.path)")
-        print("听力 \(counts.listening) · 阅读 \(counts.reading) · 写作 \(counts.writing) · 拼写 \(counts.spelling) · 机经 \(counts.recall) · 题目 \(counts.questions) · 媒体 \(counts.media)")
-        print("条目 \(header.entryCount) · \(header.fileLength) 字节 · 文件尾 \(header.fileLength - header.tailOffset) 字节")
+        print("Created \(file.path)")
+        print("listening \(counts.listening) · reading \(counts.reading) · writing \(counts.writing) · spelling \(counts.spelling) · recall \(counts.recall) · questions \(counts.questions) · media \(counts.media)")
+        print("entries \(header.entryCount) · \(header.fileLength) bytes · tail \(header.fileLength - header.tailOffset) bytes")
         let report = content.report
-        print("修正 \(report.fixes.count) · 跳过 \(report.skipped.count) · 未知标签 \(report.unknownTags.sorted()) · 未知实体 \(report.unknownEntities.sorted())")
+        print("fixed \(report.fixes.count) · skipped \(report.skipped.count) · unknown tags \(report.unknownTags.sorted()) · unknown entities \(report.unknownEntities.sorted())")
     }
 }

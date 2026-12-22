@@ -4,12 +4,12 @@ import IELTSPackKit
 @main
 struct CLI {
     static let usage = """
-        用法：
-          ieltspack build <data 目录> -o <输出目录> --version <题库版本> [--min-app <最低 App 版本>]
-          ieltspack sample <输出文件>
-          ieltspack info <题库包>
-          ieltspack verify <题库包>
-          ieltspack extract <题库包> <包内路径> [-o <文件>]
+        Usage:
+          ieltspack build <data directory> -o <output directory> --version <pack version> [--min-app <minimum app version>]
+          ieltspack sample <output file>
+          ieltspack info <pack>
+          ieltspack verify <pack>
+          ieltspack extract <pack> <path in the pack> [-o <file>]
         """
 
     static func main() async {
@@ -48,14 +48,14 @@ struct Arguments {
     mutating func next() -> String? { positional.popLast() }
 
     mutating func required(_ name: String) throws -> String {
-        guard let value = next() else { throw UsageError(message: "缺少参数：\(name)\n\(CLI.usage)") }
+        guard let value = next() else { throw UsageError(message: "Missing argument: \(name)\n\(CLI.usage)") }
         return value
     }
 
     func option(_ name: String) -> String? { options[name] }
 
     func requiredOption(_ name: String) throws -> String {
-        guard let value = options[name], !value.isEmpty else { throw UsageError(message: "缺少选项：\(name)\n\(CLI.usage)") }
+        guard let value = options[name], !value.isEmpty else { throw UsageError(message: "Missing option: \(name)\n\(CLI.usage)") }
         return value
     }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""独立对照：自行解析 .ieltspack，与 data/ 中的原始 JSON 和媒体逐一比较。
+"""An independent check: parses the .ieltspack on its own and compares it with the raw JSON and media in data/.
 
-用法：compare_with_data.py <题库包> <data 目录>
+Usage: compare_with_data.py <pack> <data directory>
 """
 import glob, hashlib, html, json, os, re, struct, sys, zlib
 from concurrent.futures import ProcessPoolExecutor
@@ -127,7 +127,7 @@ def main():
             bare = lambda t: re.sub(r"^(Section)?\(?[A-Z]\)?\.?", "", t)
             ok = set(have) <= set(want) and labels == [chr(65 + i) for i in range(len(labels))]
             for i, text in want.items():
-                if i not in have:  # 只允许省略单独成句的段落字母
+                if i not in have:  # only a paragraph letter standing alone may be left out
                     ok = ok and bare(text) == ""
                 else:
                     mine, label = have[i]
@@ -175,7 +175,7 @@ def main():
             problems.extend(f"media {b}" for b in bad)
     checked["media_sha256"] = len(pairs)
     print(checked)
-    print("问题", len(problems))
+    print("problems", len(problems))
     for p in problems[:40]:
         print("  ", p)
     sys.exit(bool(problems))

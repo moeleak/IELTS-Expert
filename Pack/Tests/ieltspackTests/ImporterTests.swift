@@ -28,7 +28,7 @@ import Testing
             <table border="1"><thead><tr><th colspan="2">Tour</th></tr></thead>
             <tbody><tr><td rowspan="2">East</td><td><input placeholder="1"></td></tr><tr><td>West</td></tr></tbody></table>
             """)
-        guard case .table(let table)? = result.first else { Issue.record("应为表格"); return }
+        guard case .table(let table)? = result.first else { Issue.record("expected a table"); return }
         #expect(table.bordered)
         #expect(table.rows.map(\.count) == [1, 2, 1])
         #expect(table.rows[0][0].isHeader && table.rows[0][0].columnSpan == 2)

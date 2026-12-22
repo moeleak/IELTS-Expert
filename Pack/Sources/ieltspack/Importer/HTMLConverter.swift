@@ -103,7 +103,7 @@ struct HTMLConverter {
         case "br": return [.lineBreak]
         case "input":
             guard let number = element.attributes["placeholder"].flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) else {
-                unknownTags.insert("input（没有题号）")
+                unknownTags.insert("input (without a number)")
                 return []
             }
             return [.blank(number)]
