@@ -50,13 +50,11 @@ private struct NativeWritingView: View {
 
     var body: some View {
         HSplitView {
-            prompt.annotatable(unitID: run.task.id, packID: run.packID).frame(minWidth: 320, idealWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
-            editor.frame(minWidth: 380, idealWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
+            prompt.annotatable(unitID: run.task.id, packID: run.packID).modifier(SplitPane.leading)
+            editor.modifier(SplitPane.trailing)
         }
         .font(.system(size: textSize))
-        .inspector(isPresented: $showsHistory) {
-            EssayHistory(unitID: run.task.id).inspectorColumnWidth(min: 240, ideal: 280, max: 400)
-        }
+        .sidePanel(isPresented: showsHistory) { EssayHistory(unitID: run.task.id) }
         .navigationSubtitle(run.isMock ? "Task \(run.task.task)" : run.task.titleZh ?? "Task \(run.task.task)")
         .toolbar { toolbar }
         .sheet(isPresented: $isConfirmingSubmit) { submitSheet }
@@ -149,7 +147,7 @@ private struct NativeWritingView: View {
         }
         ToolbarItem { TextSizeButton() }
         if !run.isMock {
-            ToolbarItem { Button("Previous Versions", systemImage: "clock.arrow.circlepath") { showsHistory.toggle() }.help("Previous Versions") }
+            ToolbarItem { Button("Previous Versions", systemImage: "clock.arrow.circlepath") { showsHistory.toggle() }.help("Previous Versions").accessibilityIdentifier("essay-history") }
         }
         ToolbarGap()
         if !run.isSubmitted {
@@ -180,6 +178,7 @@ private struct EssayHistory: View {
             }
             .buttonStyle(.plain)
         }
+        .accessibilityIdentifier("essay-versions")
         .overlay { if essays.isEmpty { ContentUnavailableView("No Previous Versions", systemImage: "doc.text", description: Text("Versions are saved here when you click Done.")) } }
         .sheet(item: $opened) { EssaySheet(essay: $0, title: String(localized: "Previous Versions")) }
     }

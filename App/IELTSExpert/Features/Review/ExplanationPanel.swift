@@ -19,6 +19,7 @@ struct ExplanationPanel: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityIdentifier("explanations")
     }
 
     private func score(_ grade: UnitGrade) -> some View {

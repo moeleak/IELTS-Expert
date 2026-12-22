@@ -80,9 +80,7 @@ private struct NativeExamView: View {
             NumberStrip(session: session)
         }
         .font(.system(size: textSize))
-        .inspector(isPresented: $showsInspector) {
-            ExplanationPanel(run: run).inspectorColumnWidth(min: 260, ideal: 320, max: 480)
-        }
+        .sidePanel(isPresented: showsInspector) { ExplanationPanel(run: run) }
         .navigationSubtitle(subtitle)
         .toolbar { toolbar }
         .onChange(of: session.isReview, initial: true) { showsInspector = session.isReview }
@@ -100,14 +98,11 @@ private struct NativeExamView: View {
     private var panes: some View {
         HSplitView {
             if let passage = session.unit.passage {
-                PassageView(unit: session.unit, passage: passage)
-                    .frame(minWidth: 320, idealWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
+                PassageView(unit: session.unit, passage: passage).modifier(SplitPane.leading)
             } else if session.isReview, let transcript = run.transcripts[session.unit.id] {
-                TranscriptPane(run: run, transcript: transcript)
-                    .frame(minWidth: 320, idealWidth: 460, maxWidth: .infinity, maxHeight: .infinity)
+                TranscriptPane(run: run, transcript: transcript).modifier(SplitPane.leading)
             }
-            QuestionsPane(unit: session.unit)
-                .frame(minWidth: 380, idealWidth: 620, maxWidth: .infinity, maxHeight: .infinity)
+            QuestionsPane(unit: session.unit).modifier(SplitPane.trailing)
         }
         .annotatable(unitID: session.unit.id, packID: run.packID)
         .id(session.unit.id)
