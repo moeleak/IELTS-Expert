@@ -86,7 +86,7 @@ public struct ExamSummary: Codable, Hashable, Identifiable, Sendable {
     public var kinds: [QuestionKind]
     /// The average accuracy given by the original data, 0–100.
     public var averageAccuracy: Double?
-    /// The media paths this unit needs, which the online edition downloads in advance.
+    /// The media paths this unit needs, which are downloaded in advance when the pack is online.
     public var media: [String]
 
     public init(id: String, subject: Subject, title: String, titleZh: String?, part: Int, questionCount: Int, kinds: [QuestionKind], averageAccuracy: Double?, media: [String]) {

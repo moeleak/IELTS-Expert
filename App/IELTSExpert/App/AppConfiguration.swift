@@ -5,7 +5,7 @@ enum AppConfiguration {
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     static let bundledPack = Bundle.main.url(forResource: "IELTS-Expert", withExtension: "ieltspack")
 
-    /// The app is the offline edition when it contains a question pack; the program itself is identical.
+    /// The app is the offline edition when it contains a question pack; otherwise it is the standard edition. The program itself is identical.
     static var isOfflineEdition: Bool { bundledPack != nil }
 
     /// The bucket directory. Release builds only accept HTTPS.
@@ -16,6 +16,8 @@ enum AppConfiguration {
         guard let url = infoString("PackBaseURL").flatMap(URL.init), url.scheme == "https" else { return nil }
         return url
     }()
+
+    static var onlinePack: PackLibrary? { packBaseURL.map { PackLibrary(base: $0, directory: packDirectory, appVersion: version) } }
 
     static let repository = infoString("GitHubRepository")
 

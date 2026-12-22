@@ -41,16 +41,6 @@
         }
       }
     },
-    "%@ (Online)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@（在线版）"
-          }
-        }
-      }
-    },
     "%@ (⌘↩)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -595,6 +585,46 @@
         }
       }
     },
+    "Choose a File…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择文件…"
+          }
+        }
+      }
+    },
+    "Choose a Question Pack" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择题库"
+          }
+        }
+      }
+    },
+    "Choose an .ieltspack file, or drag it into this window." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择一个 .ieltspack 文件，或把它拖到这个窗口。"
+          }
+        }
+      }
+    },
+    "Choose…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择…"
+          }
+        }
+      }
+    },
     "Clear" : {
       "localizations" : {
         "zh-Hans" : {
@@ -805,16 +835,6 @@
         }
       }
     },
-    "Current File" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前文件"
-          }
-        }
-      }
-    },
     "Date" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1005,6 +1025,16 @@
         }
       }
     },
+    "Each exercise is downloaded when you open it. You can also download everything at once." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开哪套题就下载哪套，也可以一次全部下载。"
+          }
+        }
+      }
+    },
     "English and Chinese" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1101,6 +1131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "特大"
+          }
+        }
+      }
+    },
+    "File on This Mac" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机文件"
           }
         }
       }
@@ -1311,6 +1351,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "进行中"
+          }
+        }
+      }
+    },
+    "In Use" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用中"
           }
         }
       }
@@ -1665,16 +1715,6 @@
         }
       }
     },
-    "No question pack is available. Choose File → Open Question Pack… and select an .ieltspack file." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有可用的题库。请从菜单“文件 → 打开题库包…”选择一个 .ieltspack 文件。"
-          }
-        }
-      }
-    },
     "No question pack is open." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1771,6 +1811,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "好"
+          }
+        }
+      }
+    },
+    "Online Pack" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在线题库"
           }
         }
       }
@@ -2595,16 +2645,6 @@
         }
       }
     },
-    "Switch to Default Pack" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改用默认题库"
-          }
-        }
-      }
-    },
     "Task" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2661,6 +2701,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "将在浏览器中下载安装包。下载后把新版本拖入“应用程序”替换即可，做题记录会保留。"
+          }
+        }
+      }
+    },
+    "The offline edition always uses its built-in question pack." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线版固定使用内置题库，不能更换。"
           }
         }
       }
@@ -2885,12 +2935,22 @@
         }
       }
     },
-    "Use Default Pack" : {
+    "Use" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用默认题库"
+            "value" : "使用"
+          }
+        }
+      }
+    },
+    "Use the Online Pack" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用在线题库"
           }
         }
       }
@@ -3003,6 +3063,16 @@
         }
       }
     },
+    "You can change this later in Settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后可以在设置中更改。"
+          }
+        }
+      }
+    },
     "Your answer: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3059,6 +3129,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缩放"
+          }
+        }
+      }
+    },
+    "“%@” was moved or deleted, or its disk is not connected." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已被移动或删除，或者所在的磁盘没有连接。"
           }
         }
       }

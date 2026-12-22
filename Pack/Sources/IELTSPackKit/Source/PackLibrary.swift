@@ -1,6 +1,6 @@
 import Foundation
 
-/// Manages the packs of the online edition: which version to open, checking for updates, and removing old caches.
+/// Manages the online pack: which version to open, checking for updates, and removing old caches.
 public actor PackLibrary {
     private static let activeFile = "active.json"
 

@@ -2,7 +2,7 @@ import Foundation
 import IELTSPackKit
 import Observation
 
-/// Checks GitHub for new versions of the app; the online edition also checks the bucket for new packs.
+/// Checks GitHub for new versions of the app, and the bucket for new versions of the online pack.
 @Observable
 final class UpdateModel {
     struct Configuration {
@@ -16,7 +16,7 @@ final class UpdateModel {
     struct AppUpdate: Equatable, Identifiable {
         var version: String
         var notes: String
-        /// The DMG matching the current edition, offline or online.
+        /// The DMG matching the current edition, offline or standard.
         var installer: URL
         var id: String { version }
     }
@@ -112,7 +112,7 @@ final class UpdateModel {
         guard release.isNewer(than: configuration.appVersion), let version = SemanticVersion(release.tag) else { return nil }
         let installer = configuration.isOfflineEdition
             ? configuration.packBaseURL.flatMap { release.offlineInstaller(in: $0) }
-            : release.onlineInstaller(repository: repository)
+            : release.standardInstaller(repository: repository)
         guard let installer else { throw UpdateError.missingInstaller(version.description) }
         return AppUpdate(version: version.description, notes: release.notes ?? "", installer: installer)
     }

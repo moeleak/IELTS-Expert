@@ -22,7 +22,7 @@ private struct GeneralSettings: View {
             LanguagePicker()
             Toggle("Check for updates automatically", isOn: $updates.checksAutomatically)
             Text("Checks at launch and every 24 hours. Never interrupts a practice and never installs anything by itself.").font(.caption).foregroundStyle(.secondary)
-            LabeledContent("Version", value: AppConfiguration.isOfflineEdition ? String(localized: "\(AppConfiguration.version) (Offline)") : String(localized: "\(AppConfiguration.version) (Online)"))
+            LabeledContent("Version", value: AppConfiguration.isOfflineEdition ? String(localized: "\(AppConfiguration.version) (Offline)") : AppConfiguration.version)
             LabeledContent("Practice Records") { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([AppConfiguration.supportDirectory]) } }
         }
         .formStyle(.grouped)
@@ -43,11 +43,11 @@ private struct PackSettings: View {
             } else {
                 Text("No question pack is open.")
             }
-            if let pack = library.customPack {
-                LabeledContent("Current File", value: pack.lastPathComponent)
-                Button("Switch to Default Pack") { Task { await library.useDefaultPack() } }.disabled(navigator.activity != nil)
-            } else if library.online != nil {
-                online
+            if library.canChoosePack {
+                source
+                if library.usesOnlinePack { online }
+            } else {
+                Text("The offline edition always uses its built-in question pack.").font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -56,6 +56,24 @@ private struct PackSettings: View {
         } message: {
             Text("Your records, notes and essays are kept. Exercises will have to be downloaded again.")
         }
+    }
+
+    @ViewBuilder
+    private var source: some View {
+        Section {
+            if library.online != nil {
+                LabeledContent("Online Pack") {
+                    if library.usesOnlinePack { Text("In Use") } else { Button("Use") { Task { await library.openOnlinePack() } } }
+                }
+            }
+            LabeledContent("File on This Mac") {
+                if let pack = library.customPack { Text(pack.lastPathComponent).lineLimit(1).truncationMode(.middle).help(pack.path) }
+                Button("Choose…") { library.isChoosingPack = true }.accessibilityIdentifier("choose-pack")
+            }
+        } footer: {
+            if navigator.activity != nil { Text("Finish the current practice before opening another question pack.").foregroundStyle(.secondary) }
+        }
+        .disabled(navigator.activity != nil)
     }
 
     @ViewBuilder

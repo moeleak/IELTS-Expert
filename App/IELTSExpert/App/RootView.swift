@@ -15,8 +15,9 @@ struct RootView: View {
         Group {
             switch library.phase {
             case .opening:
-                ProgressView(AppConfiguration.isOfflineEdition ? "Opening question pack…" : "Connecting to question pack…")
+                ProgressView(library.usesOnlinePack ? "Connecting to question pack…" : "Opening question pack…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .choosing: PackChooser()
             case .failed(let message): failure(message)
             case .ready(let content):
                 if let activity = navigator.activity {
@@ -30,10 +31,10 @@ struct RootView: View {
         .preferredColorScheme(UserDefaults.standard.bool(forKey: "ForceDarkMode") ? .dark : nil)
         #endif
         .task { await library.open() }
-        .task { await updates.runAutomaticChecks { library.content?.reader.manifest.contentVersion } }
+        .task { await updates.runAutomaticChecks { library.onlinePackVersion } }
         .onOpenURL { open($0) }
         .dropDestination(for: URL.self) { urls, _ in
-            guard navigator.activity == nil, let url = urls.first(where: { $0.pathExtension == "ieltspack" }) else { return false }
+            guard library.canChoosePack, navigator.activity == nil, let url = urls.first(where: { $0.pathExtension == "ieltspack" }) else { return false }
             open(url)
             return true
         }
@@ -55,7 +56,11 @@ struct RootView: View {
             library.alert = String(localized: "Finish the current practice before opening another question pack.")
             return
         }
-        Task { await library.openCustomPack(url) }
+        Task {
+            await library.openCustomPack(url)
+            // Updates are only offered for the online pack.
+            if library.customPack != nil { updates.packInstalled() }
+        }
     }
 
     private func failure(_ message: String) -> some View {
@@ -65,8 +70,8 @@ struct RootView: View {
             Text(message)
         } actions: {
             Button("Try Again") { Task { await library.open() } }.buttonStyle(.borderedProminent)
-            Button("Open Question Pack…") { library.isChoosingPack = true }
-            if library.customPack != nil { Button("Use Default Pack") { Task { await library.useDefaultPack() } } }
+            if library.canChoosePack { Button("Choose a File…") { library.isChoosingPack = true } }
+            if library.online != nil, !library.usesOnlinePack { Button("Use the Online Pack") { Task { await library.openOnlinePack() } } }
         }
     }
 }

@@ -11,7 +11,7 @@ Opening it for the first time
   After that it opens normally. Repeat these steps after every update of the app.
 
 Practice records
-  They are stored in "~/Library/Application Support/IELTSExpert" and are kept when you update the app or switch between the offline and online editions.
+  They are stored in "~/Library/Application Support/IELTSExpert" and are kept when you update the app or switch between the standard and offline editions.
 
 ------------------------------------------------------------
 
@@ -28,4 +28,4 @@ Practice records
   以后可以直接打开。每次更新 App 后需要重复一次。
 
 做题记录
-  保存在 “~/Library/Application Support/IELTSExpert”，更新 App 或在离线版、在线版之间替换都不会丢失。
+  保存在 “~/Library/Application Support/IELTSExpert”，更新 App 或在普通版、离线版之间替换都不会丢失。

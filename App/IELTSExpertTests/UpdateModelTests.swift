@@ -25,7 +25,7 @@ private struct StubFetcher: HTTPFetching {
         let version = tag.trimmingPrefix("v")
         return """
         {"tag_name":"\(tag)","body":"Release notes","draft":\(draft),"prerelease":\(prerelease),"assets":[
-          {"name":"IELTS-Expert-Online-\(version).dmg","size":10,"browser_download_url":"https://github.com/\(repository)/releases/download/\(tag)/IELTS-Expert-Online-\(version).dmg"}]}
+          {"name":"IELTS-Expert-\(version).dmg","size":10,"browser_download_url":"https://github.com/\(repository)/releases/download/\(tag)/IELTS-Expert-\(version).dmg"}]}
         """
     }
 
@@ -64,9 +64,9 @@ private struct StubFetcher: HTTPFetching {
     }
 
     @Test func eachEditionGetsItsOwnInstaller() async {
-        let online = model(github: .success(release("v2.0.0")))
-        _ = await online.checkManually(installedPack: "2026.12.22")
-        #expect(online.appUpdate?.installer.absoluteString == "https://github.com/owner/repo/releases/download/v2.0.0/IELTS-Expert-Online-2.0.0.dmg")
+        let standard = model(github: .success(release("v2.0.0")))
+        _ = await standard.checkManually(installedPack: "2026.12.22")
+        #expect(standard.appUpdate?.installer.absoluteString == "https://github.com/owner/repo/releases/download/v2.0.0/IELTS-Expert-2.0.0.dmg")
 
         let offline = model(offline: true, github: .success(release("v2.0.0")))
         _ = await offline.checkManually(installedPack: "2026.12.22")

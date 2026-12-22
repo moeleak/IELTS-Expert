@@ -38,7 +38,7 @@ public final class PackWriter {
         position += UInt64(data.count)
     }
 
-    /// Entries added from now on belong to the tail, which the online edition downloads when opening a pack, so only add small files.
+    /// Entries added from now on belong to the tail, which is downloaded when opening an online pack, so only add small files.
     public func beginTail() {
         if tailOffset == nil { tailOffset = position }
     }

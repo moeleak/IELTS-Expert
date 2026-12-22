@@ -87,7 +87,7 @@ struct SpellingScreen: View {
                 Button("Back", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
             }
         }
-        // The online edition fetches the audio of the whole set first, so that moving on doesn't have to wait.
+        // The online pack fetches the audio of the whole set first, so that moving on doesn't have to wait.
         .task { try? await library.prepare(run.audioPaths) { _ in } }
         .onDisappear { run.stop() }
     }

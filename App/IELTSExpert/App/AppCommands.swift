@@ -17,13 +17,15 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") { Task { await UpdateAlert.check(updates, installedPack: library.content?.reader.manifest.contentVersion) } }
+            Button("Check for Updates…") { Task { await UpdateAlert.check(updates, installedPack: library.onlinePackVersion) } }
                 .disabled(updates.isChecking || navigator.activity != nil)
         }
         CommandGroup(replacing: .newItem) {
-            Button("Open Question Pack…") { library.isChoosingPack = true }
-                .keyboardShortcut("o")
-                .disabled(navigator.activity != nil)
+            if library.canChoosePack {
+                Button("Open Question Pack…") { library.isChoosingPack = true }
+                    .keyboardShortcut("o")
+                    .disabled(navigator.activity != nil)
+            }
         }
         CommandGroup(before: .toolbar) {
             Button("Make Text Bigger") { resize(by: 1) }.keyboardShortcut("+")

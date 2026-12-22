@@ -10,13 +10,14 @@ macOS 上的雅思做题软件，题库存放在单个 `.ieltspack` 文件中。
 
 ## 两个版本
 
-| | 离线版 | 在线版 |
+| | 普通版 | 离线版 |
 |---|---|---|
-| 安装包 | 约 3.4 GB，内置完整题库 | 只含程序 |
-| 题库 | 随 App 更新 | 从存储桶按需下载，也可一次下载全部 |
-| 发布位置 | 存储桶 | GitHub Release |
+| 安装包 | 只含程序 | 约 3.4 GB，内置完整题库 |
+| 题库 | 可选择本地的 `.ieltspack` 文件，或使用在线题库：按需下载，也可一次下载全部 | 固定使用内置题库，不能更换 |
+| 题库更新 | 在线题库在 App 内更新 | 随 App 更新 |
+| 发布位置 | GitHub Release | 存储桶 |
 
-两个版本是同一份程序：App 内有题库包时按离线版运行，否则按在线版运行。做题记录保存在 `~/Library/Application Support/IELTSExpert`，互相替换安装不会丢失。
+两个版本是同一份程序：App 内有题库包时按离线版运行，否则按普通版运行。在线题库的地址写在 App 里，用户不能修改。做题记录保存在 `~/Library/Application Support/IELTSExpert`，互相替换安装不会丢失。
 
 ## 目录
 
@@ -35,8 +36,8 @@ build/   所有产物，可随时删除
 | `make sample` | 生成自编内容的小样例包，没有 `data/` 时用于开发和测试 | Swift 6，Linux 或 Mac |
 | `make test` | 运行测试；在 Mac 上包含 App 单元测试和界面测试 | Mac 部分需要 Xcode 26 和已登录的桌面 |
 | `make offline` | 生成离线版 DMG | Mac、Xcode 26、`build/` 中的题库包 |
-| `make online` | 生成在线版 DMG | Mac、Xcode 26、存储桶地址 |
-| `make release` | 生成在线版 DMG，并创建 GitHub Release 草稿 | 推送版本标签时由 GitHub Actions 自动运行 |
+| `make standard` | 生成普通版 DMG；没有设置存储桶地址时，只能打开本地题库包 | Mac、Xcode 26 |
+| `make release` | 生成普通版 DMG，并创建 GitHub Release 草稿 | 推送版本标签时由 GitHub Actions 自动运行 |
 
 没有 Xcode 的 Mac 也能打包：从 GitHub Actions 下载 `IELTS-Expert-app` 并解压，再运行 `make offline APP="<路径>/IELTS Expert.app"`。
 
@@ -52,7 +53,7 @@ build/   所有产物，可随时删除
 
 1. 在 `App/Config.xcconfig` 中修改 `MARKETING_VERSION`，并在 `CHANGELOG.md` 中写好同名小节。
 2. 题库有变化时运行 `make pack`。
-3. 推送标签 `v<版本>`。GitHub Actions 会生成在线版 DMG 并创建 Release 草稿。
+3. 推送标签 `v<版本>`。GitHub Actions 会生成普通版 DMG 并创建 Release 草稿。
 4. 在有题库包的 Mac 上运行 `make offline`。
 5. 向存储桶上传题库包和离线版 DMG，**最后**上传 `latest.json`。已有文件不要覆盖。
 6. 在 GitHub 检查草稿，然后正式发布。用户的 App 会在 24 小时内检测到新版本。

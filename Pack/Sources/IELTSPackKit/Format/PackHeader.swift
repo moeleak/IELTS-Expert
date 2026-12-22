@@ -17,7 +17,7 @@ public struct PackHeader: Equatable, Sendable {
     public var fileLength: UInt64
     public var indexCRC: UInt32
     public var entryCount: UInt32
-    /// From here to the end come the catalog, manifest and index, which the online edition fetches in one request.
+    /// From here to the end come the catalog, manifest and index, which are fetched in one request when the pack is online.
     public var tailOffset: UInt64
 
     func encoded() -> Data {

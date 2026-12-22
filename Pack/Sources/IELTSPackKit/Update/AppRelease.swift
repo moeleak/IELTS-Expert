@@ -29,10 +29,10 @@ public struct AppRelease: Decodable, Hashable, Sendable {
         return new > old
     }
 
-    /// The online DMG is attached to the release; only addresses in the configured repository are accepted.
-    public func onlineInstaller(repository: String) -> URL? {
+    /// The DMG of the standard edition is attached to the release; only addresses in the configured repository are accepted.
+    public func standardInstaller(repository: String) -> URL? {
         guard let version = SemanticVersion(tag) else { return nil }
-        let name = "IELTS-Expert-Online-\(version).dmg"
+        let name = "IELTS-Expert-\(version).dmg"
         return assets.first { asset in
             asset.name == name && asset.downloadURL.scheme == "https" && asset.downloadURL.host == "github.com"
                 && asset.downloadURL.path.lowercased().hasPrefix("/\(repository.lowercased())/releases/download/")

@@ -20,11 +20,15 @@ struct LibraryContent {
     }
 }
 
-/// Decides where the question pack is opened from and handles downloads for the online edition.
+/// Decides where the question pack is opened from and handles downloads.
+///
+/// The offline edition always uses its built-in pack. In the standard edition the user chooses a file on this Mac or the online pack, whose address is part of the app.
 @Observable
 final class LibraryModel {
     enum Phase {
         case opening
+        /// Nothing has been chosen yet; only without a built-in pack.
+        case choosing
         case failed(String)
         case ready(LibraryContent)
     }
@@ -37,27 +41,40 @@ final class LibraryModel {
 
     private(set) var phase: Phase = .opening
     private(set) var fullDownload: FullDownload = .idle
-    /// Units whose content is entirely on this Mac, in the online edition.
+    /// Units of the online pack whose content is entirely on this Mac.
     private(set) var downloadedUnits: Set<String> = []
     private(set) var downloadedBytes: UInt64 = 0
     private(set) var missingBytes: UInt64 = 0
 
+    /// Nil in the offline edition, and when the app was built without the address of a bucket.
     let online: PackLibrary?
+    private let bundled: URL?
+    private let defaults: UserDefaults
     private var downloadTask: Task<Void, Never>?
 
     var content: LibraryContent? { if case .ready(let content) = phase { content } else { nil } }
+    /// The version to compare with the bucket; nil unless the online pack is open.
+    var onlinePackVersion: String? { usesOnlinePack ? content?.reader.manifest.contentVersion : nil }
     /// True only while reading from the bucket with content still missing.
     var isStreaming: Bool { content?.remote != nil && missingBytes > 0 }
-    /// A local pack opened by the user; it takes precedence over the bundled or online pack.
+    var canChoosePack: Bool { bundled == nil }
+    /// The file chosen by the user; nil when using the online pack.
     private(set) var customPack: URL?
+    private(set) var usesOnlinePack: Bool
     var isChoosingPack = false
     var alert: String?
 
-    init() {
-        online = AppConfiguration.isOfflineEdition ? nil : AppConfiguration.packBaseURL.map {
-            PackLibrary(base: $0, directory: AppConfiguration.packDirectory, appVersion: AppConfiguration.version)
-        }
-        customPack = Self.savedCustomPack()
+    private static let customPackKey = "CustomPack"
+    private static let onlinePackKey = "UsesOnlinePack"
+
+    init(bundled: URL? = AppConfiguration.bundledPack, online: PackLibrary? = AppConfiguration.onlinePack, defaults: UserDefaults = .standard) {
+        self.bundled = bundled
+        self.defaults = defaults
+        // Both editions share their settings, so ignore what was chosen in the other one.
+        self.online = bundled == nil ? online : nil
+        let customPack = bundled == nil ? Self.savedCustomPack(in: defaults) : nil
+        self.customPack = customPack
+        usesOnlinePack = bundled == nil && customPack == nil && online != nil && defaults.bool(forKey: Self.onlinePackKey)
     }
 
     // MARK: Opening
@@ -65,14 +82,18 @@ final class LibraryModel {
     func open() async {
         phase = .opening
         do {
-            if let customPack, FileManager.default.fileExists(atPath: customPack.path) {
-                try await show(PackReader(contentsOf: customPack))
-            } else if let bundled = AppConfiguration.bundledPack {
+            if let bundled {
                 try await show(PackReader(contentsOf: bundled))
-            } else if let online {
+            } else if let customPack {
+                guard FileManager.default.fileExists(atPath: customPack.path) else {
+                    phase = .failed(String(localized: "“\(customPack.lastPathComponent)” was moved or deleted, or its disk is not connected."))
+                    return
+                }
+                try await show(PackReader(contentsOf: customPack))
+            } else if let online, usesOnlinePack {
                 try await show(online.open())
             } else {
-                phase = .failed(String(localized: "No question pack is available. Choose File → Open Question Pack… and select an .ieltspack file."))
+                phase = .choosing
             }
         } catch {
             phase = .failed(error.localizedDescription)
@@ -80,21 +101,29 @@ final class LibraryModel {
     }
 
     func openCustomPack(_ url: URL) async {
+        guard canChoosePack else {
+            alert = String(localized: "The offline edition always uses its built-in question pack.")
+            return
+        }
         do {
             let reader = try await PackReader(contentsOf: url)
             try await show(reader)
             customPack = url
-            UserDefaults.standard.set(try? url.bookmarkData(), forKey: "CustomPack")
+            usesOnlinePack = false
+            defaults.set(try? url.bookmarkData(), forKey: Self.customPackKey)
+            defaults.removeObject(forKey: Self.onlinePackKey)
         } catch {
             // The pack in use is not affected.
-            if content == nil { phase = .failed(error.localizedDescription) }
             alert = String(localized: "Can’t open “\(url.lastPathComponent)”: \(error.localizedDescription)")
         }
     }
 
-    func useDefaultPack() async {
+    func openOnlinePack() async {
+        guard online != nil else { return }
         customPack = nil
-        UserDefaults.standard.removeObject(forKey: "CustomPack")
+        usesOnlinePack = true
+        defaults.removeObject(forKey: Self.customPackKey)
+        defaults.set(true, forKey: Self.onlinePackKey)
         await open()
     }
 
@@ -111,18 +140,18 @@ final class LibraryModel {
         await refreshDownloads()
     }
 
-    private static func savedCustomPack() -> URL? {
+    private static func savedCustomPack(in defaults: UserDefaults) -> URL? {
         #if DEBUG
-        if let path = UserDefaults.standard.string(forKey: "PackPath") { return URL(fileURLWithPath: path) }
+        if let path = defaults.string(forKey: "PackPath") { return URL(fileURLWithPath: path) }
         #endif
-        guard let data = UserDefaults.standard.data(forKey: "CustomPack") else { return nil }
+        guard let data = defaults.data(forKey: customPackKey) else { return nil }
         var stale = false
         return try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale)
     }
 
     // MARK: Downloading
 
-    /// The online edition fetches the content first; the offline edition returns immediately.
+    /// Fetches the content of the online pack first; returns immediately for a pack on this Mac.
     func prepare(_ paths: [String], progress: @escaping @Sendable (DownloadProgress) -> Void) async throws {
         guard let remote = content?.remote else { return }
         try await remote.prepare(paths, progress: progress)
