@@ -144,6 +144,19 @@ final class AnnotatedTextView: NSTextView {
         }
     }
 
+    // With a selection, NSTextView looks for services that accept the text whenever the mouse moves over it. macOS 26 loads all sharing extensions
+    // on the main thread for this, which can block the app for minutes. The app has its own actions for a selection, so only set the cursor then.
+    override func mouseEntered(with event: NSEvent) { if !setsCursorOnly(for: event) { super.mouseEntered(with: event) } }
+    override func mouseMoved(with event: NSEvent) { if !setsCursorOnly(for: event) { super.mouseMoved(with: event) } }
+    override func cursorUpdate(with event: NSEvent) { if !setsCursorOnly(for: event) { super.cursorUpdate(with: event) } }
+
+    private func setsCursorOnly(for event: NSEvent) -> Bool {
+        guard selectedRange().length > 0 else { return false }
+        // Blanks and other controls above the text have their own cursors.
+        if event.window === window, window?.contentView?.hitTest(event.locationInWindow) === self { NSCursor.iBeam.set() }
+        return true
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = super.menu(for: event)
         guard annotations != nil else { return menu }
