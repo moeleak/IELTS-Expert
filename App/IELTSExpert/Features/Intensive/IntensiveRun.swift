@@ -8,7 +8,8 @@ final class IntensiveRun {
     let audio: AudioPlayer
     let sentences: [Transcript.Sentence]
 
-    var current: Int?
+    /// Recordings start with a few seconds of silence, which count towards the first sentence.
+    var current: Int? { didSet { if current == nil { current = sentences.first?.index } } }
     var isLooping = false { didSet { updateLoop() } }
     /// Dictation hides the text and plays one sentence at a time.
     var isDictating = false {

@@ -77,7 +77,6 @@ private struct IntensiveRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(isCurrent ? Color.accentColor.opacity(0.1) : .clear, in: .rect(cornerRadius: 8))
-        .accessibilityIdentifier("intensive-\(sentence.index)")
     }
 
     @ViewBuilder

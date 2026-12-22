@@ -137,11 +137,11 @@ enum SampleCommand {
         "Please bring a warm jacket because the cellar is cold.",
     ]
 
-    /// Each sentence takes 1.8 seconds, shared evenly by its words.
+    /// Each sentence takes 1.8 seconds, shared evenly by its words. Like real recordings, this one starts with silence.
     private static var transcript: Transcript {
         Transcript(segments: spoken.enumerated().map { index, text in
             let words = text.split(separator: " ").map(String.init)
-            let (start, step) = (index * 2000, 1800 / words.count)
+            let (start, step) = (max(200, index * 2000), 1800 / words.count)
             let timed = words.enumerated().map { Transcript.Word(text: $0.element, start: start + $0.offset * step, end: start + ($0.offset + 1) * step) }
             return .init(speaker: index % 2, sentences: [.init(index: index, text: text, start: start, end: start + 1800, words: timed)])
         })
