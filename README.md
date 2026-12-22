@@ -1,0 +1,55 @@
+# IELTS Expert
+
+macOS 上的雅思做题软件，题库存放在单个 `.ieltspack` 文件中。需要 macOS 15 或更高版本。
+
+- **练习**：听力、阅读、写作，自动保存，交卷后逐题看解析并定位原文
+- **训练**：精听（逐词高亮、单句循环、听写）、拼写、机经回忆
+- **考试**：全真模考，听力只播一遍，听力和阅读估算分数段
+- **记录**：历史、错题本
+
+## 两个版本
+
+| | 离线版 | 在线版 |
+|---|---|---|
+| 安装包 | 约 3.4 GB，内置完整题库 | 只含程序 |
+| 题库 | 随 App 更新 | 从存储桶按需下载，也可一次下载全部 |
+| 发布位置 | 存储桶 | GitHub Release |
+
+两个版本是同一份程序：App 内有题库包时按离线版运行，否则按在线版运行。做题记录保存在 `~/Library/Application Support/IELTSExpert`，互相替换安装不会丢失。
+
+## 目录
+
+```
+data/    原始题库，只读，不进仓库
+Pack/    .ieltspack 格式、解析器和打包工具（见 Pack/FORMAT.md）
+App/     macOS App
+build/   所有产物，可随时删除
+```
+
+## 构建
+
+| 命令 | 作用 | 需要 |
+|---|---|---|
+| `make pack` | 由 `data/` 生成题库包和 `latest.json` | Swift 6，Linux 或 Mac |
+| `make sample` | 生成自编内容的小样例包，没有 `data/` 时用于开发和测试 | Swift 6，Linux 或 Mac |
+| `make test` | 运行测试；在 Mac 上包含 App 单元测试和界面测试 | Mac 部分需要 Xcode 26 和已登录的桌面 |
+| `make offline` | 生成离线版 DMG | Mac、Xcode 26、`build/` 中的题库包 |
+| `make online` | 生成在线版 DMG | Mac、Xcode 26、存储桶地址 |
+| `make release` | 生成在线版 DMG，并创建 GitHub Release 草稿 | 推送版本标签时由 GitHub Actions 自动运行 |
+
+每次推送到 `main`，GitHub Actions 都会编译并运行全部测试。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。
+
+存储桶地址和 GitHub 仓库名在 `App/Config.xcconfig` 中设置，两者都会写入 App，不要在其中放任何密钥。
+
+## 发布
+
+1. 在 `App/Config.xcconfig` 中修改 `MARKETING_VERSION`，并在 `CHANGELOG.md` 中写好同名小节。
+2. 题库有变化时运行 `make pack`。
+3. 推送标签 `v<版本>`。GitHub Actions 会生成在线版 DMG 并创建 Release 草稿。
+4. 在有题库包的 Mac 上运行 `make offline`。
+5. 向存储桶上传题库包和离线版 DMG，**最后**上传 `latest.json`。已有文件不要覆盖。
+6. 在 GitHub 检查草稿，然后正式发布。用户的 App 会在 24 小时内检测到新版本。
+
+存储桶需要公开可读、支持 HTTPS 和 Range 请求；`latest.json` 建议设置 `Cache-Control: no-cache`。
+
+App 使用 ad-hoc 签名，用户首次打开时需要在“系统设置 → 隐私与安全性”中允许，说明已放在 DMG 里。

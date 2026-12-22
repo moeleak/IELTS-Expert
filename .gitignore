@@ -1,0 +1,10 @@
+# 题库与产物不进入仓库
+/data/
+/build/
+
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+__pycache__/
