@@ -1,5 +1,6 @@
 using IELTSExpert.Core.Localization;
 using IELTSExpert.Core.Text;
+using IELTSExpert.Shared;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -295,12 +296,7 @@ public sealed partial class AnnotatedText : UserControl
         return item;
     }
 
-    private void Copy(TextSpan selection)
-    {
-        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
-        package.SetText(Source.Quote(selection));
-        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-    }
+    private void Copy(TextSpan selection) => Copying.Copy(Source.Quote(selection));
 
     private void Add(TextSpan range, string? note) => Annotations?.Add(Anchor, range, Source, note);
 

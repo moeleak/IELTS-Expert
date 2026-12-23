@@ -87,12 +87,19 @@ internal sealed partial class SentenceRow : UserControl
         var result = run.Results.GetValueOrDefault(Sentence.Index);
         var next = !run.IsDictating ? Mode.Text : result is not null ? Mode.Result : isCurrent ? Mode.Field : Mode.Hidden;
         if (next == mode && textSize == size) return;
+        var isSameField = next == Mode.Field && mode == Mode.Field;
         // Something that was typed or read has to give the focus to something else.
         var hadFocus = place.XamlRoot is { } root && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is DependencyObject focused && IsInside(focused);
         (mode, size) = (next, textSize);
         var line = Math.Max(SmallestLine, Math.Ceiling(new TextLook(Theme: null, size).Line.Height));
         time.Height = line;
         text.TextSize = size;
+        if (isSameField && place.Child is DictationField field)
+        {
+            // Another one would take the cursor, and forget what can be undone.
+            field.TextSize = size;
+            return;
+        }
         FrameworkElement view = next switch
         {
             Mode.Text => text,

@@ -6,7 +6,6 @@ using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace IELTSExpert.Writing;
 
@@ -62,9 +61,7 @@ internal static class WritingDialogs
         {
             // The essay stays open after copying.
             args.Cancel = true;
-            var package = new DataPackage();
-            package.SetText(essay.Text);
-            Clipboard.SetContent(package);
+            Copying.Copy(essay.Text);
         };
         await dialog.ShowAsync(owner);
     }

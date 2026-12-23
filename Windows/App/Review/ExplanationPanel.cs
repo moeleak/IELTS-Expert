@@ -22,7 +22,11 @@ internal static class ExplanationPanel
         {
             if (name is not (null or nameof(ExamSession.Current))) return;
             column.Children.Clear();
-            if (context.Run.ShowsScore && context.Session.Grade is { } grade) column.Children.Add(Score(context, grade));
+            if (context.Run.ShowsScore && context.Session.Grade is { } grade)
+            {
+                column.Children.Add(Score(context, grade));
+                column.Children.Add(new Border { Style = Styles.Find("HorizontalDividerStyle") });
+            }
             if (context.Session.Current is { } number && context.Session.Question(number) is { } question)
             {
                 foreach (var part in Details(context, question)) column.Children.Add(part);
@@ -53,7 +57,6 @@ internal static class ExplanationPanel
 
     private static IEnumerable<FrameworkElement> Details(QuestionContext context, Question question)
     {
-        yield return new Border { Style = Styles.Find("HorizontalDividerStyle") };
         var title = Text(context, L.T("Question %lld", question.Number));
         title.FontWeight = FontWeights.SemiBold;
         var heading = new StackPanel { Spacing = 8, Children = { title, Blanks.Badge(context, question.Number) } };

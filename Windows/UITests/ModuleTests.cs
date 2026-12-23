@@ -78,6 +78,9 @@ public class ModuleTests
         app.Find("essay-saved");
         Assert.IsTrue(app.Find("essay").Patterns.Value.Pattern.IsReadOnly.Value);
         WaitForRows(app, "essay-versions", 1);
+        // The panel leaves less room for the line below the essay.
+        Assert.IsFalse(app.Find("word-count").BoundingRectangle.IntersectsWith(app.Find("essay-saved").BoundingRectangle));
+        app.AssertInside("restart-essay");
         app.Screenshot("finished");
 
         app.Click(Row(app, "essay-versions", 0));

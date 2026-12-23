@@ -175,6 +175,21 @@ public class ShellTests
         Keyboard.Type(Pack);
         Keyboard.Type(VirtualKeyShort.ENTER);
         app.Find("sidebar-listening");
+
+        // The settings say why another file can't be used, instead of the window behind them.
+        var damaged = Path.Combine(support, "damaged.ieltspack");
+        File.WriteAllText(damaged, "This is not a question pack.");
+        app.Click("settings");
+        app.Click("settings-questionpack");
+        app.Click("choose-pack");
+        Thread.Sleep(2000);
+        Keyboard.Type(damaged);
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        app.WaitForText("dialog-message", text => text.Contains("damaged.ieltspack", StringComparison.Ordinal));
+        app.Screenshot("damaged");
+        app.Click("CloseButton");
+        app.WaitUntilGone("dialog-message");
+        app.Find("sidebar-listening");
     }
 
     /// <summary>Puts the sample pack into the folder of the test server as the latest version.</summary>

@@ -58,6 +58,8 @@ internal sealed partial class PackImage : UserControl
             // A picture is never larger than it is by itself, so that it stays sharp.
             Content = new Border { Child = new Image { Source = image, Stretch = Stretch.Uniform }, Background = new SolidColorBrush(Colors.White), CornerRadius = new CornerRadius(corner), MaxWidth = image.PixelWidth, MaxHeight = image.PixelHeight },
             CornerRadius = new CornerRadius(corner),
+            // Lines up with the text.
+            Padding = default,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
             AllowFocusOnInteraction = false,

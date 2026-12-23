@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CommunityToolkit.WinUI.Controls;
 using IELTSExpert.Core.Format;
 using IELTSExpert.Core.Localization;
 using IELTSExpert.Core.Model;
@@ -31,8 +32,8 @@ internal sealed partial class NativeWriting : UserControl, IDisposable
     private readonly AnswerBox essay = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Style = Styles.Find("EssayStyle") };
     private readonly SelectorBar tasks = new() { HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TextBlock words = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly StackPanel finished = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-    private readonly TextBlock saved = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+    private readonly TextBlock saved = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    private readonly StackPanel revisions = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private AnnotationScope? annotations;
     private ScrollViewer? page;
     private bool isConfirming;
@@ -110,12 +111,13 @@ internal sealed partial class NativeWriting : UserControl, IDisposable
         else
         {
             tasks.Visibility = Visibility.Collapsed;
-            finished.Children.Add(Controls.Button(L.T("Revise This Version"), () => run.StartNewDraft(keepsText: true), id: "revise-essay"));
-            finished.Children.Add(Controls.Button(L.T("Start Over"), () => run.StartNewDraft(keepsText: false), id: "restart-essay"));
+            revisions.Children.Add(Controls.Button(L.T("Revise This Version"), () => run.StartNewDraft(keepsText: true), id: "revise-essay"));
+            revisions.Children.Add(Controls.Button(L.T("Start Over"), () => run.StartNewDraft(keepsText: false), id: "restart-essay"));
         }
-        finished.Children.Insert(0, saved);
         AutomationProperties.SetAutomationId(saved, "essay-saved");
-        var status = new Grid { Padding = new Thickness(16, 8, 16, 8), MinHeight = 48, Children = { words, finished } };
+        // In a narrow pane, these need more than one line.
+        var line = new WrapPanel { HorizontalSpacing = 16, VerticalSpacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { words, saved, revisions } };
+        var status = new Grid { Padding = new Thickness(16, 8, 16, 8), MinHeight = 48, Children = { line } };
         var divider = new Border { Style = Styles.Find("HorizontalDividerStyle") };
         FrameworkElement[] parts = [tasks, essay, divider, status];
         var editor = new Grid { Style = Styles.Find("PaneStyle") };
@@ -203,7 +205,7 @@ internal sealed partial class NativeWriting : UserControl, IDisposable
         if (!run.IsSubmitted) items.Add(submit);
         header.Show(items);
         essay.IsReadOnly = run.IsSubmitted;
-        finished.Visibility = Controls.Visible(run.IsSubmitted);
+        saved.Visibility = revisions.Visibility = Controls.Visible(run.IsSubmitted);
         saved.Text = run.IsSaved ? L.T("Saved to History. Time used: %@", Clock.Text(run.Elapsed)) : L.T("Not saved yet. Free up some space on the disk.");
         saved.Style = Styles.Find(run.IsSaved ? "CorrectTextStyle" : "WrongTextStyle");
         ShowWords();

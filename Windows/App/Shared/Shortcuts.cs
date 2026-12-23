@@ -16,7 +16,8 @@ internal static class Shortcuts
     /// <param name="perform">Returns false when the shortcut has no meaning now.</param>
     public static void Add(FrameworkElement view, VirtualKey key, VirtualKeyModifiers modifiers, Func<bool> perform)
     {
-        if (key is LeftBracket or RightBracket)
+        // The brackets have no accelerators. The arrow keys have, but sliders, lists and fields use them first, also with Alt.
+        if (key is LeftBracket or RightBracket or VirtualKey.Up or VirtualKey.Down or VirtualKey.Left or VirtualKey.Right)
         {
             AddKey(view, key, modifiers, perform);
             return;
@@ -26,7 +27,7 @@ internal static class Shortcuts
         view.KeyboardAccelerators.Add(shortcut);
     }
 
-    /// <summary>WinUI has no accelerators for the brackets, so this looks at the keys before they reach a control.</summary>
+    /// <summary>Looks at the keys before they reach a control.</summary>
     private static void AddKey(FrameworkElement view, VirtualKey key, VirtualKeyModifiers modifiers, Func<bool> perform)
     {
         var handler = new KeyEventHandler((_, args) =>

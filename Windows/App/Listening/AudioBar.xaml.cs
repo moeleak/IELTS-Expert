@@ -97,7 +97,7 @@ public sealed partial class AudioBar : UserControl
     private void Retry(object sender, RoutedEventArgs args)
     {
         if (mock is not null) mock.Play();
-        else audio.Play();
+        else toggle();
     }
 
     private sealed partial class TimeConverter : IValueConverter

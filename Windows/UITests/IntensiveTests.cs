@@ -72,6 +72,16 @@ public class IntensiveTests
         Assert.AreEqual(current, app.Status("play-0"));
         Keyboard.Type(VirtualKeyShort.ENTER);
         app.WaitForStatus("play-2", current);
+
+        // The list of speeds would open with the same keys.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_P);
+        app.WaitForText("play-pause", "Play");
+        app.Click("speed");
+        Thread.Sleep(400);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        app.WaitForFocus("speed");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.UP);
+        app.WaitForStatus("play-1", current);
     }
 
     [TestMethod]
@@ -124,6 +134,13 @@ public class IntensiveTests
         // Writing it again starts with what was typed.
         app.Click("dictation-retry");
         app.WaitUntil(() => app.Value("dictation-field").EndsWith(" again", StringComparison.Ordinal));
+        // The cursor stays where it is in another text size.
+        Thread.Sleep(300);
+        Keyboard.Type(VirtualKeyShort.HOME);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_PLUS);
+        Thread.Sleep(300);
+        Keyboard.Type("x");
+        app.WaitUntil(() => app.Value("dictation-field").StartsWith('x'));
         app.Click("dictation");
         app.WaitUntilGone("dictation-field");
         Assert.IsTrue(app.Find("loop").IsEnabled);
