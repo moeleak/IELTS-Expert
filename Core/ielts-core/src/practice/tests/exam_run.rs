@@ -219,6 +219,18 @@ async fn discarding_removes_the_record_for_good() {
     assert!(fixture.store.attempts().is_empty());
 }
 
+/// The time of a mock exam may run out while the app still asks whether to save or discard it.
+#[tokio::test]
+async fn discarding_also_removes_a_submitted_attempt() {
+    let fixture = Fixture::new().await;
+    let run = fixture.practice("r1").await;
+    run.submit();
+    assert!(fixture.attempt().is_submitted());
+    run.discard();
+    run.close();
+    assert!(fixture.store.attempts().is_empty());
+}
+
 /// Nor does a submitted attempt come back that couldn't be saved.
 #[tokio::test]
 async fn discarding_forgets_what_waits_for_room() {

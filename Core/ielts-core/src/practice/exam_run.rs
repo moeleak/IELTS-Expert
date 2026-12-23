@@ -254,6 +254,7 @@ impl ExamRun {
                 state.submission.run(self.clock.elapsed(), move || {
                     store.submit(&attempt, units.iter(), &grade)
                 });
+                state.is_stored |= state.submission.is_done();
             });
             if !is_new {
                 return;
