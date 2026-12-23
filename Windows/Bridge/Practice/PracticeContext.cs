@@ -40,8 +40,8 @@ public sealed class PracticeContext
 
     // MARK: Opening
 
-    /// <summary>What has to be downloaded before an attempt can be opened.</summary>
-    public IReadOnlyList<string> Paths(Attempt attempt) => core.AttemptPaths(attempt);
+    /// <summary>What has to be downloaded before an activity can begin. Null when its attempt no longer exists.</summary>
+    public IReadOnlyList<string>? Paths(Activity activity) => core.ActivityPaths(activity);
 
     /// <summary>Continues the unfinished attempt of a unit. Without one, reviews the last submitted attempt, or starts the first one.</summary>
     public Task<ExamRun> ExerciseAsync(string unitId, CancellationToken cancellation = default) => OpenAsync(stop => core.Exercise(unitId, outputs, stop), Run, cancellation);

@@ -172,12 +172,13 @@ public class ExamRunTests
         }
         var attempt = sample.Store.Attempts().Single();
         Assert.IsTrue(attempt.IsMock && !attempt.IsSubmitted());
-        Assert.Contains("media/sample/outro.wav", sample.Context.Paths(attempt));
+        Assert.Contains("media/sample/outro.wav", sample.Context.Paths(new Activity.Resume(attempt.Id))!);
         using var again = await sample.Context.ResumeAsync(attempt.Id);
         Assert.IsFalse(again.HasStarted);
         again.Start();
         Assert.IsTrue(again.IsListening);
         again.Discard();
+        Assert.IsNull(sample.Context.Paths(new Activity.Resume(attempt.Id)));
 
         async Task PlayTrackAsync(AudioPlayer audio)
         {
