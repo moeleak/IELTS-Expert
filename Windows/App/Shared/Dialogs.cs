@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.System;
 
 namespace IELTSExpert.Shared;
 
@@ -18,6 +19,8 @@ internal static class Dialogs
     {
         // The window was closed in the meantime.
         if (owner.XamlRoot is not { } window) return ContentDialogResult.None;
+        // Ctrl+Enter opens some dialogs. It must not answer them too when it is held a little longer.
+        dialog.PreviewKeyDown += (_, args) => args.Handled |= args.Key == VirtualKey.Enter && args.KeyStatus.WasKeyDown;
         var closed = new TaskCompletionSource();
         var previous = Last.TryGetValue(window, out var task) ? task : Task.CompletedTask;
         Last.AddOrUpdate(window, closed.Task);

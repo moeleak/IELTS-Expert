@@ -266,9 +266,19 @@ public class PracticeTests
         IsPlaying(false);
 
         // Submitted with the keyboard, which then belongs to any other control. Enter doesn't mean the first unanswered question.
-        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
+        // Nor does it submit while the keys that opened the dialog are still held.
+        Keyboard.Press(VirtualKeyShort.CONTROL);
+        Keyboard.Press(VirtualKeyShort.ENTER);
         app.WaitForFocus("PrimaryButton");
+        for (var repetition = 0; repetition < 5; repetition++)
+        {
+            Keyboard.Press(VirtualKeyShort.ENTER);
+            Thread.Sleep(50);
+        }
+        Keyboard.Release(VirtualKeyShort.ENTER);
+        Keyboard.Release(VirtualKeyShort.CONTROL);
         Thread.Sleep(500);
+        Assert.IsTrue(app.Has("PrimaryButton") && !app.Has("score"));
         Keyboard.Type(VirtualKeyShort.ENTER);
         app.Find("score");
         Thread.Sleep(500);
@@ -800,6 +810,8 @@ public class PracticeTests
         app.Click("flag");
         app.Screenshot("answers");
         app.Click("submit");
+        app.WaitForFocus("PrimaryButton");
+        Thread.Sleep(500);
         app.Screenshot("dialog");
         app.Click("PrimaryButton");
         app.Find("score");
