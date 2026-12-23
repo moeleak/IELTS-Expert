@@ -47,6 +47,7 @@ jobs:
       - run: make test-app PREBUILT_TESTS=1
         if: always()
       - name: Change the library and build again
+        if: always()
         run: |
           app="build/DerivedData/Build/Products/Debug/IELTS Expert.app/Contents/MacOS"
           ls -la "$app"; grep -c "releases/latest" "$app"/* || true
@@ -56,15 +57,6 @@ jobs:
           grep -c "releases/newest" "$app"/* || true
           time make test-mac-core | tail -3
           find build/core/swift -type f -perm +111 | while read -r f; do echo "$f"; grep -c "releases/newest" "$f" || true; done
-      - run: |
-          cd /tmp/records-fixture; ls -la; sqlite3 Records.store 'PRAGMA wal_checkpoint(TRUNCATE)'; ls -la
-        if: always()
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: records-fixture
-          path: /tmp/records-fixture
-          if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

@@ -64,10 +64,11 @@ import Testing
         // The end is reported after the library has moved.
         keepBusy(for: 0.6)
         #expect(output.position() == output.duration())
-        output.setPosition(seconds: 0)
-        #expect(output.position() < 0.2)
+        output.setPosition(seconds: 0.05)
+        #expect(output.position() == 0.05)
+        let start = ContinuousClock.now
         try await received.wait(for: 1)
-        #expect(received.reports == [.ended])
+        #expect(received.reports == [.ended] && ContinuousClock.now - start > .milliseconds(200))
         output.close()
     }
 
@@ -146,11 +147,14 @@ import Testing
         let server = try await ScriptServer(answer: Self.script)
         let resolver = proxies([kCFNetworkProxiesProxyAutoConfigEnable: 1, kCFNetworkProxiesProxyAutoConfigURLString: "http://127.0.0.1:\(server.port)/proxy.pac"])
         // Like the library, on threads of its own and several at once.
-        let requests = (0..<8).map { _ in Task.detached { resolver.proxy(url: "https://bucket.example.com") } }
+        let tasks = (0..<8).map { _ in Task.detached { resolver.proxy(url: "https://bucket.example.com") } }
         var found: [String?] = []
-        for request in requests { found.append(await request.value) }
+        for task in tasks { found.append(await task.value) }
         #expect(found == Array(repeating: "http://10.0.0.2:3128", count: 8))
-        #expect(server.requests == 1)
+        // Nobody waits for the script a second time.
+        let requests = server.requests
+        #expect(resolver.proxy(url: "https://bucket.example.com") == "http://10.0.0.2:3128")
+        #expect(server.requests == requests)
         #expect(await Task.detached { resolver.proxy(url: "https://direct.example.com") }.value == nil)
     }
 

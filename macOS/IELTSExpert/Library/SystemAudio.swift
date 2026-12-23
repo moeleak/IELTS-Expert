@@ -28,6 +28,8 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
     private var speed: Float = 1
     private var shouldPlay = false
     private var hasEnded = false
+    /// Where to go on when the library has moved a sound that ended a moment ago. The player only starts again after it has told its delegate.
+    private var nextPosition: TimeInterval?
 
     init(_ data: Data, type: UTType?, reports: AudioReports) throws {
         self.data = data
@@ -54,6 +56,7 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
     func position() -> Double {
         lock.withLock {
             guard let player else { return failedPosition }
+            if let nextPosition { return nextPosition }
             // The player is back at 0 as soon as it has ended, but tells its delegate later.
             return hasEnded || shouldPlay && !player.isPlaying ? length : player.currentTime
         }
@@ -63,9 +66,8 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
         lock.withLock {
             hasEnded = false
             failedPosition = seconds
-            player?.currentTime = seconds
-            // It may just have ended by itself.
-            if shouldPlay, let player, !player.isPlaying { player.play() }
+            guard let player else { return }
+            if shouldPlay, !player.isPlaying { nextPosition = seconds } else { player.currentTime = seconds }
         }
     }
 
@@ -86,8 +88,7 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
                     prepare(player)
                     player.currentTime = failedPosition
                 }
-                shouldPlay = player.play()
-                if !shouldPlay { fail(player, String(localized: "macOS couldn’t start the playback.")) }
+                start(player)
             } catch {
                 reports.failed(error.localizedDescription)
             }
@@ -97,7 +98,12 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
     func pause() {
         lock.withLock {
             guard let player else { return }
-            if shouldPlay, !player.isPlaying { hasEnded = true }
+            if let nextPosition {
+                player.currentTime = nextPosition
+            } else if shouldPlay, !player.isPlaying {
+                hasEnded = true
+            }
+            nextPosition = nil
             shouldPlay = false
             player.pause()
         }
@@ -116,9 +122,14 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully isComplete: Bool) {
         lock.withLock {
-            // The library may have moved it back meanwhile.
             guard player === self.player, shouldPlay, !player.isPlaying else { return }
             guard isComplete else { return fail(player, String(localized: "The recording is damaged.")) }
+            if let nextPosition {
+                player.currentTime = nextPosition
+                self.nextPosition = nil
+                start(player)
+                return
+            }
             shouldPlay = false
             hasEnded = true
             reports.ended()
@@ -132,8 +143,14 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
         }
     }
 
+    private func start(_ player: AVAudioPlayer) {
+        shouldPlay = player.play()
+        if !shouldPlay { fail(player, String(localized: "macOS couldn’t start the playback.")) }
+    }
+
     private func fail(_ player: AVAudioPlayer, _ reason: String) {
-        failedPosition = player.currentTime
+        failedPosition = nextPosition ?? player.currentTime
+        nextPosition = nil
         shouldPlay = false
         player.delegate = nil
         self.player = nil
