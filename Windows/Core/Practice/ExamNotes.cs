@@ -40,7 +40,8 @@ public sealed partial class ExamNotes : ObservableObject, IDisposable
     /// <summary>A note may be empty here. In the native appearance, clearing the text turns it into a highlight.</summary>
     public void Write(long id, string text)
     {
-        if (Items.FirstOrDefault(item => item.Annotation.Id == id)?.Annotation.Note != text) store.UpdateNote(id, text);
+        // The field of a note may report its text once more after the note was deleted.
+        if (Items.FirstOrDefault(item => item.Annotation.Id == id) is { } item && item.Annotation.Note != text) store.UpdateNote(id, text);
     }
 
     public void Delete(long id) => store.DeleteAnnotation(id);

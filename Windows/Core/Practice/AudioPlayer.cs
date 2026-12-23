@@ -16,6 +16,9 @@ public sealed partial class AudioPlayer : ObservableObject, IDisposable
     /// <summary>Windows reports the position only a few times per second, which is too coarse to stop after a sentence.</summary>
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(10);
 
+    /// <summary>The speeds to choose from. The voice keeps its pitch.</summary>
+    public static IReadOnlyList<double> Rates { get; } = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2];
+
     private readonly TimeProvider time;
     private readonly IReadOnlyList<int?> unitIndices;
     private readonly IReadOnlyList<IAudioOutput> outputs;

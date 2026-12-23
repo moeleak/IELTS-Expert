@@ -1,3 +1,4 @@
+using IELTSExpert.Core.Practice;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -8,9 +9,6 @@ using Windows.Foundation;
 using Windows.System;
 
 namespace IELTSExpert.Questions;
-
-/// <summary>An option that is being moved. <paramref name="Source"/> is the gap it comes from, or null for the list of options.</summary>
-public sealed record OptionPayload(string GroupId, string Label, int? Source = null);
 
 /// <summary>
 /// Dragging of options into gaps, between gaps and back to the list.

@@ -185,6 +185,11 @@ public class ExamRulesTests
 
         notes.Delete(id);
         Assert.IsFalse(notes.IsPresented);
+        // The field reports what was typed last when it loses the cursor.
+        var changes = 0;
+        fixture.Store.Changed += _ => changes++;
+        notes.Write(id, "Too late");
+        Assert.AreEqual((0, 0), (changes, notes.Items.Count));
         notes.IsPresented = true;
         fixture.Store.Annotate("r1", "title", new TextSpan(5, 5), content, null);
         Assert.IsTrue(notes.IsPresented, "it can be open without notes");

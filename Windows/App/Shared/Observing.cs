@@ -26,4 +26,22 @@ internal static class Observing
             model.PropertyChanged -= Changed;
         };
     }
+
+    /// <summary>Does something with a view as soon as it is on the screen and has its size.</summary>
+    public static void WhenReady(this FrameworkElement view, Action perform)
+    {
+        if (view.IsLoaded && view.ActualHeight > 0)
+        {
+            perform();
+            return;
+        }
+        void OnSizeChanged(object sender, SizeChangedEventArgs args)
+        {
+            if (args.NewSize.Height == 0) return;
+            view.SizeChanged -= OnSizeChanged;
+            // The parents around it are not finished yet.
+            view.DispatcherQueue.TryEnqueue(() => perform());
+        }
+        view.SizeChanged += OnSizeChanged;
+    }
 }

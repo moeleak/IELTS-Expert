@@ -1,8 +1,261 @@
 <?xml version="1.0" encoding="utf-8" ?>
+<!-- Looks of controls that are created in code. As styles, their colours follow a change between light and dark. -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="TintBrush" Opacity="0.14" Color="{ThemeResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="FlagBrush" Color="#C75B00" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="TintBrush" Opacity="0.3" Color="{ThemeResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="FlagBrush" Color="#FFA94D" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="TintBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="FlagBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Text -->
     <Style x:Key="SecondaryRichTextStyle" TargetType="RichTextBlock">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="SecondaryTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="CorrectTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+    </Style>
+    <Style x:Key="WrongTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+    </Style>
+    <Style x:Key="CautionTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+    </Style>
+    <Style x:Key="AccentTextStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+    <Style x:Key="BadgeNumberStyle" BasedOn="{StaticResource SecondaryTextStyle}" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="FlagIconStyle" TargetType="FontIcon">
+        <Setter Property="Foreground" Value="{ThemeResource FlagBrush}" />
+    </Style>
+
+    <!-- Buttons that show their own colours. Under the pointer they become a little darker, whatever their colour is. -->
+    <Style x:Key="PlainButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Shade.Visibility" Value="Visible" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Shade.Visibility" Value="Visible" />
+                                        <Setter Target="Presenter.Opacity" Value="0.7" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}" />
+                        <Border
+                            x:Name="Shade"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Visibility="Collapsed" />
+                        <ContentPresenter
+                            x:Name="Presenter"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            FontSize="{TemplateBinding FontSize}"
+                            FontWeight="{TemplateBinding FontWeight}"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="CorrectBadgeStyle" BasedOn="{StaticResource PlainButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+        <Setter Property="Padding" Value="8,0" />
+    </Style>
+    <Style x:Key="WrongBadgeStyle" BasedOn="{StaticResource PlainButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBackgroundBrush}" />
+        <Setter Property="Padding" Value="8,0" />
+    </Style>
+    <!-- The number in front of a question. -->
+    <Style x:Key="QuestionNumberStyle" BasedOn="{StaticResource PlainButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="MinWidth" Value="28" />
+        <Setter Property="Padding" Value="6,0" />
+    </Style>
+    <Style x:Key="CurrentNumberStyle" BasedOn="{StaticResource QuestionNumberStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+    </Style>
+    <Style x:Key="SentenceStyle" BasedOn="{StaticResource PlainButtonStyle}" TargetType="Button">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="8,4" />
+    </Style>
+    <Style x:Key="PlayingSentenceStyle" BasedOn="{StaticResource SentenceStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource TintBrush}" />
+    </Style>
+    <Style x:Key="EvidenceSentenceStyle" BasedOn="{StaticResource SentenceStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+    </Style>
+
+    <!-- The numbers at the bottom, one of which is the current question. -->
+    <Style x:Key="NumberCellStyle" TargetType="RadioButton">
+        <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="MinWidth" Value="30" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Shade.Visibility" Value="Visible" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Shade.Visibility" Value="Visible" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Border
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}" />
+                        <Border
+                            x:Name="Shade"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Visibility="Collapsed" />
+                        <ContentPresenter
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            Content="{TemplateBinding Content}"
+                            Foreground="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="AnsweredCellStyle" BasedOn="{StaticResource NumberCellStyle}" TargetType="RadioButton">
+        <Setter Property="Background" Value="{ThemeResource TintBrush}" />
+    </Style>
+    <Style x:Key="CorrectCellStyle" BasedOn="{StaticResource NumberCellStyle}" TargetType="RadioButton">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+    </Style>
+    <Style x:Key="WrongCellStyle" BasedOn="{StaticResource NumberCellStyle}" TargetType="RadioButton">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+    </Style>
+
+    <!-- The row of an option -->
+    <Style x:Key="OptionStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style x:Key="ChosenOptionStyle" BasedOn="{StaticResource OptionStyle}" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TintBrush}" />
+    </Style>
+    <Style x:Key="CorrectOptionStyle" BasedOn="{StaticResource OptionStyle}" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+    </Style>
+    <Style x:Key="WrongOptionStyle" BasedOn="{StaticResource OptionStyle}" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBackgroundBrush}" />
+    </Style>
+    <!-- An option that can be dragged -->
+    <Style x:Key="ChipStyle" BasedOn="{StaticResource OptionStyle}" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <!-- What follows the pointer has to cover the text below it. -->
+    <Style x:Key="DraggedChipStyle" BasedOn="{StaticResource ChipStyle}" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+    </Style>
+    <Style x:Key="OutlineStyle" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <!-- Boxes and tables -->
+    <Style x:Key="BoxStyle" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{ThemeResource ControlStrongStrokeColorDisabledBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style x:Key="CellStyle" BasedOn="{StaticResource BoxStyle}" TargetType="Border">
+        <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style x:Key="HeaderCellStyle" BasedOn="{StaticResource CellStyle}" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource ControlFillColorSecondaryBrush}" />
+    </Style>
+
+    <!-- The kinds of explanations -->
+    <Style x:Key="AnalysisCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TintBrush}" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style x:Key="QuoteCardStyle" BasedOn="{StaticResource AnalysisCardStyle}" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+    </Style>
+    <Style x:Key="TrapCardStyle" BasedOn="{StaticResource AnalysisCardStyle}" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBackgroundBrush}" />
+    </Style>
+
+    <!-- Areas of a screen -->
+    <Style x:Key="PaneStyle" TargetType="Grid">
+        <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}" />
+    </Style>
+    <Style x:Key="HorizontalDividerStyle" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
     </Style>
 </ResourceDictionary>

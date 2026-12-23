@@ -10,7 +10,6 @@ using IELTSExpert.Shell;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.System;
@@ -238,29 +237,16 @@ public sealed partial class MainWindow : Window
 
     private void AddShortcuts(AppModel model)
     {
-        void Add(VirtualKey key, VirtualKeyModifiers modifiers, Func<bool> perform)
-        {
-            var shortcut = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
-            shortcut.Invoked += (_, args) => args.Handled = perform();
-            Root.KeyboardAccelerators.Add(shortcut);
-        }
-
-        Func<bool> Do(Action action) => () =>
-        {
-            action();
-            return true;
-        };
-        // The key with the comma.
-        Add((VirtualKey)188, VirtualKeyModifiers.Control, Do(() => App.Current.ShowSettings(model)));
-        Add(VirtualKey.F11, VirtualKeyModifiers.None, Do(ToggleFullScreen));
-        Add(VirtualKey.F, VirtualKeyModifiers.Control, () => main is { IsInFront: true, CanSearch: true } && SearchBox.Focus(FocusState.Keyboard));
-        Add(VirtualKey.S, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () =>
+        Shortcuts.Add(Root, Shortcuts.Comma, VirtualKeyModifiers.Control, () => App.Current.ShowSettings(model));
+        Shortcuts.Add(Root, VirtualKey.F11, VirtualKeyModifiers.None, ToggleFullScreen);
+        Shortcuts.Add(Root, VirtualKey.F, VirtualKeyModifiers.Control, () => main is { IsInFront: true, CanSearch: true } && SearchBox.Focus(FocusState.Keyboard));
+        Shortcuts.Add(Root, VirtualKey.S, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () =>
         {
             if (main is not { IsInFront: true }) return false;
             ToggleSidebar();
             return true;
         });
-        Add(VirtualKey.O, VirtualKeyModifiers.Control, () =>
+        Shortcuts.Add(Root, VirtualKey.O, VirtualKeyModifiers.Control, () =>
         {
             if (!CanDropPack) return false;
             ChoosePack();

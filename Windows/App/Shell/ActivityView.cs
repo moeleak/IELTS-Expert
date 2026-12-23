@@ -4,6 +4,7 @@ using IELTSExpert.Core.Model;
 using IELTSExpert.Core.Navigation;
 using IELTSExpert.Core.Practice;
 using IELTSExpert.Core.Source;
+using IELTSExpert.Exam;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -113,8 +114,8 @@ public sealed partial class ActivityView : UserControl, IDisposable
         }
     }
 
-    // The real screens follow with the next steps.
-    private PendingScreen Screen(object run) => new(run, BackButton());
+    // The other screens follow with the next steps.
+    private FrameworkElement Screen(object run) => run is ExamRun exam ? new ExamScreen(exam, context.Content.Reader, model.Settings, model.Navigator) : new PendingScreen(run, BackButton());
 
     private sealed partial class PendingScreen : UserControl, IDisposable
     {
@@ -123,7 +124,7 @@ public sealed partial class ActivityView : UserControl, IDisposable
         public PendingScreen(object run, Button back)
         {
             this.run = run;
-            Content = new MessageView("\uE823", run switch { ExamRun exam => exam.Title, SpellingRun spelling => spelling.Title, _ => run.GetType().Name }, "This exercise follows in a later preview.", back);
+            Content = new MessageView("\uE823", run switch { SpellingRun spelling => spelling.Title, _ => run.GetType().Name }, "This exercise follows in a later preview.", back);
         }
 
         public void Dispose() => (run as IDisposable)?.Dispose();

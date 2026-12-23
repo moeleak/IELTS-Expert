@@ -50,6 +50,9 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     /// <summary>The text size of the native appearance.</summary>
     public double TextSize { get => Math.Clamp(Number(StandardTextSize), SmallestTextSize, LargestTextSize); set => Set(Math.Clamp(value, SmallestTextSize, LargestTextSize)); }
+
+    /// <summary>Of the panel on the right of an exercise.</summary>
+    public double SidePanelWidth { get => Math.Clamp(Number(320), 240, 480); set => Set(Math.Round(value)); }
     public bool ShowsSidebar { get => Flag(true); set => Set(value); }
 
     /// <summary>Position, size and state of the main window, in the form that the app uses.</summary>

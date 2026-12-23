@@ -26,8 +26,10 @@ public sealed partial class AnnotatedText : UserControl
 
     private readonly RichTextBlock block = new() { IsTextSelectionEnabled = true, TextWrapping = TextWrapping.Wrap, IsTabStop = false, SelectionFlyout = null };
     private readonly List<TextElement> elements = [];
+    private readonly Paragraph paragraph;
+    private readonly List<FrameworkElement> inline = [];
+    private readonly List<FrameworkElement> leading = [];
     private readonly TextLook look;
-    private readonly string anchor;
     private TextMap? map;
     private IReadOnlyList<AnnotationMark> marks = [];
     private TextSpan? evidence;
@@ -45,14 +47,14 @@ public sealed partial class AnnotatedText : UserControl
     {
         Source = content;
         this.look = look;
-        this.anchor = anchor;
+        Anchor = anchor;
         IsTabStop = false;
-        var paragraph = new Paragraph { FontFamily = look.Font, FontSize = look.Size, TextAlignment = look.IsCentered ? TextAlignment.Center : TextAlignment.Start };
-        var tallest = look.Line.Height;
+        paragraph = new Paragraph { FontFamily = look.Font, FontSize = look.Size, TextAlignment = look.IsCentered ? TextAlignment.Center : TextAlignment.Start };
         InlineUIContainer Blank(int number)
         {
             var child = blank?.Invoke(number) ?? new TextBlock { Text = "____" };
-            if (child.Height > tallest) tallest = child.Height;
+            if (child is IInlineControl control) control.HeightChanged += FitLines;
+            this.inline.Add(child);
             return new InlineUIContainer { Child = child };
         }
         foreach (var part in content.Parts)
@@ -68,10 +70,10 @@ public sealed partial class AnnotatedText : UserControl
         }
         // With the other strategies, a line comes too close to a blank above it.
         paragraph.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        paragraph.LineHeight = tallest + look.LineSpacing;
-        // The extra room is above every line, but there should be none above the first one.
+        // Most of the extra room is above the line, but there should be none above the first one.
         block.Margin = new Thickness(0, -look.LineSpacing, 0, 0);
-        block.Blocks.Add(paragraph);
+        FitLines();
+        if (elements.Count > 0) block.Blocks.Add(paragraph);
         Content = block;
         ApplyColors();
 
@@ -93,6 +95,9 @@ public sealed partial class AnnotatedText : UserControl
 
     public TextContent Source { get; }
 
+    /// <summary>Where annotations of this text are stored.</summary>
+    public string Anchor { get; }
+
     /// <summary>The name for tests. It has to be on the text itself, because assistive apps don't see the control around it.</summary>
     public string Identifier { set => Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(block, value); }
 
@@ -101,6 +106,12 @@ public sealed partial class AnnotatedText : UserControl
 
     /// <summary>A click that selects nothing, such as choosing the option that this text belongs to.</summary>
     public Action? Clicked { get; set; }
+
+    /// <summary>The distance from the top of this control to the middle of its first line.</summary>
+    public double FirstLineMiddle { get; private set; }
+
+    /// <summary>The height of a line without the room between lines.</summary>
+    public double LineHeight => look.Line.Height;
 
     /// <summary>The current selection in stored offsets.</summary>
     public TextSpan Selection => block.SelectionStart is { } start && block.SelectionEnd is { } end ? Map.StoredSpan(start.Offset, end.Offset) : default;
@@ -113,14 +124,36 @@ public sealed partial class AnnotatedText : UserControl
     /// <summary>Shows the annotations, and the sentence with the answer during review. Neither changes the layout.</summary>
     public void Show(IReadOnlyList<AnnotationMark> marks, TextSpan? evidence = null)
     {
-        // Reading the highlighters creates them, and most texts have none.
-        if (this.marks.Count == 0 && marks.Count == 0 && this.evidence == evidence) return;
+        if (this.marks.SequenceEqual(marks) && this.evidence == evidence) return;
         this.marks = marks;
         this.evidence = evidence;
         Paint();
     }
 
+    /// <summary>Puts a control in front of the text, such as a bullet or a question number, level with the first line.</summary>
+    /// <param name="control">Needs a fixed height.</param>
+    public Grid WithLeading(FrameworkElement control, double spacing)
+    {
+        control.VerticalAlignment = VerticalAlignment.Top;
+        leading.Add(control);
+        FitLines();
+        Grid.SetColumn(this, 1);
+        return new Grid { ColumnSpacing = spacing, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() }, Children = { control, this } };
+    }
+
     // MARK: Display
+
+    /// <summary>Every line is as high as the highest control in the text.</summary>
+    private void FitLines()
+    {
+        var tallest = inline.Select(control => control.Height).Where(height => !double.IsNaN(height)).Append(look.Line.Height).Max();
+        paragraph.LineHeight = tallest + look.LineSpacing;
+        var (height, baseline) = look.Line;
+        // WinUI divides the room of a line above and below the baseline in the same ratio as the font does.
+        var middle = paragraph.LineHeight * baseline / height - look.LineSpacing - baseline + height / 2;
+        FirstLineMiddle = middle;
+        foreach (var control in leading) control.Margin = new Thickness(0, middle - control.Height / 2, 0, 0);
+    }
 
     private Run Run(Core.Model.Inline.Text text)
     {
@@ -269,7 +302,7 @@ public sealed partial class AnnotatedText : UserControl
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
     }
 
-    private void Add(TextSpan range, string? note) => Annotations?.Add(anchor, range, Source, note);
+    private void Add(TextSpan range, string? note) => Annotations?.Add(Anchor, range, Source, note);
 
     private string DeleteTitle(IEnumerable<AnnotationMark> marks)
     {
@@ -344,6 +377,12 @@ public sealed partial class AnnotatedText : UserControl
         editor.Closed += () => { pending = null; Paint(); };
         popover = editor;
     }
+}
+
+/// <summary>A control between the words whose height can change.</summary>
+internal interface IInlineControl
+{
+    event Action? HeightChanged;
 }
 
 /// <summary>One of the small windows next to the text.</summary>

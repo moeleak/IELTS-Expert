@@ -9,14 +9,15 @@ namespace IELTSExpert.Text;
 /// <summary>The styling of a piece of text.</summary>
 /// <param name="Theme">Colours and font of the exam style; null in the native appearance.</param>
 /// <param name="Size">Size of the text, without the scaling of Windows.</param>
-public sealed record TextLook(ExamTheme? Theme, double Size, bool IsBold = false, bool IsCentered = false, bool IsSecondary = false)
+/// <param name="IsArticle">Passages have wider lines in the native appearance. The exam style always has them.</param>
+public sealed record TextLook(ExamTheme? Theme, double Size, bool IsBold = false, bool IsCentered = false, bool IsSecondary = false, bool IsArticle = false)
 {
     private static readonly Dictionary<(string Font, double Size), (double Height, double Baseline)> Measured = [];
 
     public FontFamily Font => Theme is null ? FontFamily.XamlAutoFontFamily : ExamTheme.Font;
 
     /// <summary>Room between two lines.</summary>
-    public double LineSpacing => Size * 0.35;
+    public double LineSpacing => Math.Round(Size * (Theme is not null || IsArticle ? 0.35 : 0.18));
 
     /// <summary>The height of a line without extra room, and the part of it above the baseline.</summary>
     public (double Height, double Baseline) Line

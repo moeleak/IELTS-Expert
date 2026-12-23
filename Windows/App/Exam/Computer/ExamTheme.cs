@@ -1,5 +1,8 @@
 using IELTSExpert.Core.Settings;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 
@@ -36,6 +39,60 @@ public sealed class ExamTheme(ExamContrast contrast, ExamTextSize size)
             return brush;
         }
     }
+
+    // MARK: Controls
+
+    /// <summary>Text in the size of the exam.</summary>
+    public TextBlock Label(string text, bool isBold = false, Func<Palette, uint>? color = null, double ratio = 1) => FixedLabel(text, Points * ratio, isBold, color);
+
+    /// <summary>Text that doesn't follow the text size, such as in the header.</summary>
+    public TextBlock FixedLabel(string text, double points, bool isBold = false, Func<Palette, uint>? color = null) => new()
+    {
+        Text = text,
+        FontFamily = Font,
+        FontSize = points,
+        FontWeight = isBold ? FontWeights.Bold : FontWeights.Normal,
+        Foreground = this[color ?? (palette => palette.Text)],
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    public FontIcon Icon(string glyph, double points, Func<Palette, uint>? color = null) => new()
+    {
+        Glyph = glyph,
+        FontSize = points,
+        Foreground = this[color ?? (palette => palette.Text)],
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>A button that only shows its content. It leaves the cursor where it is.</summary>
+    public static Button Button(object content, string name, Action clicked, string? id = null)
+    {
+        var button = new Button
+        {
+            Style = (Style)Application.Current.Resources["ExamPlainButtonStyle"],
+            Content = content,
+            AllowFocusOnInteraction = false,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+        };
+        AutomationProperties.SetName(button, name);
+        if (id is not null) AutomationProperties.SetAutomationId(button, id);
+        button.Click += (_, _) => clicked();
+        return button;
+    }
+
+    /// <summary>Changes the background while the pointer is over a control.</summary>
+    public void Hover(UIElement control, Func<Palette, uint> color, Action<Brush> paint)
+    {
+        control.PointerEntered += (_, _) => paint(this[color]);
+        control.PointerExited += (_, _) => paint(Transparent);
+        control.PointerCanceled += (_, _) => paint(Transparent);
+        paint(Transparent);
+    }
+
+    /// <summary>Unlike no background at all, this one reacts to the pointer.</summary>
+    public static SolidColorBrush Transparent => new(Microsoft.UI.Colors.Transparent);
 
     private static Color Color(uint value) => Windows.UI.Color.FromArgb(255, (byte)(value >> 16), (byte)(value >> 8), (byte)value);
 

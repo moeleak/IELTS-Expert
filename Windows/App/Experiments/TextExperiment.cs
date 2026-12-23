@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using IELTSExpert.Core.Model;
+using IELTSExpert.Core.Practice;
 using IELTSExpert.Core.Settings;
 using IELTSExpert.Core.Text;
 using IELTSExpert.Exam.Computer;
@@ -126,9 +127,9 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
         if (look.Theme is not null)
         {
             var blank = new ExamBlank(number, look);
-            blank.Focused += () => { blank.IsCurrent = true; log.Text = $"focus {number}"; };
-            blank.LostFocus += (_, _) => blank.IsCurrent = false;
-            blank.Submitted += () => log.Text = $"submitted {number}: {blank.Text}";
+            blank.Input.GotFocus += (_, _) => { blank.IsCurrent = true; log.Text = $"focus {number}"; };
+            blank.Input.LostFocus += (_, _) => blank.IsCurrent = false;
+            blank.Input.Submitted += () => log.Text = $"submitted {number}: {blank.Input.Text}";
             return blank;
         }
         var field = new TextBox { Width = 150, PlaceholderText = $"{number}", TextAlignment = TextAlignment.Center, IsSpellCheckEnabled = false };

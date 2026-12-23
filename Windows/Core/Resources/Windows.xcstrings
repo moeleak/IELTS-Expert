@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ (Ctrl+Enter)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（Ctrl+Enter）"
+          }
+        }
+      }
+    },
     "another app is using the speakers or headphones" : {
       "localizations" : {
         "zh-Hans" : {
@@ -71,6 +81,16 @@
         }
       }
     },
+    "Flag this question to check later (Ctrl+D)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标记此题，稍后检查（Ctrl+D）"
+          }
+        }
+      }
+    },
     "Follows the layout, colours and controls of the computer-delivered IELTS. Reviews use the Windows style." : {
       "localizations" : {
         "zh-Hans" : {
@@ -131,6 +151,16 @@
         }
       }
     },
+    "Text size (Ctrl+Plus bigger, Ctrl+Minus smaller)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字大小（Ctrl+加号放大，Ctrl+减号缩小）"
+          }
+        }
+      }
+    },
     "the server didn’t answer in time" : {
       "localizations" : {
         "zh-Hans" : {
@@ -147,6 +177,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "记录由更高版本的 App 保存，请先更新 App。"
+          }
+        }
+      }
+    },
+    "Transcript" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听力原文"
           }
         }
       }
