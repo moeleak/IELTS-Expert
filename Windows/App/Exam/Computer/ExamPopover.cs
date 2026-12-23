@@ -48,7 +48,8 @@ internal sealed class ExamPopover : IClosable
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(1) };
         foreach (var action in actions) row.Children.Add(Button(action, theme));
         outline = new Path { Fill = theme[color => color.Background], Stroke = theme[color => color.PopoverFrame], StrokeThickness = 1 };
-        box = new Grid { Children = { outline, row }, RequestedTheme = theme.ElementTheme };
+        // The canvas keeps the arrow out of the layout. Otherwise the box would grow by it with every frame.
+        box = new Grid { Children = { new Canvas { Children = { outline } }, row }, RequestedTheme = theme.ElementTheme };
         AutomationProperties.SetAutomationId(box, "annotation-popover");
         AutomationProperties.SetName(box, "Annotations");
         popup = new Popup { Child = box, XamlRoot = text.XamlRoot, IsLightDismissEnabled = false, ShouldConstrainToRootBounds = true };
