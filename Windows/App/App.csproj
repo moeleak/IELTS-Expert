@@ -33,7 +33,7 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.MSIX" />
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
     <ProjectReference Include="../Core/Core.csproj" />
-    <Content Include="Assets/AppIcon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="Assets/AppIcon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
   <ItemGroup Condition="'$(IsPreview)' != 'true'">
