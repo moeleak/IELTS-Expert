@@ -9,7 +9,7 @@ mod search;
 #[cfg(test)]
 mod tests;
 
-pub use content::{ContentLease, LibraryContent};
+pub use content::{ContentLease, LibraryContent, open_content};
 pub use history::{HistoryRow, history_rows};
 pub use mistakes::{MistakeGroup, mistake_groups};
 pub use model::{
