@@ -1,0 +1,2 @@
+# The build on Windows reads some of these files, so they need the same line ends everywhere.
+* text=auto eol=lf

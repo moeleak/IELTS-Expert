@@ -1,0 +1,32 @@
+<Project>
+  <PropertyGroup>
+    <!-- All products go to build/, like those of the Mac app. -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)../build/windows</ArtifactsPath>
+    <Configurations>Debug;Preview;Release</Configurations>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Optimize Condition="'$(Configuration)' == 'Preview'">true</Optimize>
+    <!-- Preview builds accept options for tests and keep their data apart from the real app. -->
+    <IsPreview>true</IsPreview>
+    <IsPreview Condition="'$(Configuration)' == 'Release'">false</IsPreview>
+  </PropertyGroup>
+
+  <!-- The version and the addresses have a single source for both platforms. -->
+  <PropertyGroup>
+    <SharedConfig>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../App/Config.xcconfig'))</SharedConfig>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($(SharedConfig), '(?m)^MARKETING_VERSION *= *([^\r\n]*?)[ \r]*$').Groups[1].Value)</Version>
+    <GitHubRepository>$([System.Text.RegularExpressions.Regex]::Match($(SharedConfig), '(?m)^GITHUB_REPOSITORY *= *([^\r\n]*?)[ \r]*$').Groups[1].Value)</GitHubRepository>
+    <!-- An xcconfig file writes "//" as "/$()/", because "//" starts a comment there. -->
+    <PackAddressScheme>$([System.Text.RegularExpressions.Regex]::Match($(SharedConfig), '(?m)^PACK_BASE_URL *= *(https?:)/').Groups[1].Value)</PackAddressScheme>
+    <PackAddressRest>$([System.Text.RegularExpressions.Regex]::Match($(SharedConfig), '(?m)^PACK_BASE_URL *= *https?:/[$][(][)]/([^\r\n]*?)[ \r]*$').Groups[1].Value)</PackAddressRest>
+    <PackBaseURL Condition="'$(PackAddressRest)' != ''">$(PackAddressScheme)//$(PackAddressRest)</PackBaseURL>
+    <SharedConfig />
+    <Product>IELTS Expert</Product>
+    <Company>IELTS Expert</Company>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

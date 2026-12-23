@@ -23,6 +23,8 @@
           # No compiler from Nix: the app needs the SDK and the macros of Xcode, whose license doesn't allow Nix to provide it.
           default = pkgs.mkShellNoCC {
             packages = [
+              # For the Windows app. Its core library and tests also run on Linux and macOS.
+              pkgs.dotnetCorePackages.sdk_10_0-bin
               pkgs.gh
               pkgs.gnumake
               pkgs.python3

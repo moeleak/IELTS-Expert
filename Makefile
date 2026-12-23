@@ -24,12 +24,13 @@ RUN_TESTS = $(if $(PREBUILT_TESTS),xcodebuild test-without-building -xctestrun $
 BUILT_APP := build/DerivedData/Build/Products/Release/IELTS Expert.app
 APP ?= $(BUILT_APP)
 
-.PHONY: help pack sample test test-pack build-tests test-app test-ui app offline standard release release-files version require-mac require-pack
+.PHONY: help pack sample test test-pack test-windows-core build-tests test-app test-ui app offline standard release release-files version require-mac require-pack
 
 help:
 	@echo "make pack      build the question pack and latest.json from data/ (PACK_VERSION=$(PACK_VERSION))"
 	@echo "make sample    build a small sample pack with original content, for development and tests without data/"
 	@echo "make test      run all tests; test-pack, test-app and test-ui run them separately"
+	@echo "make test-windows-core  test the core library of the Windows app (needs .NET 10)"
 	@echo "make offline   build the offline DMG (needs a Mac and an existing question pack)"
 	@echo "make standard  build the DMG without a pack, which opens a file or the online pack (needs a Mac)"
 	@echo "make release-files  build the offline DMG and split it for GitHub into build/release (needs a Mac)"
@@ -48,6 +49,10 @@ test: test-pack $(if $(filter Darwin,$(shell uname)),test-app test-ui)
 
 test-pack:
 	"$(SWIFT)" test --package-path Pack
+
+# The folder matters: global.json there chooses the SDK and the test runner.
+test-windows-core:
+	cd Windows && dotnet test --project Core.Tests
 
 build-tests: require-mac
 	$(XCODEBUILD) -destination 'platform=macOS' build-for-testing

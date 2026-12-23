@@ -1,0 +1,187 @@
+name: Windows
+
+on:
+  push:
+    branches: [main, feat/windows]
+    paths: &paths
+      - "Windows/**"
+      - "Pack/**"
+      - "App/Config.xcconfig"
+      - "App/IELTSExpert/Resources/*.xcstrings"
+      - ".gitattributes"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+defaults:
+  run:
+    working-directory: Windows
+
+jobs:
+  core:
+    name: Core tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, windows-11-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - run: dotnet build Core.Tests
+      # Grading must not depend on the language of the system. Turkish has its own rules for the letter i.
+      - run: dotnet test --project Core.Tests --no-build
+        env: { TEST_CULTURE: en-US }
+      - run: dotnet test --project Core.Tests --no-build
+        env: { TEST_CULTURE: zh-CN }
+      - run: dotnet test --project Core.Tests --no-build
+        env: { TEST_CULTURE: tr-TR }
+
+  sample:
+    name: Sample pack
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update -q && apt-get install -yq make python3
+      - run: make sample
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-sample-pack
+          path: build/sample
+
+  app:
+    name: App (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: x64, os: windows-2025 }
+          - { platform: arm64, os: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ matrix.platform }}-${{ hashFiles('Windows/Directory.Packages.props') }}
+      - name: Build
+        run: |
+          foreach ($configuration in 'Preview', 'Release') {
+            dotnet publish App -c $configuration -r win-${{ matrix.platform }} -p:Platform=${{ matrix.platform }} -o ../build/windows/$configuration
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Check the products
+        run: |
+          foreach ($configuration in 'Preview', 'Release') {
+            $folder = Resolve-Path ../build/windows/$configuration
+            Get-ChildItem $folder -Filter *.pri | Format-Table Name, Length
+            if (-not (Test-Path $folder/IELTSExpert.pri) -and -not (Test-Path $folder/resources.pri)) { throw "The resource file is missing in $configuration" }
+            $app = Start-Process $folder/IELTSExpert.exe -PassThru
+            Start-Sleep 10
+            $app.Refresh()
+            if ($app.HasExited) { throw ('{0} ended with code {1:X8}' -f $configuration, $app.ExitCode) }
+            "$configuration runs, window '$($app.MainWindowTitle)', $([int] ($app.WorkingSet64 / 1MB)) MB"
+            Stop-Process $app
+            "{0:N0} MB in {1} files" -f ((Get-ChildItem $folder -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), (Get-ChildItem $folder -Recurse -File).Count
+          }
+      - name: Show crashes
+        if: failure()
+        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2 } -MaxEvents 10 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IELTS-Expert-Preview-${{ matrix.platform }}
+          path: build/windows/Preview
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-${{ matrix.platform }}
+          path: build/windows/Release
+
+  ui:
+    name: UI tests
+    needs: [app, sample]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: IELTS-Expert-Preview-x64
+          path: build/app
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-sample-pack
+          path: build/sample
+      - name: Prepare the desktop
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\IELTSExpert.exe'
+          New-Item $key -Force | Out-Null
+          New-ItemProperty $key DumpFolder -Value (New-Item -ItemType Directory -Force ../build/screenshots).FullName -PropertyType ExpandString | Out-Null
+          New-ItemProperty $key DumpType -Value 1 -PropertyType DWord | Out-Null
+      - run: dotnet run --project UITests -- --output Detailed --report-trx --results-directory ../build/screenshots
+        env:
+          APP_PATH: ${{ github.workspace }}\build\app\IELTSExpert.exe
+          PACK_PATH: ${{ github.workspace }}\build\sample\sample.ieltspack
+          SCREENSHOTS: ${{ github.workspace }}\build\screenshots
+      - name: Show crashes
+        if: failure()
+        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2 } -MaxEvents 10 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-screenshots
+          path: build/screenshots
+
+  installer:
+    name: Installer
+    needs: [app, sample]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      INNO: innosetup-7.1.1-x64.exe
+      INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: windows-*
+          path: build/artifacts
+      - name: Get Inno Setup
+        run: |
+          gh release download is-7_1_1 --repo jrsoftware/issrc --pattern $env:INNO --dir $env:RUNNER_TEMP
+          $file = Join-Path $env:RUNNER_TEMP $env:INNO
+          if ((Get-FileHash $file).Hash -ne $env:INNO_SHA256) { throw 'Inno Setup has an unexpected checksum' }
+          Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\inno" -Wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build
+        run: |
+          $version = [regex]::Match((Get-Content ../App/Config.xcconfig -Raw), '(?m)^MARKETING_VERSION *= *(\S+)').Groups[1].Value
+          $artifacts = Resolve-Path ../build/artifacts
+          & "$env:RUNNER_TEMP\inno\ISCC.exe" /Q "/DAppVersion=$version" "/DX64=$artifacts\windows-release-x64" "/DARM64=$artifacts\windows-release-arm64" /O..\build\installer Installer\IELTSExpert.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem ../build/installer | Format-Table Name, Length
+      - name: Test
+        run: ./Installer/test.ps1 -Setup (Resolve-Path ../build/installer/*.exe) -Pack (Resolve-Path ../build/artifacts/windows-sample-pack/sample.ieltspack)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IELTS-Expert-Setup
+          path: build/installer
