@@ -19,7 +19,7 @@ public class ShellTests
     [TestCleanup]
     public void RemoveFiles() => Directory.Delete(support, recursive: true);
 
-    private string[] Options(params string[] more) => ["-SupportDirectory", support, "-UpdateChecks", "NO", "-SilentAudio", "1", .. more];
+    private string[] Options(params string[] more) => ["-SupportDirectory", support, "-UpdateChecks", "NO", "-SilentAudio", "1", "-ExamAppearance", "native", .. more];
 
     private AppDriver OpenSample(string language = "en", string theme = "Light")
     {
@@ -95,7 +95,7 @@ public class ShellTests
         Thread.Sleep(300);
         Keyboard.Press(VirtualKeyShort.DOWN);
         Keyboard.Press(VirtualKeyShort.ENTER);
-        app.WaitForText("message-title", "Planning a Project");
+        app.WaitForText("screen-title", "Planning a Project");
         app.Click("close-activity");
 
         app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());

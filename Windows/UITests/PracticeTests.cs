@@ -1,0 +1,516 @@
+using System.Drawing;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
+using IELTSExpert.Core.Format;
+using IELTSExpert.Core.Model;
+using IELTSExpert.Core.Practice;
+using IELTSExpert.Core.Text;
+
+namespace IELTSExpert.UITests;
+
+/// <summary>Listening and reading in both appearances, from the first answer to the review. The answers come from the pack.</summary>
+[TestClass]
+public class PracticeTests
+{
+    private const string Computer = "computer", Native = "native";
+    private static readonly string Pack = Environment.GetEnvironmentVariable("PACK_PATH") ?? throw new InvalidOperationException("Set PACK_PATH to the sample pack");
+    private static readonly List<ExamUnit> Units = [];
+
+    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert-").FullName;
+
+    public TestContext TestContext { get; set; } = null!;
+
+    [ClassInitialize]
+    public static async Task ReadPack(TestContext context)
+    {
+        using var reader = await PackReader.OpenAsync(Pack, context.CancellationToken);
+        var catalog = await reader.CatalogAsync(context.CancellationToken);
+        foreach (var exam in catalog.Exams) Units.Add(await reader.ExamAsync(exam.Id, context.CancellationToken));
+    }
+
+    [TestCleanup]
+    public void RemoveFiles() => Directory.Delete(support, recursive: true);
+
+    private AppDriver Start(string appearance, string theme = "Light", string language = "en")
+    {
+        var app = new AppDriver(TestContext, "-SupportDirectory", support, "-UpdateChecks", "NO", "-SilentAudio", "1", "-PackPath", Pack, "-Language", language, "-Theme", theme, "-ExamAppearance", appearance);
+        app.Find("sidebar-listening");
+        return app;
+    }
+
+    private static ExamUnit Unit(Subject subject, Func<ExamUnit, bool> matches) => Units.First(unit => unit.Subject == subject && matches(unit));
+
+    private static (ExamUnit Unit, QuestionGroup Group) Example(QuestionKind kind)
+    {
+        var subject = kind is QuestionKind.Judgement or QuestionKind.Headings or QuestionKind.ParagraphLocating ? Subject.Reading : Subject.Listening;
+        var unit = Unit(subject, unit => unit.Groups.Any(group => group.Kind == kind));
+        return (unit, unit.Groups.First(group => group.Kind == kind));
+    }
+
+    private static void Open(AppDriver app, ExamUnit unit)
+    {
+        app.Click(unit.Subject == Subject.Reading ? "sidebar-reading" : "sidebar-listening");
+        app.DoubleClick(app.Find($"unit-{unit.Id}").BoundingRectangle.Center());
+        app.Find("questions");
+        if (app.Has("start-audio")) app.Click("start-audio");
+        app.WaitUntil(() => !app.Has("start-audio"));
+    }
+
+    /// <summary>Unlike the real exam, a practice can be left from the options.</summary>
+    private static void Close(AppDriver app)
+    {
+        if (app.Has("exam-options")) app.Click("exam-options");
+        app.Click("close-activity");
+        app.Find("sidebar-listening");
+    }
+
+    private static void Answer(AppDriver app, string appearance, Question question, QuestionGroup group, bool isWrong = false)
+    {
+        var (number, first, answer) = (question.Number, group.Questions[0].Number, question.Answers[0]);
+        switch (group.Body)
+        {
+            case QuestionBody.Completion:
+                app.Click($"blank-{number}");
+                Keyboard.Type(isWrong ? "zzz" : answer);
+                break;
+            case QuestionBody.SingleChoice:
+                app.Click($"option-{number}-{(isWrong ? question.Options.First(option => !question.Answers.Contains(option.Label)).Label : answer)}");
+                break;
+            case QuestionBody.MultiChoice:
+                // All questions of the group share one list of options.
+                app.Click($"option-{first}-{answer}");
+                break;
+            case QuestionBody.Labelling:
+                app.Click($"option-{number}-{answer}");
+                break;
+            case QuestionBody.Matching { Content: var matching }:
+                var chip = $"chip-{first}-{answer}";
+                // All ways must work: click the option and then the gap for headings, drag for the rest in the exam style, and the menu of the gap in the native one.
+                if (matching.Headings)
+                {
+                    app.Click(chip);
+                    app.Click($"slot-{number}");
+                }
+                else if (appearance == Computer)
+                {
+                    app.Drag(app.Find(chip).BoundingRectangle.Center(), app.Find($"slot-{number}").BoundingRectangle.Center());
+                }
+                else
+                {
+                    app.Click($"slot-{number}");
+                    app.ClickMenu(matching.Options.First(option => option.Label == answer).FullTitle());
+                }
+                break;
+        }
+    }
+
+    // MARK: From the answer to the review
+
+    [TestMethod]
+    [DataRow(Subject.Reading, "passage")]
+    [DataRow(Subject.Listening, "transcript")]
+    public void AnswersAreGradedAndExplained(Subject subject, string evidence)
+    {
+        var unit = Unit(subject, unit => unit.Groups.All(group => group.Kind is QuestionKind.Completion or QuestionKind.Judgement or QuestionKind.SingleChoice) && unit.Questions.All(question => question.EvidenceRange is not null));
+        var questions = unit.Questions.ToList();
+        var (wrong, total) = (questions[^1].Number, questions.Count);
+        using (var app = Start(Native))
+        {
+            Open(app, unit);
+            if (subject == Subject.Listening)
+            {
+                app.Click("play-pause");
+                app.WaitUntil(() => app.Find("play-pause").Name == "Pause");
+                app.Click("play-pause");
+                app.WaitUntil(() => app.Find("play-pause").Name == "Play");
+            }
+            app.Screenshot($"{subject}-start");
+            foreach (var group in unit.Groups)
+            {
+                foreach (var question in group.Questions)
+                {
+                    app.Click($"number-{question.Number}");
+                    Answer(app, Native, question, group, isWrong: question.Number == wrong);
+                    app.WaitForStatus($"number-{question.Number}", "Answered");
+                }
+            }
+            app.Click("submit");
+            app.WaitForText("submit-progress", $"{total}/{total}");
+            app.Screenshot($"{subject}-submit");
+            app.Click("PrimaryButton");
+            app.WaitForText("score", $"{total - 1} / {total}");
+            app.WaitForStatus($"number-{wrong}", "Incorrect");
+            app.WaitForStatus($"number-{questions[0].Number}", "Correct");
+            foreach (var id in new[] { evidence, "questions", "explanations", $"number-{wrong}" }) AssertInside(app, id);
+            app.Screenshot($"{subject}-review");
+
+            app.Click($"number-{wrong}");
+            app.Click("locate");
+            if (subject == Subject.Listening) app.WaitForStatus($"sentence-{questions[^1].EvidenceRange!.Value.First}", "Quote");
+            Thread.Sleep(600);
+            app.Screenshot($"{subject}-evidence");
+            app.Click("toggle-explanations");
+            app.WaitUntilGone("explanations");
+            Close(app);
+            app.WaitUntil(() => app.Text($"unit-{unit.Id}").EndsWith($"{total - 1}/{total}", StringComparison.Ordinal));
+            app.Close();
+        }
+        // The record survives a restart.
+        using var again = Start(Native);
+        again.Click(subject == Subject.Reading ? "sidebar-reading" : "sidebar-listening");
+        again.WaitUntil(() => again.Text($"unit-{unit.Id}").EndsWith($"{total - 1}/{total}", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [DataRow(Computer, "Light", "en")]
+    [DataRow(Native, "Light", "en")]
+    [DataRow(Native, "Dark", "zh-Hans")]
+    public void EveryQuestionKindCanBeAnswered(string appearance, string theme, string language)
+    {
+        using var app = Start(appearance, theme, language);
+        // Element states follow the language of the app.
+        var answered = language == "en" ? "Answered" : "已答";
+        foreach (var kind in Enum.GetValues<QuestionKind>())
+        {
+            var (unit, group) = Example(kind);
+            Open(app, unit);
+            var first = group.Questions[0].Number;
+            app.Click($"number-{first}");
+            Thread.Sleep(300);
+            // In the exam style, the numbers of a multiple-choice question share a cell, which counts as answered once all are chosen.
+            foreach (var question in group.Body is QuestionBody.MultiChoice ? group.Questions : [group.Questions[0]]) Answer(app, appearance, question, group);
+            app.WaitForStatus($"number-{first}", answered);
+            app.Screenshot($"{appearance}-{language}-{kind}");
+            Close(app);
+        }
+    }
+
+    [TestMethod]
+    public void RetakeStartsAgainAndAnswersAreKeptUntilThen()
+    {
+        var (unit, group) = Example(QuestionKind.Judgement);
+        var number = group.Questions[0].Number;
+        using var app = Start(Native);
+        Open(app, unit);
+        Answer(app, Native, group.Questions[0], group);
+        app.Click("flag");
+        app.WaitForStatus($"number-{number}", "Answered, flagged");
+        Close(app);
+        Open(app, unit);
+        app.WaitForStatus($"number-{number}", "Answered, flagged");
+        app.Click("submit");
+        app.Screenshot("submit");
+        // The numbers in the dialog lead to the questions.
+        app.Click($"go-to-{number + 1}");
+        app.WaitUntil(() => app.IsSelected($"number-{number + 1}"));
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
+        app.Click("PrimaryButton");
+        app.Find("score");
+        app.Click("retake");
+        app.WaitForStatus($"number-{number}", "Unanswered");
+        Assert.IsFalse(app.Has("score"));
+    }
+
+    /// <summary>Opening a pane at the side must not push anything over the edges of the window.</summary>
+    private static void AssertInside(AppDriver app, string id)
+    {
+        var (window, element) = (app.Window.BoundingRectangle, Rectangle.Empty);
+        app.WaitUntil(() => !(element = app.Find(id).BoundingRectangle).IsEmpty && element.Left >= window.Left && element.Right <= window.Right, $"{id} is inside the window");
+    }
+
+    // MARK: Matching
+
+    [TestMethod]
+    [DataRow(Computer)]
+    [DataRow(Native)]
+    public void OptionsMoveBetweenGapsAndBack(string appearance)
+    {
+        var (unit, group) = Example(QuestionKind.Matching);
+        var matching = ((QuestionBody.Matching)group.Body).Content;
+        var (first, second) = (group.Questions[0].Number, group.Questions[1].Number);
+        var option = matching.Options[1];
+        using var app = Start(appearance);
+        Open(app, unit);
+        Point Center(string id) => app.Find(id).BoundingRectangle.Center();
+        var chip = $"chip-{first}-{option.Label}";
+        app.Click($"number-{first}");
+        Thread.Sleep(500);
+        app.Drag(Center(chip), Center($"slot-{first}"));
+        app.WaitForStatus($"number-{first}", "Answered");
+        app.Screenshot($"{appearance}-first");
+        app.Drag(Center($"slot-{first}"), Center($"slot-{second}"));
+        app.WaitForStatus($"number-{second}", "Answered");
+        app.WaitForStatus($"number-{first}", "Unanswered");
+        app.Screenshot($"{appearance}-second");
+        // Back to the list, which removes the answer.
+        app.Drag(Center($"slot-{second}"), Center($"chip-{first}-{matching.Options[0].Label}"));
+        app.WaitForStatus($"number-{second}", "Unanswered");
+        app.Screenshot($"{appearance}-back");
+    }
+
+    // MARK: Keyboard
+
+    /// <summary>The highlighted question must be the one with the cursor, not the one that the cursor just left.</summary>
+    [TestMethod]
+    [DataRow(Computer)]
+    [DataRow(Native)]
+    public void CurrentQuestionFollowsTheCursor(string appearance)
+    {
+        // Two blanks, then a question without a field.
+        var unit = Unit(Subject.Listening, unit => unit.Groups.Count > 1 && unit.Groups[0] is { Kind: QuestionKind.Completion, Questions.Count: 2 } && unit.Groups[1].Kind != QuestionKind.Completion);
+        var numbers = unit.Questions.Select(question => question.Number).ToList();
+        using var app = Start(appearance);
+        Open(app, unit);
+        void AssertCurrent(int index, string step) => app.WaitUntil(() => numbers.Where(number => app.Has($"number-{number}") && app.IsSelected($"number-{number}")).SequenceEqual([numbers[index]]), step);
+
+        app.Click($"number-{numbers[0]}");
+        AssertCurrent(0, "click");
+        // The cursor follows the number.
+        Thread.Sleep(500);
+        Keyboard.Press(VirtualKeyShort.TAB);
+        AssertCurrent(1, "Tab from an empty field");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB);
+        AssertCurrent(0, "Shift-Tab");
+        Keyboard.Type("one");
+        Keyboard.Press(VirtualKeyShort.TAB);
+        AssertCurrent(1, "Tab after typing");
+        app.Screenshot(appearance);
+        Keyboard.Type("two");
+        Keyboard.Press(VirtualKeyShort.ENTER);
+        AssertCurrent(2, "Return after typing");
+        Assert.AreEqual(("one", "two"), (app.Value($"blank-{numbers[0]}"), app.Value($"blank-{numbers[1]}")));
+
+        // Ctrl with a bracket.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_4);
+        AssertCurrent(1, "previous question");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_D);
+        app.WaitForStatus($"number-{numbers[1]}", "Answered, flagged");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_6);
+        AssertCurrent(2, "next question");
+    }
+
+    // MARK: Exam style
+
+    /// <summary>Notes, contrast and the submission page; submitting leads to the native review.</summary>
+    [TestMethod]
+    public void ExamStyleUntilSubmission()
+    {
+        var unit = Unit(Subject.Reading, unit => unit.Groups.Any(group => group.Kind == QuestionKind.Judgement));
+        using var app = Start(Computer);
+        Open(app, unit);
+        app.Screenshot("reading");
+        SelectText(app, ReadingOrder.Paragraph(0), 0);
+        app.Screenshot("selection");
+        app.Click("annotate-note");
+        app.Find("note-field");
+        // Without a click on the field, because a new note has to have the cursor.
+        Thread.Sleep(500);
+        Keyboard.Type("Check this again");
+        app.WaitUntil(() => app.Value("note-field") == "Check this again");
+        app.Screenshot("note");
+        app.Click("exam-notes");
+        app.WaitUntilGone("note-field");
+
+        // Text of the questions: highlight it, then find the highlight with a click.
+        var instructions = $"{unit.Groups[0].Id}/instructions";
+        var words = SelectText(app, instructions, 0);
+        app.Click("annotate-highlight");
+        app.WaitUntilGone("annotate-highlight");
+        Thread.Sleep(600);
+        app.Click(app.Words(instructions, words).Center());
+        app.Find("annotate-delete");
+        app.Screenshot("highlight");
+        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        app.WaitUntilGone("annotate-delete");
+
+        foreach (var contrast in new[] { "WhiteOnBlack", "YellowOnBlack", "BlackOnWhite" })
+        {
+            app.Click("exam-options");
+            Thread.Sleep(200);
+            if (contrast == "WhiteOnBlack") app.Screenshot("options");
+            app.Click("option-contrast");
+            app.Click($"contrast-{contrast}");
+            Thread.Sleep(200);
+            if (contrast == "WhiteOnBlack") app.Screenshot("options-contrast");
+            app.Click("close-options");
+            Thread.Sleep(400);
+            if (contrast != "BlackOnWhite") app.Screenshot($"contrast-{contrast}");
+        }
+        app.Click("exam-options");
+        app.Click("option-text-size");
+        app.Click("text-size-ExtraLarge");
+        app.Click("close-options");
+        Thread.Sleep(400);
+        app.Screenshot("extra-large");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_0);
+        Thread.Sleep(400);
+
+        app.Click("submit");
+        app.WaitForText("submission-summary", $"You have answered 0 of {unit.Questions.Count()} questions.");
+        app.Screenshot("submission");
+        app.Click("previous");
+        app.WaitUntilGone("confirm-submit");
+        app.Click("submit");
+        app.Click("confirm-submit");
+        app.WaitForText("score", $"0 / {unit.Questions.Count()}");
+        app.Screenshot("review");
+    }
+
+    [TestMethod]
+    public void NoticeWaitsBeforeListening()
+    {
+        var (unit, group) = Example(QuestionKind.Completion);
+        using var app = Start(Computer);
+        app.DoubleClick(app.Find($"unit-{unit.Id}").BoundingRectangle.Center());
+        app.Find("start-audio");
+        app.Screenshot("notice");
+        // Nothing below the notice reacts.
+        Assert.IsFalse(app.Find("exam-options").IsEnabled);
+        Assert.IsFalse(app.Find($"blank-{group.Questions[0].Number}").IsEnabled);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_P);
+        Thread.Sleep(300);
+        Assert.IsTrue(app.Has("start-audio"));
+        // Play has the focus.
+        Keyboard.Press(VirtualKeyShort.ENTER);
+        app.WaitUntilGone("start-audio");
+        app.WaitUntil(() => app.Find("play-pause").Name == "Pause");
+        app.Screenshot("playing");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_P);
+        app.WaitUntil(() => app.Find("play-pause").Name == "Play");
+        app.Click("exam-options");
+        app.Click("close-activity");
+        app.Find("sidebar-listening");
+    }
+
+    /// <summary>Choosing Note must put the cursor into the new note, wherever the other notes are and whether or not the panel is open.</summary>
+    [TestMethod]
+    public void NewNotesTakeTheCursor()
+    {
+        var unit = Unit(Subject.Reading, unit => unit.Passage?.Paragraphs.Count > 2);
+        using var app = Start(Computer);
+        Open(app, unit);
+        List<string> Notes() => [.. app.FindAll("note-field").Select(field => field.Patterns.Value.Pattern.Value.Value)];
+        void Add(int paragraph, string? text)
+        {
+            var count = Notes().Count;
+            // Another place in the paragraph for each note.
+            SelectText(app, ReadingOrder.Paragraph(paragraph), count * 3);
+            app.Click("annotate-note");
+            app.WaitUntil(() => Notes().Count == count + 1);
+            Thread.Sleep(500);
+            if (text is not null) Keyboard.Type(text);
+            Thread.Sleep(300);
+        }
+
+        Add(1, null);
+        Assert.AreSequenceEqual([""], Notes());
+        Add(2, "below");
+        Assert.AreSequenceEqual(["", "below"], Notes());
+        app.Screenshot("second");
+        app.Click("exam-notes");
+        app.WaitUntilGone("note-field");
+        SelectText(app, ReadingOrder.Paragraph(0), 0);
+        app.Click("annotate-note");
+        app.WaitUntil(() => Notes().Count == 3);
+        Thread.Sleep(500);
+        Keyboard.Type("above");
+        // Notes are listed in the order of the text.
+        app.WaitUntil(() => Notes().SequenceEqual(["above", "", "below"]));
+        app.Screenshot("order");
+
+        // Deleting the last note closes the panel, which can still be opened without notes.
+        for (var left = 2; left >= 0; left--)
+        {
+            app.Click(app.FindAll("delete-note")[0].BoundingRectangle.Center());
+            app.WaitUntil(() => Notes().Count == left, $"{left} notes are left");
+        }
+        app.WaitUntilGone("notes-panel");
+        app.Click("exam-notes");
+        app.Find("notes-panel");
+        app.Screenshot("empty");
+    }
+
+    /// <summary>The options cover the whole exam, so nothing below may receive what is typed. Afterwards typing goes on where it stopped.</summary>
+    [TestMethod]
+    public void OptionsCoverTheExam()
+    {
+        var unit = Unit(Subject.Reading, unit => unit.Groups.Any(group => group.Kind == QuestionKind.Completion));
+        var blank = $"blank-{unit.Groups.First(group => group.Kind == QuestionKind.Completion).Questions[0].Number}";
+        using var app = Start(Computer);
+        Open(app, unit);
+        app.Click(blank.Replace("blank", "number", StringComparison.Ordinal));
+        Thread.Sleep(500);
+        Keyboard.Type("a");
+        app.Click("exam-options");
+        app.Find("close-options");
+        Assert.IsFalse(app.Has("passage"));
+        Keyboard.Type("b");
+        app.Screenshot("cover");
+        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        app.WaitUntilGone("close-options");
+        Thread.Sleep(300);
+        Keyboard.Type("c");
+        app.WaitUntil(() => app.Value(blank) == "ac");
+
+        // Another contrast creates the field again, which still gets the cursor back.
+        app.Click("exam-options");
+        app.Click("option-contrast");
+        app.Click("contrast-WhiteOnBlack");
+        app.Click("close-options");
+        app.WaitUntilGone("close-options");
+        Thread.Sleep(500);
+        Keyboard.Type("d");
+        app.WaitUntil(() => app.Value(blank) == "acd");
+        app.Screenshot("after");
+
+        // The cursor stays in the blank when another question becomes the current one. Giving it back must not change that.
+        var other = $"number-{unit.Groups.First(group => group.Kind != QuestionKind.Completion).Questions[0].Number}";
+        app.Click(other);
+        app.WaitUntil(() => app.IsSelected(other));
+        app.Click("exam-options");
+        app.Click("close-options");
+        app.WaitUntilGone("close-options");
+        Thread.Sleep(500);
+        Assert.IsTrue(app.IsSelected(other));
+    }
+
+    // MARK: Images and sizes
+
+    [TestMethod]
+    public void ImagesAreEnlargedAndTextBecomesBigger()
+    {
+        var (unit, _) = Example(QuestionKind.Labelling);
+        using var app = Start(Native);
+        Open(app, unit);
+        app.Click("question-image");
+        app.Find("zoom");
+        Thread.Sleep(500);
+        app.Screenshot("image");
+        app.Click("CloseButton");
+        app.WaitUntilGone("zoom");
+        var number = unit.Questions.First().Number;
+        app.Click("text-size");
+        app.Find("text-size-slider").AsSlider().Value = 20;
+        Thread.Sleep(500);
+        app.Screenshot("text-size");
+        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        app.WaitUntilGone("text-size-slider");
+        app.Click($"number-{number}");
+        Thread.Sleep(300);
+        app.Screenshot("big");
+    }
+
+    /// <summary>Selects two words of a text.</summary>
+    /// <param name="skipping">The number of words before them.</param>
+    private static string SelectText(AppDriver app, string id, int skipping)
+    {
+        var text = app.Find(id).Patterns.Text.Pattern.DocumentRange.GetText(-1);
+        var words = text.Split([' ', '\r', '\n', '\u00a0'], StringSplitOptions.RemoveEmptyEntries);
+        var selection = string.Join(' ', words.Skip(skipping).Take(2));
+        var place = app.Words(id, selection);
+        app.Drag(place.Start(), place.End());
+        app.Find("annotate-note");
+        return selection;
+    }
+}

@@ -120,6 +120,23 @@ public sealed class AppDriver : IDisposable
         return Window.FindFirstDescendant(condition);
     }
 
+    /// <summary>All elements with an identifier, from top to bottom.</summary>
+    public IReadOnlyList<AutomationElement> FindAll(string id) => [.. Window.FindAllDescendants(factory => factory.ByAutomationId(id)).OrderBy(element => element.BoundingRectangle.Y)];
+
+    /// <summary>What a field contains.</summary>
+    public string Value(string id) => Find(id).Patterns.Value.Pattern.Value.Value;
+
+    public bool IsSelected(string id) => Find(id).Patterns.SelectionItem.Pattern.IsSelected.Value;
+
+    /// <summary>For example whether a question is answered.</summary>
+    public string Status(string id) => Find(id).Properties.ItemStatus.ValueOrDefault ?? "";
+
+    public void WaitForStatus(string id, string status)
+    {
+        var current = "";
+        Wait(() => (current = Status(id)) == status ? id : null, () => $"{id} is “{current}” instead of “{status}”");
+    }
+
     public void WaitUntilGone(string id) => Wait(() => Has(id) ? null : id, $"{id} didn't disappear");
 
     public void WaitForText(string id, Func<string, bool> matches, [CallerArgumentExpression(nameof(matches))] string expected = "")
