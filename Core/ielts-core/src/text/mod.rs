@@ -1,6 +1,6 @@
 //! Rules for texts. All positions count UTF-16 units, as in both apps.
 
-pub(crate) mod characters;
+pub mod characters;
 mod note_list;
 mod paragraph_content;
 mod passage_layout;
