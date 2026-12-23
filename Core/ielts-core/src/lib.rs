@@ -13,6 +13,7 @@ pub mod model;
 pub mod navigation;
 pub mod practice;
 pub mod source;
+pub mod storage;
 #[cfg(test)]
 mod testing;
 pub mod text;

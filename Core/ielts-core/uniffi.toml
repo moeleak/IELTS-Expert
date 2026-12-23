@@ -37,7 +37,11 @@ from_custom = "{}.ToString()"
 # The two generators expect new names in different places: this one below the name of the crate, the one for Swift directly.
 [bindings.csharp.rename.ielts_core]
 AnswerOption = "Option"
+RecordDatabase = "CoreRecordDatabase"
+RecordStore = "CoreRecordStore"
 
 [bindings.swift.rename]
 # In Rust this would hide the Option of the standard library.
 AnswerOption = "Option"
+RecordDatabase = "CoreRecordDatabase"
+RecordStore = "CoreRecordStore"
