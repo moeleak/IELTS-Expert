@@ -320,7 +320,8 @@ public sealed class AppDriver : IDisposable
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern nint GetForegroundWindow();
 
-    private const int Arrow = 32512, IBeam = 32513, Hand = 32649;
+    private static readonly (string Name, int Id)[] StandardCursors =
+        [("Arrow", 32512), ("IBeam", 32513), ("Wait", 32514), ("Cross", 32515), ("SizeNWSE", 32642), ("SizeNESW", 32643), ("SizeWE", 32644), ("SizeNS", 32645), ("SizeAll", 32646), ("No", 32648), ("Hand", 32649), ("AppStarting", 32650)];
 
     /// <summary>What the pointer looks like at a place: Arrow, IBeam, Hand, or the number of another cursor.</summary>
     public string CursorAt(Point point)
@@ -335,12 +336,13 @@ public sealed class AppDriver : IDisposable
     {
         var info = new CursorInfo { Size = Marshal.SizeOf<CursorInfo>() };
         if (!GetCursorInfo(ref info)) throw new System.ComponentModel.Win32Exception();
-        foreach (var (name, id) in new[] { (nameof(Arrow), Arrow), (nameof(IBeam), IBeam), (nameof(Hand), Hand) })
-        {
-            if (info.Cursor == LoadCursor(0, id)) return name;
-        }
-        return $"{info.Cursor}";
+        var name = StandardCursors.FirstOrDefault(cursor => LoadCursor(0, cursor.Id) == info.Cursor).Name ?? $"{info.Cursor}";
+        // Windows itself adds a ring to the arrow for a few seconds whenever some program starts.
+        return name == "AppStarting" ? "Arrow" : name;
     }
+
+    /// <summary>The names and numbers of the pointers of Windows, to understand what a test has seen.</summary>
+    public static string DescribeCursors() => string.Join(", ", StandardCursors.Select(cursor => $"{cursor.Name} {LoadCursor(0, cursor.Id)}"));
 
     /// <summary>Moves the pointer over an area like a hand that reads line by line, and records every change of the pointer.</summary>
     public string Sweep(Rectangle area, int step, int row)

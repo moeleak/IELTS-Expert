@@ -565,6 +565,7 @@ public class PracticeTests
         using var app = Start(appearance);
         Open(app, unit);
         var failures = new List<string>();
+        TestContext.WriteLine(AppDriver.DescribeCursors());
         // At rest, while the clock goes on. Every second it leads to a new layout, after which WinUI likes to show the arrow.
         void Rest(string name, Point place, string expected)
         {
