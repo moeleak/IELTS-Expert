@@ -104,8 +104,14 @@ public class TextTests
         Assert.AreEqual("Hand", app.CursorAt(new Point(last.Right + 50, last.Center().Y)));
         Assert.AreEqual("IBeam", app.CursorAt(app.Words("text-0", "library").Center()));
         Assert.AreEqual("IBeam", app.CursorAt(app.Words("text-0", "opened").Center()));
-        var text = app.Find("text-0").BoundingRectangle;
-        Assert.AreEqual("Arrow", app.CursorAt(new Point(text.Left - 6, text.Center().Y)));
+        // The last word of the first part is on a short line.
+        var (text, end) = (app.Find("text-0").BoundingRectangle, app.Words("text-0", "Sundays"));
+        var empty = new Point(end.Right + 50, end.Center().Y);
+        Assert.IsTrue(text.Contains(empty));
+        Assert.AreEqual("Arrow", app.CursorAt(empty));
+        // From a word to a control inside the text, which has no cursor of its own.
+        Assert.AreEqual("IBeam", app.CursorAt(app.Words("text-0", "bought").Center()));
+        Assert.AreEqual("Arrow", app.CursorAt(app.Find("slot-2").BoundingRectangle.Center()));
     }
 
     [TestMethod]
@@ -160,6 +166,7 @@ public class TextTests
         app.Click("annotate-note");
         app.Find("note-field");
         Thread.Sleep(300);
+        Assert.AreEqual("IBeam", app.CursorAt(app.Find("note-field").BoundingRectangle.Center()));
         Keyboard.Type("when?");
         app.Screenshot("note");
         app.Click("note-save");

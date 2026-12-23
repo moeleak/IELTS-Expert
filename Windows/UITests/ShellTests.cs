@@ -145,6 +145,10 @@ public class ShellTests
             app.AssertInside("sort-status");
             Thread.Sleep(300);
             app.Screenshot("smallest");
+            // Every section is completely visible above the settings.
+            var (listening, mistakes) = (app.Place("sidebar-listening"), app.Place("sidebar-mistakes"));
+            Assert.AreEqual(listening.Height, mistakes.Height);
+            Assert.IsLessThanOrEqualTo(app.Place("settings").Top, mistakes.Bottom);
             app.Window.Patterns.Transform.Pattern.Resize(place.Width, place.Height);
             Keyboard.Type(VirtualKeyShort.F11);
             app.WaitUntil(() => app.Window.BoundingRectangle.Width >= 1900);
