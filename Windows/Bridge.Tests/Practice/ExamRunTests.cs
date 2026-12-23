@@ -245,6 +245,11 @@ public class ExamRunTests
         Assert.AreEqual(0, run.Session.AnsweredCount);
         run.Session.Respond(1, "TRUE");
         Assert.AreEqual(1, run.Session.AnsweredCount);
+        // Nor did the clock stop.
+        run.Start();
+        await Task.Delay(20);
+        sample.Time.Advance(1);
+        Assert.IsGreaterThan(0.01, run.Session.Elapsed);
     }
 
     [OneThreadTest]

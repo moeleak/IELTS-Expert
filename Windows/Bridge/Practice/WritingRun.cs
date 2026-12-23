@@ -72,8 +72,8 @@ public sealed class WritingRun : CoreMirror<CoreWritingRun, WritingRunState>, ID
     /// <summary>Saves and stops everything. Call it when the screen or the app closes.</summary>
     public void Dispose()
     {
-        clock.Dispose();
         Close(core => core.Close());
+        clock.Dispose();
         Notes.Release();
         Store.Group.Sync();
     }

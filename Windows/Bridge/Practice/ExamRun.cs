@@ -92,8 +92,8 @@ public sealed class ExamRun : CoreMirror<CoreExamRun, ExamRunState>, IDisposable
     /// <summary>Saves and stops everything. Call it when the screen or the app closes.</summary>
     public void Dispose()
     {
-        clock.Dispose();
         Close(core => core.Close());
+        clock.Dispose();
         Session.Release();
         Notes.Release();
         Audio?.Release();
