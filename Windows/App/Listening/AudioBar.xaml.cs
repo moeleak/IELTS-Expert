@@ -14,12 +14,15 @@ public sealed partial class AudioBar : UserControl
     private readonly AudioPlayer audio;
     /// <summary>A mock exam whose recording plays once, without any controls. Null in a practice.</summary>
     private readonly ExamRun? mock;
+    private readonly Action toggle;
     private bool isUpdating;
 
-    public AudioBar(AudioPlayer audio, ExamRun? mock = null)
+    /// <param name="toggle">Plays and pauses in another way than the player does by itself.</param>
+    public AudioBar(AudioPlayer audio, ExamRun? mock = null, Action? toggle = null)
     {
         this.audio = audio;
         this.mock = mock;
+        this.toggle = toggle ?? audio.Toggle;
         InitializeComponent();
         PlaybackControls.Visibility = Controls.Visible(mock is null);
         LockedStatus.Visibility = Controls.Visible(mock is not null);
@@ -60,7 +63,7 @@ public sealed partial class AudioBar : UserControl
         isUpdating = false;
     }
 
-    private void Toggle(object sender, RoutedEventArgs args) => audio.Toggle();
+    private void Toggle(object sender, RoutedEventArgs args) => toggle();
 
     private void SkipBack(object sender, RoutedEventArgs args) => audio.Skip(-5);
 

@@ -118,7 +118,7 @@ public class ShellTests
         app.Click("close-activity");
         Mouse.RightClick(app.Find("unit-sample-l4").BoundingRectangle.Center());
         app.Click("menu-intensive");
-        app.WaitForText("message-title", "IntensiveRun");
+        app.Find("sentences");
     }
 
     [TestMethod]

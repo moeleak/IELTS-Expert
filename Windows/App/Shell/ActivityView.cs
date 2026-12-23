@@ -5,6 +5,7 @@ using IELTSExpert.Core.Navigation;
 using IELTSExpert.Core.Practice;
 using IELTSExpert.Core.Source;
 using IELTSExpert.Exam;
+using IELTSExpert.Intensive;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -115,7 +116,12 @@ public sealed partial class ActivityView : UserControl, IDisposable
     }
 
     // The other screens follow with the next steps.
-    private FrameworkElement Screen(object run) => run is ExamRun exam ? new ExamScreen(exam, context.Content.Reader, model.Settings, model.Navigator) : new PendingScreen(run, BackButton());
+    private FrameworkElement Screen(object run) => run switch
+    {
+        ExamRun exam => new ExamScreen(exam, context.Content.Reader, model.Settings, model.Navigator),
+        IntensiveRun intensive => new IntensiveScreen(intensive, model.Settings, model.Navigator.Close),
+        _ => new PendingScreen(run, BackButton()),
+    };
 
     private sealed partial class PendingScreen : UserControl, IDisposable
     {

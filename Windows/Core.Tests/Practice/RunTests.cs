@@ -3,6 +3,7 @@ using IELTSExpert.Core.Localization;
 using IELTSExpert.Core.Model;
 using IELTSExpert.Core.Practice;
 using IELTSExpert.Core.Settings;
+using IELTSExpert.Core.Text;
 
 namespace IELTSExpert.Core.Tests.Practice;
 
@@ -333,6 +334,23 @@ public class IntensiveRunTests
         run.Move(1);
         Assert.AreEqual(3, run.Current);
         Assert.AreEqual(1, SentenceTracker.WordAt(2.502, run.Sentences[2]));
+    }
+
+    [TestMethod]
+    public void WordsAreFoundInTheSentence()
+    {
+        static SentenceWords Words(string text, params IEnumerable<string> words) => new(new TranscriptSentence { Index = 0, Text = text, Start = 0, End = 1, Words = [.. words.Select(word => new TranscriptWord(word, 0, 1))] });
+        var same = Words("The tea, the milk.", "The", "tea,", "the", "milk.");
+        Assert.AreEqual((new TextSpan(0, 3), new TextSpan(9, 3), new TextSpan(13, 5)), (same.RangeOf(0), same.RangeOf(2), same.RangeOf(3)));
+        // Between two characters, a click belongs to the word before or after.
+        Assert.AreEqual((0, 0, 1, 3, 3), (same.WordAt(0), same.WordAt(3), same.WordAt(4), same.WordAt(13), same.WordAt(18)));
+        Assert.IsNull(same.RangeOf(4));
+
+        var different = Words("“Ten” pounds", "10", "pounds");
+        Assert.IsNull(different.RangeOf(0));
+        Assert.AreEqual(new TextSpan(6, 6), different.RangeOf(1));
+        Assert.AreEqual((null, 1), (different.WordAt(2), different.WordAt(7)));
+        Assert.IsNull(Words("").WordAt(0));
     }
 
     [TestMethod]
