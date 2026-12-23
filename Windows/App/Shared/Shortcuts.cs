@@ -1,6 +1,7 @@
 using IELTSExpert.Core.Settings;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
 using Windows.UI.Core;
@@ -19,7 +20,7 @@ internal static class Shortcuts
         // The brackets have no accelerators. The arrow keys have, but sliders, lists and fields use them first, also with Alt.
         if (key is LeftBracket or RightBracket or VirtualKey.Up or VirtualKey.Down or VirtualKey.Left or VirtualKey.Right)
         {
-            AddKey(view, key, modifiers, perform);
+            AddKey(view, args => args.Key == key && Modifiers == modifiers && perform());
             return;
         }
         var shortcut = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
@@ -27,12 +28,25 @@ internal static class Shortcuts
         view.KeyboardAccelerators.Add(shortcut);
     }
 
+    /// <summary>Adds the space bar.</summary>
+    /// <param name="isMeant">Whether the key is for the view and not for the control with the focus; see <see cref="NeedsSpace"/>.</param>
+    public static void AddSpace(FrameworkElement view, Func<object?, bool> isMeant, Action perform) => AddKey(view, args =>
+    {
+        if (args.Key != VirtualKey.Space || Modifiers != VirtualKeyModifiers.None || !isMeant(FocusManager.GetFocusedElement(view.XamlRoot))) return false;
+        // Holding the key down counts once.
+        if (!args.KeyStatus.WasKeyDown) perform();
+        return true;
+    });
+
+    /// <summary>Whether the control with the focus uses the space bar itself: to write, to choose from a menu, or as a click after someone went to it with the keyboard.</summary>
+    public static bool NeedsSpace(object? focused) => focused is TextBox or MenuFlyoutItemBase or ComboBoxItem or Control { FocusState: FocusState.Keyboard };
+
     /// <summary>Looks at the keys before they reach a control.</summary>
-    private static void AddKey(FrameworkElement view, VirtualKey key, VirtualKeyModifiers modifiers, Func<bool> perform)
+    private static void AddKey(FrameworkElement view, Func<KeyRoutedEventArgs, bool> perform)
     {
         var handler = new KeyEventHandler((_, args) =>
         {
-            if (args.Key == key && Modifiers == modifiers && perform()) args.Handled = true;
+            if (perform(args)) args.Handled = true;
         });
         UIElement? window = null;
         view.Loaded += (_, _) =>

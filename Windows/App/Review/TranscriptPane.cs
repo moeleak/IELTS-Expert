@@ -9,13 +9,16 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace IELTSExpert.Review;
 
+/// <summary>A sentence of the transcript.</summary>
+internal sealed partial class SentenceButton : Button;
+
 /// <summary>The transcript when reviewing listening, with the time at which each sentence starts. Click a sentence to play it.</summary>
 internal static class TranscriptPane
 {
     public static ScrollViewer Create(QuestionContext context, Transcript transcript)
     {
         var column = new StackPanel { Spacing = 4, Padding = new Thickness(20) };
-        var rows = new Dictionary<int, Button>();
+        var rows = new Dictionary<int, SentenceButton>();
         int? playing = null;
         void Show(int index)
         {
@@ -33,7 +36,7 @@ internal static class TranscriptPane
             var text = new TextBlock { Text = sentence.Text, FontSize = context.Size, TextWrapping = TextWrapping.Wrap };
             Grid.SetColumn(text, 1);
             var content = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() }, Children = { start, text } };
-            var row = new Button { Content = content, AllowFocusOnInteraction = false };
+            var row = new SentenceButton { Content = content, AllowFocusOnInteraction = false };
             row.Click += (_, _) => context.Run.Play(sentence);
             AutomationProperties.SetAutomationId(row, $"sentence-{sentence.Index}");
             AutomationProperties.SetName(row, $"{start.Text} {sentence.Text}");

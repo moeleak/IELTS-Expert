@@ -5,6 +5,7 @@ using IELTSExpert.Core.Practice;
 using IELTSExpert.Core.Settings;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Exam.Native;
+using IELTSExpert.Review;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -89,6 +90,11 @@ internal sealed partial class ExamScreen : UserControl, IDisposable
         Add(Shortcuts.RightBracket, control, () => session.Move(1));
         Add(VirtualKey.D, control, () => { if (!session.IsReview && session.Current is { } current) session.ToggleFlag(current); });
         Add(VirtualKey.P, control, () => run.ControllableAudio(Appearance)?.Toggle());
+        // A review has nothing to type. The sentences of the transcript are played with Enter.
+        Shortcuts.AddSpace(
+            this,
+            focused => session.IsReview && !IsCovered && run.ControllableAudio(Appearance) is not null && (focused is SentenceButton || !Shortcuts.NeedsSpace(focused)),
+            () => run.ControllableAudio(Appearance)?.Toggle());
         Add(VirtualKey.Left, VirtualKeyModifiers.Menu, () => run.ControllableAudio(Appearance)?.Skip(-5));
         Add(VirtualKey.Right, VirtualKeyModifiers.Menu, () => run.ControllableAudio(Appearance)?.Skip(5));
         Add(VirtualKey.Enter, control, () => (Content as NativeExam)?.Submit());

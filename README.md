@@ -115,6 +115,7 @@
 | <kbd>⌘</kbd> <kbd>[</kbd> / <kbd>]</kbd> | <kbd>Ctrl</kbd> <kbd>[</kbd> / <kbd>]</kbd> | 上一题 / 下一题 |
 | <kbd>⌘</kbd> <kbd>D</kbd> | <kbd>Ctrl</kbd> <kbd>D</kbd> | 标记当前题 |
 | <kbd>⌘</kbd> <kbd>P</kbd> | <kbd>Ctrl</kbd> <kbd>P</kbd> | 播放 / 暂停 |
+| — | <kbd>空格</kbd> | 复盘听力：播放 / 暂停 |
 | <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>←</kbd> / <kbd>→</kbd> | <kbd>Alt</kbd> <kbd>←</kbd> / <kbd>→</kbd> | 后退 / 前进 5 秒 |
 | <kbd>⌘</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | 精听：上一句 / 下一句 |
 | <kbd>⌘</kbd> <kbd>R</kbd> | <kbd>Ctrl</kbd> <kbd>R</kbd> | 精听：重听本句 |
