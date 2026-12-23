@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>IELTSExpert.Core</AssemblyName>
+    <RootNamespace>IELTSExpert.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- With these, the app passes its runtime identifier on to this project, which needs the library for the same processor. -->
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="PackBaseURL" Value="$(PackBaseURL)" />
+    <AssemblyMetadata Include="GitHubRepository" Value="$(GitHubRepository)" />
+    <AssemblyMetadata Include="IsPreview" Value="$(IsPreview)" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The library already contains the catalogs that both apps share. -->
+    <EmbeddedResource Include="Resources/Windows.xcstrings" LogicalName="Windows.xcstrings" />
+    <InternalsVisibleTo Include="IELTSExpert.Core.Tests" />
+  </ItemGroup>
+  <Import Project="Rust.targets" />
+</Project>

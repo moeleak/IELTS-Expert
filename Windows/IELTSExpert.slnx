@@ -6,6 +6,9 @@
     <Platform Name="x64" />
     <Platform Name="ARM64" />
   </Configurations>
+  <Project Path="Bridge/Bridge.csproj">
+    <Platform Project="AnyCPU" />
+  </Project>
   <Project Path="Core/Core.csproj">
     <Platform Project="AnyCPU" />
   </Project>
