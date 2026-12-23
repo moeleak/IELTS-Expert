@@ -21,8 +21,10 @@ public sealed class LibraryModelTests : IDisposable
     private sealed class SlowFetcher(IHttpFetcher fetcher) : IHttpFetcher
     {
         private TaskCompletionSource? gate;
+        private bool canCancel;
 
-        public void Hold() => gate = new TaskCompletionSource();
+        /// <param name="canCancel">Whether a request ends as soon as it is cancelled. Otherwise its answer still arrives later.</param>
+        public void Hold(bool canCancel = false) => (gate, this.canCancel) = (new TaskCompletionSource(), canCancel);
 
         public void Release() => gate?.TrySetResult();
 
@@ -30,13 +32,13 @@ public sealed class LibraryModelTests : IDisposable
 
         public async Task<byte[]> FetchAsync(Uri address, long offset, int count, long? total, Action<int>? progress, CancellationToken cancellation)
         {
-            if (gate is not null) await gate.Task.ConfigureAwait(false);
+            if (gate is not null) await gate.Task.WaitAsync(canCancel ? cancellation : CancellationToken.None).ConfigureAwait(false);
             return await fetcher.FetchAsync(address, offset, count, total, progress, cancellation).ConfigureAwait(false);
         }
 
         public async Task<byte[]> FetchAsync(Uri address, int limit, CancellationToken cancellation)
         {
-            if (gate is not null) await gate.Task.ConfigureAwait(false);
+            if (gate is not null) await gate.Task.WaitAsync(canCancel ? cancellation : CancellationToken.None).ConfigureAwait(false);
             return await fetcher.FetchAsync(address, limit, cancellation).ConfigureAwait(false);
         }
     }
@@ -284,8 +286,10 @@ public sealed class LibraryModelTests : IDisposable
         await library.OpenOnlinePackAsync();
         Publish("2");
         var release = await library.Online!.LatestReleaseAsync();
-        connection.Hold();
+        connection.Hold(canCancel: true);
         library.StartFullDownload();
+        // The first requests are on their way.
+        await Task.Delay(50);
         var installing = library.InstallAsync(release);
         await WaitAsync(() => library.FullDownload is not FullDownload.Running);
         // The rest of the old version isn't needed any more.
