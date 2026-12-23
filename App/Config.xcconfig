@@ -4,7 +4,7 @@ CURRENT_PROJECT_VERSION = 1
 
 // Public HTTPS address of the bucket (the directory that contains latest.json).
 // xcconfig treats "//" as a comment, so write https:/$()/bucket.example.com/ielts
-PACK_BASE_URL =
+PACK_BASE_URL = https:/$()/ielts.leak.moe
 
 // Public repository used to check for updates, such as owner/repo.
 GITHUB_REPOSITORY = moeleak/IELTS-Expert
