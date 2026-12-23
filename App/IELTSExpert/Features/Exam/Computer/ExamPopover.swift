@@ -11,7 +11,6 @@ final class ExamPopover: NSPanel {
 
     private let box: ExamPopoverBox
     private var line = NSRect.zero
-    private var prefersAbove = false
     private var observers: [NSObjectProtocol] = []
     private var monitor: Any?
     private weak var text: NSView?
@@ -37,12 +36,11 @@ final class ExamPopover: NSPanel {
     override func accessibilitySubrole() -> NSAccessibility.Subrole? { .floatingWindow }
     override func accessibilityIdentifier() -> String { "annotation-popover" }
 
-    /// `line` is in the coordinates of `text`. Like in the exam, the box goes below the text, or above it after selecting backwards.
-    func show(at line: NSRect, above prefersAbove: Bool, in text: NSView) {
+    /// `line` is in the coordinates of `text`. The box always goes below it.
+    func show(at line: NSRect, in text: NSView) {
         guard let window = text.window else { return }
         self.line = line
         self.text = text
-        self.prefersAbove = prefersAbove
         place()
         window.addChildWindow(self, ordered: .above)
         closeWhenDone(in: window)
@@ -88,11 +86,17 @@ final class ExamPopover: NSPanel {
         let target = window.convertToScreen(text.convert(line, to: nil))
         let bounds = window.convertToScreen(window.contentLayoutRect)
         let size = box.boxSize
-        let above = target.maxY + Self.gap, below = target.minY - Self.gap - size.height
-        let isAbove = prefersAbove ? above + size.height <= bounds.maxY : below < bounds.minY
         let x = min(max(target.midX - size.width / 2, bounds.minX + 4), bounds.maxX - 4 - size.width).rounded()
-        box.point(at: target.midX - x, isAbove: isAbove)
-        setFrame(NSRect(x: x, y: isAbove ? above : below, width: size.width, height: size.height).insetBy(dx: -ExamPopoverBox.margin, dy: -ExamPopoverBox.margin), display: true)
+        // At the bottom of the window it reaches out of it, but not out of the screen.
+        let y = max(target.minY - Self.gap - size.height, screenBottom(at: target, in: window))
+        box.point(at: target.midX - x)
+        setFrame(NSRect(x: x, y: y, width: size.width, height: size.height).insetBy(dx: -ExamPopoverBox.margin, dy: -ExamPopoverBox.margin), display: true)
+    }
+
+    /// Where the screen ends below the text. Only a window in full screen covers the Dock.
+    private func screenBottom(at target: NSRect, in window: NSWindow) -> CGFloat {
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: target.midX, y: target.midY)) }) ?? window.screen else { return -.infinity }
+        return window.styleMask.contains(.fullScreen) ? screen.frame.minY : screen.visibleFrame.minY
     }
 }
 
@@ -105,7 +109,6 @@ final class ExamPopoverBox: NSView {
     let boxSize: NSSize
     private let theme: ExamTheme
     private var arrowX: CGFloat = 0
-    private var isAbove = false
 
     init(actions: [AnnotationAction], theme: ExamTheme) {
         self.theme = theme
@@ -127,9 +130,9 @@ final class ExamPopoverBox: NSView {
 
     override var isFlipped: Bool { true }
 
-    func point(at x: CGFloat, isAbove: Bool) {
+    /// Moves the arrow at the top.
+    func point(at x: CGFloat) {
         arrowX = min(max(x, Self.arrow + 4), boxSize.width - Self.arrow - 4)
-        self.isAbove = isAbove
         needsDisplay = true
     }
 
@@ -158,14 +161,10 @@ final class ExamPopoverBox: NSView {
         path.move(to: NSPoint(x: frame.minX, y: frame.midY))
         for (index, corner) in corners.enumerated() {
             path.appendArc(from: corner, to: corners[(index + 1) % 4], radius: 3.5)
-            if index == 0, !isAbove {
+            if index == 0 {
                 path.line(to: NSPoint(x: x - arrow, y: frame.minY))
                 path.line(to: NSPoint(x: x, y: frame.minY - arrow))
                 path.line(to: NSPoint(x: x + arrow, y: frame.minY))
-            } else if index == 2, isAbove {
-                path.line(to: NSPoint(x: x + arrow, y: frame.maxY))
-                path.line(to: NSPoint(x: x, y: frame.maxY + arrow))
-                path.line(to: NSPoint(x: x - arrow, y: frame.maxY))
             }
         }
         path.close()

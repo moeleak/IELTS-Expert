@@ -365,6 +365,17 @@ final class PracticeFlowTests: XCTestCase {
         let frame = popover("annotate-note").frame
         XCTAssertLessThan(abs(frame.midY - end.y), 60, "off vertically: \(frame), mouse at \(end)")
         XCTAssertLessThan(abs(frame.midX - end.x), 80, "off horizontally: \(frame), mouse at \(end)")
+        XCTAssertGreaterThan(frame.minY, end.y, "above the text: \(frame), mouse at \(end)")
+        // The box is also below text that was selected from its end, in one line or upwards.
+        let origin = try XCTUnwrap((0..<5).map { paragraph(in: "passage", at: $0) }.first { $0.frame.height > 40 }, "no text with two lines").coordinate(withNormalizedOffset: .zero)
+        for (name, place) in [("backwards", CGVector(dx: 180, dy: 10)), ("upwards", CGVector(dx: 240, dy: 34))] {
+            let start = origin.withOffset(place)
+            start.click(forDuration: 0.2, thenDragTo: origin.withOffset(CGVector(dx: 40, dy: 10)))
+            XCTAssert(popover("annotate-note").waitForExistence(timeout: 5))
+            capture("exam-selection-\(name)")
+            let frame = popover("annotate-note").frame
+            XCTAssertGreaterThan(frame.minY, start.screenPoint.y, "\(name): \(frame), the selection ends at \(start.screenPoint)")
+        }
         popover("annotate-note").click()
         XCTAssert(element("note-field").waitForExistence(timeout: 5))
         // Without clicking the field first, because a new note has to have the focus.
@@ -737,14 +748,18 @@ final class PracticeFlowTests: XCTestCase {
     /// Drags from left to right in a longer piece of text and returns the screen position where the mouse was released.
     @discardableResult
     private func selectText(in container: String, at index: Int = 0, offset: Int = 0) -> CGPoint {
-        let texts = element(container).textViews
-        XCTAssert(texts.firstMatch.waitForExistence(timeout: 5))
-        let paragraphs = (0..<min(5 + index, texts.count)).map { texts.element(boundBy: $0) }.filter { $0.frame.width > 200 }
-        let paragraph = paragraphs.indices.contains(index) ? paragraphs[index] : texts.firstMatch
-        let start = paragraph.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 4 + CGFloat(offset), dy: 10))
+        let start = paragraph(in: container, at: index).coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 4 + CGFloat(offset), dy: 10))
         let end = start.withOffset(CGVector(dx: 120, dy: 0))
         start.click(forDuration: 0.2, thenDragTo: end)
         return end.screenPoint
+    }
+
+    /// A longer piece of text.
+    private func paragraph(in container: String, at index: Int = 0) -> XCUIElement {
+        let texts = element(container).textViews
+        XCTAssert(texts.firstMatch.waitForExistence(timeout: 5))
+        let paragraphs = (0..<min(5 + index, texts.count)).map { texts.element(boundBy: $0) }.filter { $0.frame.width > 200 }
+        return paragraphs.indices.contains(index) ? paragraphs[index] : texts.firstMatch
     }
 
     /// The popover of the exam style is a window of its own.

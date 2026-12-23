@@ -134,13 +134,14 @@ final class AnnotatedTextView: NSTextView {
         super.mouseDown(with: event)
         let selection = selectedRange()
         if selection.length > 0, let window {
-            let end = convert(window.mouseLocationOutsideOfEventStream, from: nil), line = lineRect(for: selection).height
-            let isBackward = abs(end.y - start.y) > line / 2 ? end.y < start.y : end.x < start.x - 2
-            if annotations != nil { showActions(for: selection, isBackward: isBackward) }
+            let end = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+            // The box of the exam style goes below all of the selected text, also when it was selected from its end.
+            let isUpwards = theme != nil && start.y - end.y > lineRect(for: selection, near: end).height / 2
+            if annotations != nil { showActions(for: selection, near: isUpwards ? start : end) }
         } else if let onClick {
             onClick()
         } else if let mark = mark(at: event) {
-            showActions(for: mark)
+            showActions(for: mark, near: start)
         }
     }
 
@@ -208,8 +209,8 @@ final class AnnotatedTextView: NSTextView {
 
     // MARK: Popovers
 
-    private func showActions(for selection: NSRange, isBackward: Bool) {
-        let line = lineRect(for: selection)
+    private func showActions(for selection: NSRange, near point: NSPoint) {
+        let line = lineRect(for: selection, near: point)
         let touched = marks.filter { NSIntersectionRange($0.range, selection).length > 0 }
         let add = { [weak self] (note: String?) in
             self?.closePopover()
@@ -231,11 +232,11 @@ final class AnnotatedTextView: NSTextView {
                 for mark in touched { self?.annotations?.delete(mark.id) }
             })
         }
-        present(actions, at: line, above: isBackward)
+        present(actions, at: line)
     }
 
-    private func showActions(for mark: AnnotationMark) {
-        let line = lineRect(for: mark.range)
+    private func showActions(for mark: AnnotationMark, near point: NSPoint) {
+        let line = lineRect(for: mark.range, near: point)
         let delete = AnnotationAction(kind: .delete, title: deleteTitle(for: [mark])) { [weak self] in
             self?.closePopover()
             self?.annotations?.delete(mark.id)
@@ -253,12 +254,12 @@ final class AnnotatedTextView: NSTextView {
         }
     }
 
-    private func present(_ actions: [AnnotationAction], at line: NSRect, above: Bool = false) {
+    private func present(_ actions: [AnnotationAction], at line: NSRect) {
         guard let theme else { return present(AnnotationMenu(actions: actions), at: line) }
         closePopover()
         let popover = ExamPopover(actions: actions, theme: theme)
         examPopover = popover
-        popover.show(at: line, above: above, in: self)
+        popover.show(at: line, in: self)
     }
 
     private func present(_ content: some View, at line: NSRect) {
@@ -279,15 +280,16 @@ final class AnnotatedTextView: NSTextView {
         if window == nil { closePopover() }
     }
 
-    /// A selection can span several lines. Use the line closest to the pointer and its horizontal position, so that the popover appears right where the mouse was released.
-    private func lineRect(for range: NSRange) -> NSRect {
-        guard let layoutManager, let textContainer, let window else { return .zero }
+    /// A selection can span several lines. Use the line closest to `point` and its horizontal position, so that the popover appears right where the mouse was released.
+    private func lineRect(for range: NSRange, near point: NSPoint) -> NSRect {
+        guard let layoutManager, let textContainer else { return .zero }
         let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
         var lines: [NSRect] = []
         layoutManager.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: textContainer) { rect, _ in lines.append(rect) }
-        let mouse = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        guard let line = lines.min(by: { abs($0.midY - mouse.y) < abs($1.midY - mouse.y) }) else { return .zero }
-        let x = min(max(mouse.x, line.minX), line.maxX)
+        // Selecting text can scroll the page, so the line where it began may be out of sight.
+        let visible = lines.filter { $0.intersects(visibleRect) }
+        guard let line = (visible.isEmpty ? lines : visible).min(by: { abs($0.midY - point.y) < abs($1.midY - point.y) }) else { return .zero }
+        let x = min(max(point.x, line.minX), line.maxX)
         return NSRect(x: x - 1, y: line.minY, width: 2, height: line.height)
     }
 }
