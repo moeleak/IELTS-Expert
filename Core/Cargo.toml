@@ -24,3 +24,8 @@ await_holding_lock = "deny"
 codegen-units = 1
 lto = "thin"
 strip = "debuginfo"
+
+# The library inside the Mac app while it is developed and tested. With debug information it would take half a gigabyte.
+[profile.app]
+inherits = "dev"
+debug = false
