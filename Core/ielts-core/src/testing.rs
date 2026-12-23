@@ -3,6 +3,7 @@
 mod bucket;
 mod practice_pack;
 mod range_server;
+mod silent_audio;
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -17,6 +18,7 @@ use crate::model::{
 pub use bucket::Bucket;
 pub use practice_pack::{sound, write_practice_pack};
 pub use range_server::{Fault, RangeServer};
+pub use silent_audio::{SilentAudio, SilentOutput};
 
 pub const PACK_ID: &str = "test.pack";
 
