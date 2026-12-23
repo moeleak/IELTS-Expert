@@ -32,12 +32,33 @@
                     OnContent=""
                     Toggled="ChangeUpdateChecks" />
             </ui:SettingRow>
-            <ui:SettingRow Header="{ui:Localized Text='Version'}">
-                <TextBlock
-                    x:Name="VersionText"
-                    AutomationProperties.AutomationId="version"
-                    IsTextSelectionEnabled="True" />
+            <ui:SettingRow x:Name="VersionRow" Header="{ui:Localized Text='Version'}">
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <ProgressRing
+                        x:Name="CheckRing"
+                        Width="20"
+                        Height="20"
+                        IsActive="False" />
+                    <TextBlock
+                        x:Name="VersionText"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="version"
+                        IsTextSelectionEnabled="True" />
+                    <Button
+                        x:Name="CheckButton"
+                        AutomationProperties.AutomationId="check-updates"
+                        Click="CheckAsync"
+                        Content="{ui:Localized Text='Check for Updates'}" />
+                </StackPanel>
             </ui:SettingRow>
+            <Border
+                x:Name="UpdateCard"
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource ControlCornerRadius}"
+                Visibility="Collapsed" />
             <ui:SettingRow Header="{ui:Localized Text='Practice Records'}">
                 <Button
                     AutomationProperties.AutomationId="show-records"

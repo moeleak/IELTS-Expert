@@ -44,4 +44,11 @@ public class UpdateTests
         Assert.IsNull(Release(address: "https://evil.com/me/ielts/releases/download/a.exe").Installer("me/ielts"));
         Assert.IsNull(Release(address: "https://github.com/me/ielts/releases/download/../../../../evil/x/releases/a.exe").Installer("me/ielts"));
     }
+
+    [TestMethod]
+    [DataRow("- **New:** dictation\n- See [the guide](https://example.org/a_b) and `make sample`", "• New: dictation\n• See the guide and make sample")]
+    [DataRow("### Fixed\n  * a\n\n1. 2 ** 3 is 8, snake_case__name", "Fixed\n  • a\n\n1. 2 ** 3 is 8, snake_case__name")]
+    [DataRow("- 听力、阅读做题与复盘，支持**定位原文**", "• 听力、阅读做题与复盘，支持定位原文")]
+    [DataRow("", "")]
+    public void NotesAreShownWithoutMarkdown(string markdown, string expected) => Assert.AreEqual(expected, ReleaseNotes.Plain(markdown));
 }

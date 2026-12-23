@@ -182,10 +182,11 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
     }
 
     /// <summary>Changes to a new version of the online pack. The version in use stays open meanwhile, and also if this fails. Choosing another pack cancels it.</summary>
+    /// <returns>Whether the new version is in use now.</returns>
     /// <exception cref="PackException">The new version can't be installed.</exception>
-    public async Task InstallAsync(PackRelease release)
+    public async Task<bool> InstallAsync(PackRelease release)
     {
-        if (Online is null || IsInstalling) return;
+        if (Online is null || IsInstalling) return false;
         var cancellation = Begin(++requests);
         var wasDownloading = downloading is not null;
         IsInstalling = true;
@@ -195,9 +196,10 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
             await ShowAsync(await Online.InstallAsync(release, cancellation), cancellation);
             // The files of the old version could not be deleted while they were open.
             Online.RemoveUnused();
+            return !cancellation.IsCancellationRequested;
         }
-        catch (OperationCanceledException) { }
-        catch (PackException) when (cancellation.IsCancellationRequested) { }
+        catch (OperationCanceledException) { return false; }
+        catch (PackException) when (cancellation.IsCancellationRequested) { return false; }
         finally
         {
             IsInstalling = false;

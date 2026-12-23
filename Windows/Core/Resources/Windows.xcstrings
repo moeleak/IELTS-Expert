@@ -51,6 +51,16 @@
         }
       }
     },
+    "Check for Updates" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查更新"
+          }
+        }
+      }
+    },
     "Check the spelling or try other words." : {
       "localizations" : {
         "zh-Hans" : {
@@ -187,6 +197,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字大小（Ctrl+加号放大，Ctrl+减号缩小）"
+          }
+        }
+      }
+    },
+    "The installer is downloaded in your browser. Close the app, then open the installer. Your records and the built-in question pack are kept." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将在浏览器中下载安装程序。下载后先退出 App，再打开安装程序，做题记录和内置题库都会保留。"
+          }
+        }
+      }
+    },
+    "The installer is downloaded in your browser. Close the app, then open the installer. Your records are kept." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将在浏览器中下载安装程序。下载后先退出 App，再打开安装程序，做题记录会保留。"
           }
         }
       }

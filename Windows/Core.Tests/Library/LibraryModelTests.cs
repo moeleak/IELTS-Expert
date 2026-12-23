@@ -207,7 +207,7 @@ public sealed class LibraryModelTests : IDisposable
         using var __ = library;
         await library.OpenOnlinePackAsync();
         Publish("2");
-        await library.InstallAsync(await library.Online!.LatestReleaseAsync());
+        Assert.IsTrue(await library.InstallAsync(await library.Online!.LatestReleaseAsync()));
         Assert.AreEqual("2", library.OnlinePackVersion);
         Assert.IsFalse(Directory.EnumerateFiles(directory["Packs"]).Any(file => Path.GetFileName(file).Contains("pack-1", StringComparison.Ordinal)));
 
@@ -270,7 +270,7 @@ public sealed class LibraryModelTests : IDisposable
         Assert.IsTrue(library.IsInstalling);
         await library.OpenCustomPackAsync(Pack("mine.ieltspack"));
         connection.Release();
-        await installing;
+        Assert.IsFalse(await installing);
         Assert.AreEqual(("mine.ieltspack", false), (library.Content?.PackID, library.IsInstalling));
         await library.OpenOnlinePackAsync();
         Assert.AreEqual("1", library.OnlinePackVersion);

@@ -2,6 +2,7 @@ using System.Drawing;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
+using IELTSExpert.Core.Settings;
 using IELTSExpert.Core.Tests.Source;
 
 namespace IELTSExpert.UITests;
@@ -164,12 +165,18 @@ public class ShellTests
         app.Find("sidebar-listening");
     }
 
+    /// <summary>Puts the sample pack into the folder of the test server as the latest version.</summary>
+    private static void Publish(string bucket, string version, string minimumAppVersion = "1.0.0")
+    {
+        File.Copy(Pack, Path.Combine(bucket, $"sample-{version}.ieltspack"), overwrite: true);
+        File.WriteAllText(Path.Combine(bucket, "latest.json"), $$"""{"packID":"ielts-expert.sample","version":"{{version}}","file":"sample-{{version}}.ieltspack","size":{{new FileInfo(Pack).Length}},"minimumAppVersion":"{{minimumAppVersion}}"}""");
+    }
+
     [TestMethod]
     public void OnlinePackIsDownloadedBitByBitAndCompletely()
     {
         var bucket = Directory.CreateDirectory(Path.Combine(support, "bucket")).FullName;
-        File.Copy(Pack, Path.Combine(bucket, "sample.ieltspack"));
-        File.WriteAllText(Path.Combine(bucket, "latest.json"), $$"""{"packID":"ielts-expert.sample","version":"1.0","file":"sample.ieltspack","size":{{new FileInfo(Pack).Length}},"minimumAppVersion":"1.0.0"}""");
+        Publish(bucket, "1.0");
         using var server = new RangeServer(bucket);
         using var app = new AppDriver(TestContext, Options("-Language", "en", "-PackBaseURL", server.Base.ToString()));
         app.Click("pack-online");
@@ -189,6 +196,67 @@ public class ShellTests
         app.Screenshot("clear");
         app.ClickButton("Clear");
         app.WaitUntil(() => app.Has("download-everything"));
+    }
+
+    [TestMethod]
+    public void UpdatesAreOfferedAndInstalled()
+    {
+        var bucket = Directory.CreateDirectory(Path.Combine(support, "bucket")).FullName;
+        Publish(bucket, "1.0");
+        using var server = new RangeServer(bucket);
+        using var app = new AppDriver(TestContext, Options("-Language", "en", "-PackBaseURL", server.Base.ToString(), "-ReleaseEndpoint", new Uri(server.Base, "release.json").ToString()));
+        app.Click("pack-online");
+        app.Find("sidebar-listening");
+        Assert.IsFalse(app.Has("update-banner"));
+
+        // Nothing is published yet.
+        app.Click("settings");
+        app.Click("check-updates");
+        app.WaitUntil(() => app.HasText("You’re Up to Date"));
+        app.Screenshot("none");
+
+        Publish(bucket, "1.1", minimumAppVersion: "99.0.0");
+        File.WriteAllText(Path.Combine(bucket, "release.json"), $$"""
+            {"tag_name":"v99.0.0","draft":false,"prerelease":false,"body":"## News\n\n- **More** exercises\n- See the [guide](https://example.org)\n\n## Download\n\nHidden",
+             "assets":[{"name":"IELTS-Expert-99.0.0-Setup.exe","size":1,"browser_download_url":"https://github.com/{{AppPaths.Repository}}/releases/download/v99.0.0/IELTS-Expert-99.0.0-Setup.exe"}]}
+            """);
+        app.Click("check-updates");
+        app.WaitForText("app-update", "IELTS Expert 99.0.0");
+        app.WaitForText("pack-update", "Question Pack 1.1");
+        Assert.IsTrue(app.HasText("This pack needs version 99.0.0 of the app or later. Update the app first."));
+        Assert.IsFalse(app.Has("update-pack"));
+        Thread.Sleep(300);
+        app.Screenshot("settings");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.F4);
+        app.WaitUntilGone("check-updates");
+
+        app.Click("update-banner");
+        app.WaitUntil(() => app.Text("update-notes").Contains("• More exercises", StringComparison.Ordinal));
+        Assert.DoesNotContain("Hidden", app.Text("update-notes"));
+        Thread.Sleep(300);
+        app.Screenshot("banner");
+        app.Click("skip-update");
+        app.WaitUntilGone("app-update");
+        app.Find("pack-update");
+        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        app.WaitUntilGone("pack-update");
+
+        Publish(bucket, "1.2");
+        File.Delete(Path.Combine(bucket, "release.json"));
+        app.Click("settings");
+        app.Click("check-updates");
+        app.WaitForText("pack-update", "Question Pack 1.2");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.F4);
+        app.WaitUntilGone("check-updates");
+        app.Click("update-banner");
+        Thread.Sleep(300);
+        app.Screenshot("pack");
+        app.Click("update-pack");
+        app.WaitUntilGone("update-pack");
+        app.WaitUntilGone("update-banner");
+        Assert.IsTrue(Directory.EnumerateFiles(Path.Combine(support, "Packs")).All(file => !Path.GetFileName(file).StartsWith("sample-1.0", StringComparison.Ordinal)));
+        app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());
+        app.Find("close-activity");
     }
 
     [TestMethod]
