@@ -1,5 +1,6 @@
 using IELTSExpert.Core.Localization;
 using IELTSExpert.Questions;
+using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -110,6 +111,7 @@ internal sealed class NoteFlyout : IClosable
             FlyoutPresenterStyle = AnnotationFlyout.Presenter(new Thickness(14)),
             ShouldConstrainToRootBounds = false,
         };
+        field.ShowTextCursorInOwnWindow();
         flyout.Opened += (_, _) => field.Focus(FocusState.Programmatic);
         flyout.Closed += (_, _) => Closed?.Invoke();
         flyout.ShowAt(text, AnnotationFlyout.Options(line, FlyoutShowMode.Standard));
