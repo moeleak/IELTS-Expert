@@ -71,10 +71,8 @@ public final class Practice {
 
     // MARK: Preparing
 
-    /// What has to be downloaded before an attempt can be opened.
-    public func paths(for attempt: Attempt) -> [String] { core.attemptPaths(attempt: attempt) }
-    /// What has to be downloaded before a mock exam in listening or reading can begin.
-    public func paths(forMock subject: Subject, unitIDs: [String]) -> [String] { unitIDs.flatMap(content.paths) + content.core.guidancePaths(subject: subject) }
+    /// What has to be downloaded before an activity can begin. Nil when its attempt no longer exists.
+    public func paths(for activity: Activity) -> [String]? { core.activityPaths(activity: activity) }
 
     /// The units of the pack that fit a part of the paper of a mock exam.
     public func paperChoices(_ subject: Subject, part: Int) -> [PaperChoice] { core.paperChoices(subject: subject, part: part) }

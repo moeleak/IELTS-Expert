@@ -235,7 +235,8 @@ struct ExamTests {
         defer { fixture.close() }
         let units = try #require(fixture.practice.drawPaper(.listening))
         #expect(units.count == paperPartCount(subject: .listening))
-        #expect(!fixture.practice.paths(forMock: .listening, unitIDs: units).isEmpty)
+        #expect(fixture.practice.paths(for: .mock(subject: .listening, unitIds: units))?.isEmpty == false)
+        #expect(fixture.practice.paths(for: .resume(attemptId: UUID())) == nil)
         #expect(fixture.practice.paperChoices(.listening, part: 1).map(\.id).contains(units[0]))
         let run = try await fixture.practice.mock(.listening, unitIDs: units)
         defer { run.close() }
