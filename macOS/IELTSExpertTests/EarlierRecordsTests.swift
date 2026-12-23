@@ -9,7 +9,8 @@ import Testing
     private let folder = URL.temporaryDirectory.appending(path: "EarlierRecordsTests-\(UUID().uuidString)", directoryHint: .isDirectory)
     private let suite = "EarlierRecordsTests-\(UUID().uuidString)"
     private let defaults: UserDefaults
-    private let day = Date(timeIntervalSince1970: 1_700_000_000.123)
+    /// The new file keeps milliseconds.
+    private let day = Date(timeIntervalSince1970: 1_700_000_000.125)
 
     init() throws {
         defaults = UserDefaults(suiteName: suite)!
@@ -137,10 +138,6 @@ import Testing
         container.mainContext.insert(IELTSExpert.SpellingRecord(packID: "pack", unitID: "s1", itemID: "s1-1"))
         try container.mainContext.save()
 
-        // TEMPORARY: keeps the file for the repository.
-        try? FileManager.default.createDirectory(atPath: "/tmp/records-fixture", withIntermediateDirectories: true)
-        for (name, data) in try contents() { try data.write(to: URL(filePath: "/tmp/records-fixture/\(name)")) }
-
         let read = try EarlierRecords.read(store)
         let first = try #require(read.attempts.first)
         #expect(first.id == attempt.id && first.subject == .listening && first.unitIds == ["l1", "l2"] && first.responses == [1: "A", 2: "two"] && first.flagged == [2])
@@ -148,6 +145,27 @@ import Testing
         #expect(read.annotations.map(\.anchor) == ["q:7"] && read.annotations.map(\.range) == [TextSpan(start: 4, length: 9)])
         #expect(read.essays.map(\.id) == [essay.id] && read.essays.map(\.text) == ["An essay"])
         #expect(read.mistakes.map(\.number) == [3] && read.spelling.map(\.itemId) == ["s1-1"])
+    }
+
+    /// The file was written by the models of version 1.0.0.
+    @Test func aFileOfTheLastVersionIsTakenOver() throws {
+        let file = try #require(Bundle(for: Self.self).url(forResource: "Records-1.0.0", withExtension: "store"))
+        try FileManager.default.copyItem(at: file, to: store)
+        let database = try openDatabase()
+        #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
+
+        let records = IELTSCore.RecordStore(database: database, packID: "pack")
+        let attempt = try #require(records.attempts.first)
+        #expect(attempt.id == UUID(uuidString: "3E57E5A0-F89A-4566-9E76-1651AB05B7BC"))
+        #expect(attempt.subject == .listening && attempt.isMock && attempt.title == "Listening" && attempt.unitIds == ["l1", "l2"] && attempt.total == 20)
+        #expect(attempt.responses == [1: "A", 2: "two"] && attempt.flagged == [2] && attempt.submittedAt != nil)
+        #expect(records.annotations(unitID: "r1").map(\.anchor) == ["q:7"])
+        #expect(records.annotations(unitID: "r1").map(\.range) == [TextSpan(start: 4, length: 9)])
+        #expect(records.annotations(unitID: "r1").map(\.note) == ["Why?"] && records.annotations(unitID: "r1").map(\.quote) == ["the words"])
+        #expect(records.essays.map(\.text) == ["An essay"] && records.essays[0].submittedAt == nil)
+        #expect(records.mistakes.map(\.number) == [3] && records.mistakes[0].unitId == "l1")
+        #expect(records.spelling.map(\.itemId) == ["s1-1"])
+        database.close()
     }
 
     /// The first version had no anchors and quotes for annotations.
