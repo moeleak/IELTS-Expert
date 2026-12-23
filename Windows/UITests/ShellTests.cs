@@ -170,7 +170,8 @@ public class ShellTests
         Rectangle place;
         using (var app = OpenSample())
         {
-            app.Window.Patterns.Transform.Pattern.Move(200, 60);
+            // Above the taskbar at 150% too, or the window would come back a little higher.
+            app.Window.Patterns.Transform.Pattern.Move(200, 40);
             app.Window.Patterns.Transform.Pattern.Resize(Scaled(1000), Scaled(640));
             app.WaitUntil(() => app.Window.BoundingRectangle.Width == Scaled(1000));
             place = app.Window.BoundingRectangle;
