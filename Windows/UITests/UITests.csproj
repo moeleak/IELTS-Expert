@@ -11,5 +11,7 @@
     <PackageReference Include="FlaUI.UIA3" />
     <PackageReference Include="MSTest" />
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <Compile Include="../Core.Tests/TestPaths.cs;../Core.Tests/Source/RangeServer.cs" LinkBase="Shared" />
   </ItemGroup>
 </Project>

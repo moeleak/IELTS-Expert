@@ -1,0 +1,236 @@
+using System.Drawing;
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
+using IELTSExpert.Core.Tests.Source;
+
+namespace IELTSExpert.UITests;
+
+/// <summary>The window around the exercises: question packs, the library, languages and settings.</summary>
+[TestClass]
+public class ShellTests
+{
+    private static readonly string Pack = Environment.GetEnvironmentVariable("PACK_PATH") ?? throw new InvalidOperationException("Set PACK_PATH to the sample pack");
+
+    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert-").FullName;
+
+    public TestContext TestContext { get; set; } = null!;
+
+    [TestCleanup]
+    public void RemoveFiles() => Directory.Delete(support, recursive: true);
+
+    private string[] Options(params string[] more) => ["-SupportDirectory", support, "-UpdateChecks", "NO", "-SilentAudio", "1", .. more];
+
+    private AppDriver OpenSample(string language = "en", string theme = "Light")
+    {
+        var app = new AppDriver(TestContext, Options("-PackPath", Pack, "-Language", language, "-Theme", theme));
+        app.Find("sidebar-listening");
+        return app;
+    }
+
+    private static double Y(AppDriver app, string id) => app.Find(id).BoundingRectangle.Y;
+
+    [TestMethod]
+    [DataRow("en", "Light", "Listening")]
+    [DataRow("zh-Hans", "Dark", "听力")]
+    public void EverySectionOpensInBothThemesAndLanguages(string language, string theme, string listening)
+    {
+        using var app = OpenSample(language, theme);
+        app.WaitUntil(() => app.Find("sidebar-listening").Name == listening);
+        foreach (var section in new[] { "listening", "reading", "writing", "intensive", "spelling", "recall", "mock", "history", "mistakes" })
+        {
+            app.Click($"sidebar-{section}");
+            Thread.Sleep(400);
+            app.Screenshot($"{language}-{section}");
+        }
+    }
+
+    [TestMethod]
+    public void ListSortsFiltersAndSearches()
+    {
+        using var app = OpenSample();
+        app.Click("sidebar-reading");
+        app.WaitForText("row-count", "3 sets");
+        Assert.IsLessThan(Y(app, "unit-sample-r3"), Y(app, "unit-sample-r1"));
+        app.Click("sort-title");
+        app.Click("sort-title");
+        app.WaitUntil(() => Y(app, "unit-sample-r3") < Y(app, "unit-sample-r1"));
+
+        app.Click("search");
+        Keyboard.Type("城市");
+        app.WaitForText("row-count", "1 of 3 sets");
+        Assert.IsTrue(app.Has("unit-sample-r2") && !app.Has("unit-sample-r1"));
+        Keyboard.Type("x");
+        app.WaitForText("message-title", "No Results for “城市x”");
+        app.Screenshot("nothing-found");
+        // Every section starts with its own list.
+        app.Click("sidebar-listening");
+        app.WaitForText("row-count", "4 sets");
+        Assert.AreEqual("", app.Find("search").FindFirstDescendant(factory => factory.ByControlType(FlaUI.Core.Definitions.ControlType.Edit))!.AsTextBox().Text);
+
+        app.Click("filter");
+        app.ClickMenu("Part");
+        app.ClickMenu("Part 3");
+        app.WaitForText("row-count", "1 of 4 sets");
+        app.Click("filter");
+        Thread.Sleep(400);
+        app.Screenshot("filter");
+        app.Click("clear-filters");
+        app.WaitForText("row-count", "4 sets");
+    }
+
+    [TestMethod]
+    public void ExercisesOpenInEveryWay()
+    {
+        using var app = OpenSample();
+        app.Click("unit-sample-l2");
+        app.Click("open-unit");
+        app.Find("close-activity");
+        Assert.IsFalse(app.Has("sidebar-listening"));
+        app.Screenshot("activity");
+        app.Click("close-activity");
+
+        // The list still has the selection and the keyboard.
+        app.WaitUntil(() => app.Find("unit-sample-l2").Patterns.SelectionItem.Pattern.IsSelected.Value);
+        Thread.Sleep(300);
+        Keyboard.Press(VirtualKeyShort.DOWN);
+        Keyboard.Press(VirtualKeyShort.ENTER);
+        app.WaitForText("message-title", "Planning a Project");
+        app.Click("close-activity");
+
+        app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());
+        app.Click("close-activity");
+        Mouse.RightClick(app.Find("unit-sample-l4").BoundingRectangle.Center());
+        app.Click("menu-intensive");
+        app.WaitForText("message-title", "IntensiveRun");
+    }
+
+    [TestMethod]
+    public void SidebarStaysHiddenAfterARestart()
+    {
+        using (var app = OpenSample())
+        {
+            var open = app.Find("units").BoundingRectangle.X;
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_S);
+            app.WaitUntil(() => app.Find("units").BoundingRectangle.X < open - 100);
+            app.Screenshot("hidden");
+            app.Close();
+        }
+        using (var app = OpenSample()) app.WaitUntil(() => app.Find("units").BoundingRectangle.X < app.Window.BoundingRectangle.X + 150);
+    }
+
+    [TestMethod]
+    public void WindowKeepsItsPlaceAndFillsTheScreen()
+    {
+        Rectangle place;
+        using (var app = OpenSample())
+        {
+            app.Window.Patterns.Transform.Pattern.Move(300, 120);
+            app.Window.Patterns.Transform.Pattern.Resize(1000, 700);
+            app.WaitUntil(() => app.Window.BoundingRectangle.Width == 1000);
+            place = app.Window.BoundingRectangle;
+            app.Screenshot("small");
+            app.Window.Patterns.Transform.Pattern.Resize(300, 200);
+            Assert.IsGreaterThanOrEqualTo(900, app.Window.BoundingRectangle.Width);
+            app.Window.Patterns.Transform.Pattern.Resize(place.Width, place.Height);
+            Keyboard.Press(VirtualKeyShort.F11);
+            app.WaitUntil(() => app.Window.BoundingRectangle.Width >= 1900);
+            Thread.Sleep(500);
+            app.Screenshot("full-screen");
+            app.Click("leave-full-screen");
+            app.WaitUntil(() => app.Window.BoundingRectangle.Width == place.Width);
+            app.Close();
+        }
+        using (var app = OpenSample()) Assert.AreEqual(place, app.Window.BoundingRectangle);
+    }
+
+    // MARK: Question packs
+
+    [TestMethod]
+    public void QuestionPackIsChosenAtTheFirstStart()
+    {
+        // The address refuses connections.
+        using var app = new AppDriver(TestContext, Options("-Language", "en", "-PackBaseURL", "http://127.0.0.1:9/"));
+        app.Find("pack-file");
+        app.Screenshot("chooser");
+        app.Click("pack-online");
+        app.WaitForText("message-title", "Can’t Open Question Pack");
+        app.Screenshot("failure");
+        app.Click("pack-file");
+        Thread.Sleep(2000);
+        app.Screenshot("picker");
+        Keyboard.Type(Pack);
+        Keyboard.Press(VirtualKeyShort.ENTER);
+        app.Find("sidebar-listening");
+    }
+
+    [TestMethod]
+    public void OnlinePackIsDownloadedBitByBitAndCompletely()
+    {
+        var bucket = Directory.CreateDirectory(Path.Combine(support, "bucket")).FullName;
+        File.Copy(Pack, Path.Combine(bucket, "sample.ieltspack"));
+        File.WriteAllText(Path.Combine(bucket, "latest.json"), $$"""{"packID":"ielts-expert.sample","version":"1.0","file":"sample.ieltspack","size":{{new FileInfo(Pack).Length}},"minimumAppVersion":"1.0.0"}""");
+        using var server = new RangeServer(bucket);
+        using var app = new AppDriver(TestContext, Options("-Language", "en", "-PackBaseURL", server.Base.ToString()));
+        app.Click("pack-online");
+        app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());
+        app.Click("close-activity");
+        Thread.Sleep(500);
+        app.Screenshot("one-downloaded");
+
+        app.Click("settings");
+        app.Click("settings-questionpack");
+        app.Screenshot("settings");
+        app.Click("download-everything");
+        app.WaitUntil(() => app.HasText("Everything, available offline"));
+        app.Screenshot("everything");
+        app.Click("clear-downloads");
+        app.Find("dialog-message");
+        app.Screenshot("clear");
+        app.ClickButton("Clear");
+        app.WaitUntil(() => app.Has("download-everything"));
+    }
+
+    [TestMethod]
+    public void SecondCopyPassesItsFileToTheFirst()
+    {
+        using var app = new AppDriver(TestContext, Options("-Language", "en"));
+        app.Find("pack-file");
+        Assert.AreEqual(0, AppDriver.Run([.. Options(), Pack]));
+        app.Find("sidebar-listening");
+    }
+
+    // MARK: Settings
+
+    [TestMethod]
+    public void LanguageChangesAfterARestart()
+    {
+        using var english = new AppDriver(TestContext, Options("-PackPath", Pack));
+        english.WaitUntil(() => english.Find("sidebar-reading").Name == "Reading");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
+        english.Find("language").AsComboBox().Select("简体中文");
+        english.Find("restart");
+        english.Screenshot("settings");
+        english.Click("restart");
+        using var chinese = english.Relaunched();
+        chinese.WaitUntil(() => chinese.Find("sidebar-reading").Name == "阅读");
+        chinese.Click("settings");
+        chinese.Find("language");
+        Thread.Sleep(400);
+        chinese.Screenshot("chinese-settings");
+    }
+
+    [TestMethod]
+    public void DamagedRecordsAreNeverReplaced()
+    {
+        var file = Path.Combine(support, "Records.sqlite");
+        File.WriteAllText(file, "These are not records, but they could be important to somebody.");
+        using (var app = new AppDriver(TestContext, Options("-PackPath", Pack, "-Language", "en")))
+        {
+            app.WaitForText("message-title", "Can’t Open Your Records");
+            app.Screenshot("message");
+            app.Close();
+        }
+        Assert.AreEqual("These are not records, but they could be important to somebody.", File.ReadAllText(file));
+    }
+}

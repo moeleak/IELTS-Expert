@@ -6,6 +6,7 @@ using System.Text;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
+using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
@@ -17,7 +18,7 @@ namespace IELTSExpert.UITests;
 /// <remarks>Set APP_PATH to IELTSExpert.exe of a preview build. Screenshots go to SCREENSHOTS.</remarks>
 public sealed class AppDriver : IDisposable
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
     private static readonly string Screenshots = Environment.GetEnvironmentVariable("SCREENSHOTS") ?? Path.Combine(AppContext.BaseDirectory, "Screenshots");
 
     private readonly UIA3Automation automation = new();
@@ -25,22 +26,54 @@ public sealed class AppDriver : IDisposable
     private readonly TestContext context;
 
     public AppDriver(TestContext context, params string[] options)
+        : this(context, Application.Launch(Start(options)))
+    {
+    }
+
+    private AppDriver(TestContext context, Application app)
     {
         this.context = context;
-        var path = Environment.GetEnvironmentVariable("APP_PATH") ?? throw new InvalidOperationException("Set APP_PATH to IELTSExpert.exe of a preview build");
-        app = Application.Launch(new ProcessStartInfo(path, options) { UseShellExecute = false });
+        this.app = app;
         Window = app.GetMainWindow(automation, Patience) ?? throw new TimeoutException("The window didn't open");
         Window.Focus();
     }
 
     public Window Window { get; }
 
+    private static ProcessStartInfo Start(IEnumerable<string> options) =>
+        new(Environment.GetEnvironmentVariable("APP_PATH") ?? throw new InvalidOperationException("Set APP_PATH to IELTSExpert.exe of a preview build"), options) { UseShellExecute = false };
+
+    /// <summary>Starts the app and returns how it ended, for a copy that finds another one running.</summary>
+    public static int Run(params string[] options)
+    {
+        using var process = Process.Start(Start(options))!;
+        if (process.WaitForExit(Patience)) return process.ExitCode;
+        process.Kill();
+        throw new TimeoutException("The second copy didn't end");
+    }
+
+    /// <summary>Closes the window as a user does, so that the app saves everything.</summary>
+    public void Close()
+    {
+        Window.Close();
+        Wait(() => app.HasExited ? "ended" : null, () => "The app didn't end", mayEnd: true);
+        Assert.AreEqual(0, app.ExitCode);
+    }
+
+    /// <summary>Waits until the app has started itself again.</summary>
+    public AppDriver Relaunched()
+    {
+        var old = app.ProcessId;
+        var next = Wait(() => Process.GetProcessesByName("IELTSExpert").FirstOrDefault(process => process.Id != old && process.MainWindowHandle != 0), () => "The app didn't start again", mayEnd: true);
+        return new AppDriver(context, Application.Attach(next));
+    }
+
     public void Dispose()
     {
         if (context.CurrentTestOutcome is not UnitTestOutcome.Passed)
         {
             Screenshot("failure");
-            File.WriteAllText(Path.Combine(Screenshots, $"{context.TestName}-elements.txt"), Describe(Window));
+            if (!app.HasExited) File.WriteAllText(Path.Combine(Screenshots, $"{context.TestName}-elements.txt"), Describe(Window));
         }
         if (!app.HasExited) app.Kill();
         app.Dispose();
@@ -50,9 +83,35 @@ public sealed class AppDriver : IDisposable
     // MARK: Elements
 
     /// <summary>Waits for an element. Popups are windows of their own on the desktop, but UI Automation lists them below the main window.</summary>
-    public AutomationElement Find(string id) => Wait(() => Window.FindFirstDescendant(id), $"{id} didn't appear");
+    public AutomationElement Find(string id) => Wait(() => Locate(factory => factory.ByAutomationId(id)), $"{id} didn't appear");
 
-    public bool Has(string id) => Window.FindFirstDescendant(id) is not null;
+    public bool Has(string id) => Locate(factory => factory.ByAutomationId(id)) is not null;
+
+    public bool HasText(string text) => Locate(factory => factory.ByName(text)) is not null;
+
+    /// <summary>Clicks a button of a dialog.</summary>
+    public void ClickButton(string text) => ClickNamed(text, factory => factory.ByControlType(ControlType.Button));
+
+    /// <summary>Clicks an item of an open menu.</summary>
+    public void ClickMenu(string text) => ClickNamed(text, factory => factory.ByControlType(ControlType.MenuItem).Or(factory.ByControlType(ControlType.RadioButton)));
+
+    private void ClickNamed(string text, Func<ConditionFactory, ConditionBase> type)
+    {
+        // Menus and dialogs move while they appear.
+        Thread.Sleep(400);
+        Click(Wait(() => Locate(factory => factory.ByName(text).And(type(factory))), $"“{text}” didn't appear").BoundingRectangle.Center());
+    }
+
+    /// <summary>Looks in all windows of the app, the latest first.</summary>
+    private AutomationElement? Locate(Func<ConditionFactory, ConditionBase> condition)
+    {
+        if (app.HasExited) return null;
+        foreach (var window in app.GetAllTopLevelWindows(automation).OrderBy(window => window.Equals(Window)))
+        {
+            if (window.FindFirstDescendant(condition) is { } element) return element;
+        }
+        return Window.FindFirstDescendant(condition);
+    }
 
     public void WaitUntilGone(string id) => Wait(() => Has(id) ? null : id, $"{id} didn't disappear");
 
@@ -69,17 +128,20 @@ public sealed class AppDriver : IDisposable
 
     private T Wait<T>(Func<T?> find, string message) where T : class => Wait(find, () => message);
 
-    private T Wait<T>(Func<T?> find, Func<string> message) where T : class
+    private T Wait<T>(Func<T?> find, Func<string> message, bool mayEnd = false) where T : class
     {
         var watch = Stopwatch.StartNew();
         while (true)
         {
-            if (app.HasExited) throw new InvalidOperationException($"The app ended with code {app.ExitCode:X8}");
+            if (!mayEnd && app.HasExited) throw new InvalidOperationException($"The app ended with code {app.ExitCode:X8}");
             if (find() is { } result) return result;
             if (watch.Elapsed > Patience) throw new TimeoutException(message());
             Thread.Sleep(50);
         }
     }
+
+    /// <summary>Waits until something is true.</summary>
+    public void WaitUntil(Func<bool> isTrue, [CallerArgumentExpression(nameof(isTrue))] string message = "") => Wait(() => isTrue() ? "" : null, $"never true: {message}");
 
     // MARK: Mouse and keyboard
 
