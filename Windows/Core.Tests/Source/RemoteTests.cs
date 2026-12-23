@@ -345,6 +345,23 @@ public class RemoteTests
         Assert.IsTrue(((RemotePackSource)again.Source).IsAvailable(["media/00.mp3"]));
     }
 
+    /// <summary>A cache that can't be read for a moment must not count as a missing one, which would be downloaded again.</summary>
+    [TestMethod]
+    [DataRow(".partial")]
+    [DataRow(".have")]
+    public async Task HeldCacheIsNotMissing(string suffix)
+    {
+        if (!HeldFile.IsPossible) Assert.Inconclusive("needs a user without special rights");
+        const string name = "pack-1.ieltspack";
+        using var fixture = new Fixture();
+        fixture.Publish("1");
+        (await fixture.Library.OpenAsync(TestContext.CancellationToken)).Dispose();
+        var folder = fixture.Library.Directory;
+        using (new HeldFile(Path.Combine(folder, name + suffix))) Assert.AreEqual(PackErrorKind.IO, Assert.ThrowsExactly<PackException>(() => LocalCache.Open(folder, name)).Kind);
+        using var cache = LocalCache.Open(folder, name);
+        Assert.IsNotNull(cache);
+    }
+
     [TestMethod]
     public async Task BadManifestAndClear()
     {

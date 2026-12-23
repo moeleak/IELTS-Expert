@@ -287,8 +287,11 @@ public sealed class LibraryModelTests : IDisposable
         connection.Hold();
         library.StartFullDownload();
         var installing = library.InstallAsync(release);
+        await WaitAsync(() => library.FullDownload is not FullDownload.Running);
+        // The rest of the old version isn't needed any more.
         library.StartFullDownload();
-        Assert.AreEqual("1", library.OnlinePackVersion);
+        Assert.IsNotInstanceOfType<FullDownload.Running>(library.FullDownload);
+        Assert.AreEqual(("1", true), (library.OnlinePackVersion, library.IsInstalling));
         connection.Release();
         await installing;
         Assert.IsInstanceOfType<FullDownload.Running>(library.FullDownload);
