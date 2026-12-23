@@ -7,6 +7,7 @@ mod intensive_run;
 mod mock_exam;
 mod opening;
 mod spelling_run;
+mod threads;
 mod writing_run;
 
 use std::sync::{Arc, Mutex, Weak};
