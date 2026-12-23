@@ -85,6 +85,8 @@ internal static class ExplanationPanel
         AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         var text = Text(context, explanation.Text);
         text.IsTextSelectionEnabled = true;
+        // The empty space beside it doesn't need the cursor for text.
+        text.HorizontalAlignment = HorizontalAlignment.Left;
         return new Border
         {
             Style = Styles.Find(card),

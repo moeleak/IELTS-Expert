@@ -22,6 +22,8 @@ internal sealed class ExamPopover : IClosable
 {
     /// <summary>Between the line of text and the box; the arrow is inside this space.</summary>
     private const double Gap = 8;
+    /// <summary>The height that it needs below the text.</summary>
+    public const double Room = 88;
     private const double Arrow = 5.5;
 
     private readonly Popup popup;
@@ -30,18 +32,16 @@ internal sealed class ExamPopover : IClosable
     private readonly FrameworkElement text;
     private readonly UIElement root;
     private readonly Rect line;
-    private readonly bool prefersAbove;
     private readonly PointerEventHandler closeOnPress;
     private readonly KeyEventHandler closeOnEscape;
     private Size windowSize;
     private Point? shown;
 
-    /// <param name="line">In the coordinates of <paramref name="text"/>. Like in the exam, the box goes below the text, or above it after selecting backwards.</param>
-    public ExamPopover(IReadOnlyList<AnnotationAction> actions, ExamTheme theme, FrameworkElement text, Rect line, bool prefersAbove)
+    /// <param name="line">In the coordinates of <paramref name="text"/>. The box goes below it.</param>
+    public ExamPopover(IReadOnlyList<AnnotationAction> actions, ExamTheme theme, FrameworkElement text, Rect line)
     {
         this.text = text;
         this.line = line;
-        this.prefersAbove = prefersAbove;
         root = text.XamlRoot.Content;
         windowSize = text.XamlRoot.Size;
 
@@ -101,20 +101,18 @@ internal sealed class ExamPopover : IClosable
     {
         var target = text.TransformToVisual(null).TransformBounds(line);
         var size = box.DesiredSize;
-        double above = target.Top - Gap - size.Height, below = target.Bottom + Gap;
-        var isAbove = prefersAbove ? above >= 0 : below + size.Height > windowSize.Height;
         var middle = target.X + target.Width / 2;
         var x = Math.Round(Math.Max(4, Math.Min(middle - size.Width / 2, windowSize.Width - 4 - size.Width)));
-        var place = new Point(x, Math.Round(isAbove ? above : below));
+        var place = new Point(x, Math.Round(target.Bottom + Gap));
         if (place == shown) return;
         shown = place;
         popup.HorizontalOffset = place.X;
         popup.VerticalOffset = place.Y;
-        outline.Data = Outline(size, Math.Clamp(middle - x, Arrow + 4, size.Width - Arrow - 4), isAbove);
+        outline.Data = Outline(size, Math.Clamp(middle - x, Arrow + 4, size.Width - Arrow - 4));
     }
 
-    /// <summary>A rounded frame with an arrow at the top, or at the bottom when the box is above the text.</summary>
-    private static PathGeometry Outline(Size size, double arrow, bool isAbove)
+    /// <summary>A rounded frame with an arrow at the top.</summary>
+    private static PathGeometry Outline(Size size, double arrow)
     {
         // Half a pixel inside, so that the frame covers whole pixels.
         const double corner = 3.5, inset = 0.5;
@@ -123,22 +121,13 @@ internal sealed class ExamPopover : IClosable
         void Line(double x, double y) => figure.Segments.Add(new LineSegment { Point = new Point(x, y) });
         void Corner(double x, double y) => figure.Segments.Add(new ArcSegment { Point = new Point(x, y), Size = new Size(corner, corner), SweepDirection = SweepDirection.Clockwise });
         Corner(inset + corner, inset);
-        if (!isAbove)
-        {
-            Line(arrow - Arrow, inset);
-            Line(arrow, inset - Arrow);
-            Line(arrow + Arrow, inset);
-        }
+        Line(arrow - Arrow, inset);
+        Line(arrow, inset - Arrow);
+        Line(arrow + Arrow, inset);
         Line(right - corner, inset);
         Corner(right, inset + corner);
         Line(right, bottom - corner);
         Corner(right - corner, bottom);
-        if (isAbove)
-        {
-            Line(arrow + Arrow, bottom);
-            Line(arrow, bottom + Arrow);
-            Line(arrow - Arrow, bottom);
-        }
         Line(inset + corner, bottom);
         Corner(inset, bottom - corner);
         return new PathGeometry { Figures = { figure } };

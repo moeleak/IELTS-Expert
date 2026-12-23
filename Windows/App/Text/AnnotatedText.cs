@@ -39,6 +39,9 @@ public sealed partial class AnnotatedText : UserControl
     private Point? pressed;
     private TextSpan selectionBefore;
     private IClosable? popover;
+    /// <summary>Counts the popovers, because one can be replaced before it is shown.</summary>
+    private int popovers;
+    private bool? showsTextCursor;
 
     /// <param name="content">The text.</param>
     /// <param name="look">Font and colours.</param>
@@ -82,6 +85,8 @@ public sealed partial class AnnotatedText : UserControl
         // The control marks these events as handled.
         block.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPressed), true);
         block.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnReleased), true);
+        block.AddHandler(PointerMovedEvent, new PointerEventHandler(ShowCursor), true);
+        Loaded += (_, _) => ShowCursor(isText: false);
         // The control gives up the pointer just before it reports that the button was released.
         block.PointerCaptureLost += (_, _) =>
         {
@@ -222,8 +227,9 @@ public sealed partial class AnnotatedText : UserControl
         // A double click selects a word without moving the pointer.
         if (!selection.IsEmpty && (hasMoved || selection != selectionBefore))
         {
-            var isOtherLine = Math.Abs(end.Y - start.Y) > look.Line.Height / 2;
-            if (Annotations is not null) ShowActions(selection, end, isBackward: isOtherLine ? end.Y < start.Y : end.X < start.X - 2);
+            // The popover goes below the selected text, also when it was selected from its end.
+            var isUpwards = start.Y - end.Y > look.Line.Height / 2;
+            if (Annotations is not null) ShowActions(selection, isUpwards ? start : end);
         }
         else if (Clicked is not null)
         {
@@ -233,6 +239,36 @@ public sealed partial class AnnotatedText : UserControl
         {
             ShowActions(mark, end);
         }
+    }
+
+    /// <summary>The control has the cursor for text everywhere, also in the empty space after a line.</summary>
+    private void ShowCursor(object sender, PointerRoutedEventArgs args)
+    {
+        // Blanks have their own.
+        if (args.OriginalSource is not (null or RichTextBlock)) return;
+        var pointer = args.GetCurrentPoint(block);
+        // Selecting goes on outside of the text.
+        ShowCursor(isText: pressed is not null || IsText(pointer.Position));
+    }
+
+    private void ShowCursor(bool isText)
+    {
+        if (isText == showsTextCursor) return;
+        showsTextCursor = isText;
+        block.ShowCursor(isText ? Cursors.Text : Clicked is null ? Cursors.Arrow : Cursors.Hand);
+    }
+
+    /// <summary>Whether there is a letter at a point. The room between two lines belongs to both.</summary>
+    private bool IsText(Point point)
+    {
+        if (Source.Length == 0) return false;
+        var offset = Map.StoredOffset(block.GetPositionFromPoint(point).Offset);
+        return new[] { offset, offset - 1 }.Any(index =>
+        {
+            if (index < 0 || index >= Source.Length) return false;
+            var letter = CharacterRect(index);
+            return point.X >= letter.Left && point.X <= letter.Right && point.Y >= letter.Top - look.LineSpacing && point.Y <= letter.Bottom + look.LineSpacing;
+        });
     }
 
     private void ClearSelection()
@@ -309,7 +345,7 @@ public sealed partial class AnnotatedText : UserControl
 
     // MARK: Popovers
 
-    private void ShowActions(TextSpan selection, Point point, bool isBackward)
+    private void ShowActions(TextSpan selection, Point point)
     {
         var line = LineRect(selection, point);
         var touched = marks.Where(mark => !mark.Range.Intersect(selection).IsEmpty).ToList();
@@ -323,7 +359,7 @@ public sealed partial class AnnotatedText : UserControl
         List<AnnotationAction> actions =
         [
             // In the exam style notes are written in the panel on the right.
-            new(AnnotationActionKind.Note, isEnglish ? "Note" : L.T("Note"), () => { if (isEnglish) AddNote(""); else Edit("", selection, line, AddNote, null); }),
+            new(AnnotationActionKind.Note, isEnglish ? "Note" : L.T("Note"), () => { if (isEnglish) AddNote(""); else EditAsync("", selection, line, AddNote, null); }),
             new(AnnotationActionKind.Highlight, isEnglish ? "Highlight" : L.T("Highlight"), () => AddNote(null)),
         ];
         // A click on option text chooses the answer, so existing annotations are deleted from here.
@@ -335,7 +371,7 @@ public sealed partial class AnnotatedText : UserControl
                 foreach (var mark in touched) Annotations?.Delete(mark.Id);
             }));
         }
-        Present(actions, line, isBackward);
+        PresentAsync(actions, line);
     }
 
     private void ShowActions(AnnotationMark mark, Point point)
@@ -351,22 +387,32 @@ public sealed partial class AnnotatedText : UserControl
             popover?.Close();
             Annotations?.Delete(mark.Id);
         }
-        void EditNote() => Edit(mark.Note ?? "", mark.Range, line, note => { popover?.Close(); Annotations?.Update(mark.Id, note); }, Delete);
+        void EditNote() => EditAsync(mark.Note ?? "", mark.Range, line, note => { popover?.Close(); Annotations?.Update(mark.Id, note); }, Delete);
         var delete = new AnnotationAction(AnnotationActionKind.Delete, DeleteTitle([mark]), Delete);
-        if (look.Theme is not null) Present([delete], line, isAbove: false);
+        if (look.Theme is not null) PresentAsync([delete], line);
         else if (mark.Note is not null) EditNote();
-        else Present([new(AnnotationActionKind.Note, L.T("Note"), EditNote), delete], line, isAbove: false);
+        else PresentAsync([new(AnnotationActionKind.Note, L.T("Note"), EditNote), delete], line);
     }
 
-    private void Present(IReadOnlyList<AnnotationAction> actions, Rect line, bool isAbove)
+    /// <summary>Popovers are always below the text.</summary>
+    /// <returns>False when something else happened meanwhile.</returns>
+    private async Task<bool> MakeRoomAsync(Rect line, double height)
     {
         popover?.Close();
-        popover = look.Theme is { } theme ? new Exam.Computer.ExamPopover(actions, theme, block, line, isAbove) : new AnnotationFlyout(actions, block, line);
+        var number = ++popovers;
+        await Scrolling.MakeRoomBelowAsync(block, line, height);
+        return number == popovers && IsLoaded;
     }
 
-    private void Edit(string note, TextSpan range, Rect line, Action<string?> save, Action? delete)
+    private async void PresentAsync(IReadOnlyList<AnnotationAction> actions, Rect line)
     {
-        popover?.Close();
+        if (!await MakeRoomAsync(line, look.Theme is null ? AnnotationFlyout.Room : Exam.Computer.ExamPopover.Room)) return;
+        popover = look.Theme is { } theme ? new Exam.Computer.ExamPopover(actions, theme, block, line) : new AnnotationFlyout(actions, block, line);
+    }
+
+    private async void EditAsync(string note, TextSpan range, Rect line, Action<string?> save, Action? delete)
+    {
+        if (!await MakeRoomAsync(line, NoteFlyout.Room)) return;
         pending = range;
         Paint();
         var editor = new NoteFlyout(note, block, line, save, delete);

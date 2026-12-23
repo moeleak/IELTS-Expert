@@ -11,6 +11,9 @@ namespace IELTSExpert.Text;
 /// <summary>The actions for a selection in the native appearance; the exam style uses ExamPopover.</summary>
 internal sealed class AnnotationFlyout : IClosable
 {
+    /// <summary>The height that it needs below the text.</summary>
+    public const double Room = 64;
+
     private readonly Flyout flyout;
 
     public AnnotationFlyout(IReadOnlyList<AnnotationAction> actions, FrameworkElement text, Rect line)
@@ -47,7 +50,7 @@ internal sealed class AnnotationFlyout : IClosable
     {
         Placement = FlyoutPlacementMode.Bottom,
         Position = new Point(line.X, line.Bottom),
-        // The flyout goes above the line when there is not enough room below.
+        // It never covers the line.
         ExclusionRect = line,
         ShowMode = mode,
     };
@@ -74,6 +77,9 @@ internal sealed class AnnotationFlyout : IClosable
 /// <summary>The panel for writing a note in the native appearance.</summary>
 internal sealed class NoteFlyout : IClosable
 {
+    /// <summary>The height that it needs below the text.</summary>
+    public const double Room = 248;
+
     private readonly Flyout flyout;
 
     public NoteFlyout(string note, FrameworkElement text, Rect line, Action<string?> save, Action? delete)

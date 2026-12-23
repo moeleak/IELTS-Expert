@@ -23,6 +23,7 @@
             TextWrapping="Wrap" />
         <TextBlock
             x:Name="MessageText"
+            HorizontalAlignment="Center"
             AutomationProperties.AutomationId="message"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             IsTextSelectionEnabled="True"

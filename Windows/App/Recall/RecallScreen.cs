@@ -108,7 +108,7 @@ internal sealed partial class RecallLine : UserControl
     public RecallLine(string content, bool isSecondary)
     {
         IsTabStop = false;
-        text = new TextBlock { Text = content, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        text = new TextBlock { Text = content, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, HorizontalAlignment = HorizontalAlignment.Left };
         if (isSecondary) text.Style = Styles.Find("SecondaryTextStyle");
         Content = grid = new Grid { Children = { text } };
     }
