@@ -91,6 +91,8 @@ private final class OptionMouseView: NSView {
     private var start: CGPoint?
 
     override func mouseDown(with event: NSEvent) {
+        // This view has no menu, so hand a Control-click to the one behind it, like a right click.
+        if event.modifierFlags.contains(.control) { return rightMouseDown(with: event) }
         start = event.locationInWindow
     }
 
@@ -100,9 +102,10 @@ private final class OptionMouseView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let start, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) >= 3 else { return }
+        // Without an option to drag, this stays a click even if the pointer moves a little.
+        guard let start, let payload, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) >= 3 else { return }
         self.start = nil
-        guard let payload, let window, let drag, let overlay = drag.overlay else { return }
+        guard let window, let drag, let overlay = drag.overlay else { return }
         let targets = drag.targets.allObjects.filter { $0.window === window && $0.target?.groupID == payload.groupID }
         let preview = NSImageView(frame: convert(bounds, to: overlay))
         preview.image = image?(bounds.size)
@@ -126,6 +129,7 @@ private final class OptionMouseView: NSView {
         var point = event.locationInWindow
         var current: OptionDropTarget.Target?
         var destination: OptionDropTarget?
+        var isReleased = false
 
         func move() {
             preview.setFrameOrigin(CGPoint(x: origin.x + point.x - start.x, y: origin.y + point.y - start.y))
@@ -154,7 +158,9 @@ private final class OptionMouseView: NSView {
                 }
                 point = event.locationInWindow
             } else if NSEvent.pressedMouseButtons & 1 == 0 {
-                stop.pointee = true
+                // The button can be up before its event arrives. Give up only if none came by the next timeout.
+                stop.pointee = ObjCBool(isReleased)
+                isReleased = true
                 return
             }
             let now = CACurrentMediaTime()

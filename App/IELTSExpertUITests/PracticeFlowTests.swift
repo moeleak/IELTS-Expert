@@ -318,6 +318,14 @@ final class PracticeFlowTests: XCTestCase {
         from.rightClick()
         focus(app.menuItems["Remove"].firstMatch)
         XCTAssertEqual(firstMarker.value as? String, "Unanswered")
+
+        chip.click()
+        let gap = from.coordinate(withNormalizedOffset: center)
+        gap.click(forDuration: 0.05, thenDragTo: gap.withOffset(CGVector(dx: 10, dy: 0)))
+        XCTAssertEqual(firstMarker.value as? String, "Answered", "A click counts even if the pointer moves inside the empty gap")
+        XCUIElement.perform(withKeyModifiers: .control) { from.click() }
+        focus(app.menuItems["Remove"].firstMatch)
+        XCTAssertEqual(firstMarker.value as? String, "Unanswered", "A Control-click opens the menu")
     }
 
     /// Opens a unit for each question kind, answers it and takes a screenshot.
