@@ -8,6 +8,7 @@ mod error;
 mod ffi;
 pub mod format;
 pub mod grading;
+pub mod library;
 pub mod localization;
 pub mod model;
 pub mod navigation;

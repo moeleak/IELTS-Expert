@@ -1,17 +1,18 @@
 use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 
 use super::{PackFile, PackSource};
 use crate::PackError;
-use crate::ffi::blocking;
+use crate::ffi::{blocking, lock};
 use crate::format::{PackEntry, PackHeader};
 
 pub struct FilePackSource {
     path: PathBuf,
-    file: Arc<PackFile>,
+    /// Nothing after it was closed.
+    file: Mutex<Option<Arc<PackFile>>>,
     length: u64,
 }
 
@@ -25,13 +26,17 @@ impl FilePackSource {
             file.map_err(|error| PackError::Io(format!("{}: {error}", path.display())))?;
         Ok(Self {
             path,
-            file: file.into(),
+            file: Mutex::new(Some(file.into())),
             length,
         })
     }
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    fn file(&self) -> Result<Arc<PackFile>, PackError> {
+        lock(&self.file).clone().ok_or(PackError::Cancelled)
     }
 }
 
@@ -50,12 +55,16 @@ impl PackSource for FilePackSource {
                 PackError::Corrupted("the data is truncated".into())
             });
         }
-        let file = self.file.clone();
+        let file = self.file()?;
         blocking(move || file.read(offset, count)).await
     }
 
     async fn load(&self, entry: &PackEntry) -> Result<Vec<u8>, PackError> {
-        let (file, entry) = (self.file.clone(), entry.clone());
+        let (file, entry) = (self.file()?, entry.clone());
         blocking(move || entry.verified(file.read_entry(&entry)?)).await
+    }
+
+    fn close(&self) {
+        lock(&self.file).take();
     }
 }

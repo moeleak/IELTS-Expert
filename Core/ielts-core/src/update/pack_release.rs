@@ -18,6 +18,11 @@ pub struct PackRelease {
 impl PackRelease {
     pub const FILE_NAME: &str = "latest.json";
 
+    /// Where the bucket names its newest pack.
+    pub fn endpoint(folder: &str) -> String {
+        address_in(folder, Self::FILE_NAME)
+    }
+
     /// The file can only give a name; downloads always come from the built-in bucket.
     pub fn address_in(&self, folder: &str) -> Result<String, PackError> {
         let is_allowed = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte);
@@ -43,7 +48,7 @@ impl PackRelease {
 }
 
 /// Adds a file name to the address of a folder, with or without a slash at its end.
-pub(crate) fn address_in(folder: &str, name: &str) -> String {
+fn address_in(folder: &str, name: &str) -> String {
     format!("{}/{name}", folder.trim_end_matches('/'))
 }
 

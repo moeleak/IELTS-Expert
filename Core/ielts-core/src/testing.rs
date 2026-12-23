@@ -1,7 +1,11 @@
 //! Helpers for the tests of several modules.
 
-use std::fs;
-use std::path::Path;
+mod bucket;
+mod practice_pack;
+mod range_server;
+
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
 
 use crate::Num;
 use crate::format::{PackEntryKind, PackHeader, PackWriter, path};
@@ -9,6 +13,10 @@ use crate::model::{
     AnswerOption, Catalog, ExamUnit, MatchingContent, PackCounts, PackManifest, Question,
     QuestionBody, QuestionGroup, Subject, json,
 };
+
+pub use bucket::Bucket;
+pub use practice_pack::{sound, write_practice_pack};
+pub use range_server::{Fault, RangeServer};
 
 pub const PACK_ID: &str = "test.pack";
 
@@ -20,6 +28,22 @@ pub fn file_names(directory: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+/// How many files of a folder this process has open. Only Linux tells.
+#[cfg(target_os = "linux")]
+pub fn open_files(directory: &Path) -> usize {
+    let is_inside = |file: fs::DirEntry| {
+        let path = fs::read_link(file.path());
+        path.is_ok_and(|path| path.starts_with(directory))
+    };
+    let files = fs::read_dir("/proc/self/fd").unwrap().flatten();
+    files.map(is_inside).filter(|is_inside| *is_inside).count()
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn open_files(_: &Path) -> usize {
+    0
 }
 
 /// The media depends on a seed, to create a new version where some of the content changed.
@@ -59,14 +83,24 @@ pub fn write_pack(file: &Path, version: &str, media: Option<&[(&str, Vec<u8>)]>)
         ("media/a.mp3", self::media(1, 5000)),
         ("media/b.png", self::media(2, 33)),
     ];
+    let catalog = json::write(&Catalog::default());
+    write_pack_with_catalog(file, version, media.unwrap_or(&standard), catalog)
+}
+
+pub fn write_pack_with_catalog(
+    file: &Path,
+    version: &str,
+    media: &[(&str, Vec<u8>)],
+    catalog: Vec<u8>,
+) -> PackHeader {
     let mut writer = PackWriter::new(file).unwrap();
     let mut add = |data: &[u8], path, kind| writer.add(data, path, kind).unwrap();
-    for (path, data) in media.unwrap_or(&standard) {
+    for (path, data) in media {
         add(data, path, PackEntryKind::Audio);
     }
     writer.begin_tail();
     let mut add = |data: Vec<u8>, path| writer.add(&data, path, PackEntryKind::Json).unwrap();
-    add(json::write(&Catalog::default()), path::CATALOG);
+    add(catalog, path::CATALOG);
     add(json::write(&manifest(version)), path::MANIFEST);
     writer.finish().unwrap()
 }
@@ -135,5 +169,45 @@ pub fn unit(id: &str, groups: Vec<QuestionGroup>) -> ExamUnit {
         passage: None,
         audio: None,
         groups,
+    }
+}
+
+/// Holds a file as another program does, so that nobody else can open it.
+pub struct HeldFile {
+    #[cfg(unix)]
+    path: PathBuf,
+    _file: File,
+}
+
+impl HeldFile {
+    /// Does nothing for the administrator of a Unix system, who can open every file.
+    #[cfg(unix)]
+    pub fn new(path: PathBuf) -> Option<Self> {
+        use std::os::unix::fs::PermissionsExt;
+
+        let file = File::open(&path).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+        let held = Self { path, _file: file };
+        File::open(&held.path).is_err().then_some(held)
+    }
+
+    #[cfg(windows)]
+    pub fn new(path: PathBuf) -> Option<Self> {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let mut options = File::options();
+        let file = options.read(true).write(true).share_mode(0).open(path);
+        Some(Self {
+            _file: file.unwrap(),
+        })
+    }
+}
+
+#[cfg(unix)]
+impl Drop for HeldFile {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+
+        fs::set_permissions(&self.path, fs::Permissions::from_mode(0o644)).unwrap();
     }
 }

@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 
+use super::RemotePackSource;
 use crate::PackError;
 use crate::format::PackEntry;
 
@@ -12,4 +13,12 @@ pub trait PackSource: Send + Sync {
 
     /// Reads an entry and checks its CRC.
     async fn load(&self, entry: &PackEntry) -> Result<Vec<u8>, PackError>;
+
+    /// Closes the files. Everything that still reads or downloads ends with [`PackError::Cancelled`]. Dropping the source closes them as well.
+    fn close(&self);
+
+    /// Nothing for a local file.
+    fn remote(&self) -> Option<&RemotePackSource> {
+        None
+    }
 }

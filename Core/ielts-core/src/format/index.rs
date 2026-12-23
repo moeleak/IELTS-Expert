@@ -38,8 +38,13 @@ impl PackEntry {
 
     /// Returns the content if it passes the CRC check.
     pub fn verified(&self, data: Vec<u8>) -> Result<Vec<u8>, PackError> {
-        if data.len() as u64 == self.length && crc32fast::hash(&data) == self.crc {
-            Ok(data)
+        self.verify(&data)?;
+        Ok(data)
+    }
+
+    pub fn verify(&self, data: &[u8]) -> Result<(), PackError> {
+        if data.len() as u64 == self.length && crc32fast::hash(data) == self.crc {
+            Ok(())
         } else {
             Err(PackError::ChecksumMismatch(self.path.clone()))
         }

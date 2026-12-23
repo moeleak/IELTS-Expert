@@ -115,6 +115,7 @@ fn set_sparse(file: &File) {
 #[cfg(test)]
 mod tests {
     use std::thread;
+    use std::time::{Duration, Instant};
 
     use super::*;
 
@@ -136,6 +137,27 @@ mod tests {
         assert_eq!(file.read((1 << 20) - 4, 4).unwrap(), b"\0end");
         let truncated = PackError::Corrupted("the data is truncated".into());
         assert_eq!(file.read((1 << 20) - 2, 3), Err(truncated));
+    }
+
+    /// A new online pack must not take the size of the whole pack on the disk.
+    #[test]
+    fn reserved_files_take_no_space() {
+        const LENGTH: u64 = 3 << 30;
+        let directory = tempfile::tempdir().unwrap();
+        let file = create(&directory);
+        let started = Instant::now();
+        file.reserve(LENGTH).unwrap();
+        file.write(&[1, 2, 3], LENGTH - 3).unwrap();
+        assert_eq!(file.length().unwrap(), LENGTH);
+        // Filling three gigabytes with zeros takes longer than this on any disk.
+        assert!(started.elapsed() < Duration::from_secs(1));
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_SPARSE_FILE;
+            let attributes = file.0.metadata().unwrap().file_attributes();
+            assert_ne!(attributes & FILE_ATTRIBUTE_SPARSE_FILE, 0);
+        }
     }
 
     #[test]

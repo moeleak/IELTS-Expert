@@ -146,9 +146,12 @@ fn visit(folder: &Path, use_file: &mut impl FnMut(&str, &str)) {
     for entry in fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if name.contains("test") {
+            continue;
+        }
         if path.is_dir() {
             visit(&path, use_file);
-        } else if name.ends_with(".rs") && !name.contains("test") {
+        } else if name.ends_with(".rs") {
             use_file(&name, &fs::read_to_string(&path).unwrap());
         }
     }
