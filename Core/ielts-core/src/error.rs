@@ -39,3 +39,9 @@ pub enum PackError {
     #[error("the request was cancelled")]
     Cancelled,
 }
+
+impl From<std::io::Error> for PackError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error.to_string())
+    }
+}

@@ -6,7 +6,11 @@ uniffi::setup_scaffolding!();
 
 mod error;
 mod ffi;
+pub mod format;
 pub mod model;
+pub mod source;
+#[cfg(test)]
+mod testing;
 
 pub use error::PackError;
 pub use ffi::{Cancellation, Num};
