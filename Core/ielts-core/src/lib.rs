@@ -8,9 +8,12 @@ mod error;
 mod ffi;
 pub mod format;
 pub mod grading;
+pub mod localization;
 pub mod model;
+pub mod navigation;
 pub mod practice;
 pub mod source;
+pub mod storage;
 #[cfg(test)]
 mod testing;
 pub mod text;
