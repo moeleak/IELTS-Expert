@@ -11,10 +11,41 @@ namespace IELTSExpert.Shared;
 /// <summary>What the lists of exercises and records have in common.</summary>
 internal static class RowList
 {
+    /// <summary>
+    /// The second click is recognised while the button is still down. A row waits until it is released,
+    /// because otherwise that would happen above the new screen, which would lose the focus.
+    /// </summary>
+    private static void HandleDoubleClicks(this ListView list, Action<object> open)
+    {
+        var isPressed = false;
+        object? clicked = null;
+        void OpenIfReleased()
+        {
+            if (isPressed || clicked is not { } row) return;
+            clicked = null;
+            // After everything else that belongs to this click.
+            list.DispatcherQueue.TryEnqueue(() => open(row));
+        }
+        void Release(object sender, PointerRoutedEventArgs args)
+        {
+            isPressed = false;
+            OpenIfReleased();
+        }
+        list.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => (isPressed, clicked) = (true, null)), true);
+        list.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(Release), true);
+        list.AddHandler(UIElement.PointerCanceledEvent, new PointerEventHandler(Release), true);
+        list.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(Release), true);
+        list.DoubleTapped += (_, args) =>
+        {
+            clicked = list.RowAt(args.OriginalSource);
+            OpenIfReleased();
+        };
+    }
+
     /// <summary>A row opens with a double-click or Enter, and has a context menu.</summary>
     public static void HandleRows(this ListView list, Action<object> open, Func<object, MenuFlyout> menu)
     {
-        list.DoubleTapped += (_, args) => { if (list.RowAt(args.OriginalSource) is { } row) open(row); };
+        list.HandleDoubleClicks(open);
         // The list handles Enter by itself, but does nothing with it. A button in a row keeps it.
         list.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, args) => { if (args.Key == VirtualKey.Enter && args.OriginalSource is ListViewItem item && list.ItemFromContainer(item) is { } row) open(row); }), true);
         list.ContextRequested += (_, args) =>
