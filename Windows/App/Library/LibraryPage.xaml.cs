@@ -177,8 +177,31 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         FilterMenu.Items.Add(new MenuFlyoutSeparator());
         var clear = Controls.MenuItem(L.T("Clear Filters"), () => Filter(filter.Cleared()), "clear-filters");
         clear.IsEnabled = filter.IsActive;
+#if PREVIEW
+        Trace(clear);
+#endif
         FilterMenu.Items.Add(clear);
     }
+
+#if PREVIEW
+    /// <summary>Lets the UI tests see which events a menu item gets.</summary>
+    private void Trace(MenuFlyoutItem item)
+    {
+        var start = Environment.TickCount64;
+        var events = "";
+        void Add(string name) => AutomationProperties.SetHelpText(Amount, events += $"{name} {Environment.TickCount64 - start}; ");
+        item.AddHandler(PointerEnteredEvent, new PointerEventHandler((_, _) => Add("entered")), true);
+        item.AddHandler(PointerExitedEvent, new PointerEventHandler((_, _) => Add("exited")), true);
+        item.AddHandler(PointerPressedEvent, new PointerEventHandler((_, args) => Add($"pressed handled={args.Handled}")), true);
+        item.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, args) => Add($"released handled={args.Handled}")), true);
+        item.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => Add("capture lost")), true);
+        item.AddHandler(PointerCanceledEvent, new PointerEventHandler((_, _) => Add("canceled")), true);
+        item.GotFocus += (_, _) => Add("focus");
+        item.LostFocus += (_, _) => Add("focus lost");
+        item.Click += (_, _) => Add("click");
+        FilterMenu.Closed += (_, _) => Add("closed");
+    }
+#endif
 
     private void AddChoices<T>(string title, IEnumerable<(string Title, T Value)> choices, T chosen, Func<T, LibraryFilter> change)
     {

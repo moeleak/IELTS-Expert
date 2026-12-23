@@ -76,7 +76,23 @@ public class ShellTests
         Thread.Sleep(400);
         app.Screenshot("filter");
         app.Click("clear-filters");
+        // Which way of clicking works tells why one doesn't.
+        List<string> tries = [];
+        foreach (var (name, retry) in new (string, Action)[]
+        {
+            ("again in the same place", () => { Mouse.Down(); Thread.Sleep(50); Mouse.Up(); }),
+            ("held longer", () => { Mouse.Down(); Thread.Sleep(300); Mouse.Up(); }),
+            ("after moving away", () => { Mouse.MoveTo(new System.Drawing.Point(900, 700)); Thread.Sleep(600); app.Click("clear-filters"); }),
+            ("without a pointer", () => app.Find("clear-filters").Patterns.Invoke.Pattern.Invoke()),
+        })
+        {
+            Thread.Sleep(1500);
+            if (app.Text("row-count") == "4 sets") break;
+            tries.Add($"{name}: {app.Find("row-count").Properties.HelpText.ValueOrDefault}");
+            retry();
+        }
         app.WaitForText("row-count", "4 sets");
+        Assert.AreEqual(0, tries.Count, string.Join("\n", tries));
     }
 
     [TestMethod]
