@@ -1,98 +1,98 @@
-# `.ieltspack` 格式 v1
+# The `.ieltspack` format, version 1
 
-单文件只读容器。所有整数为小端序，所有文本为 UTF-8，所有 CRC 为 CRC-32（IEEE 802.3，与 zlib 相同）。
+A read-only container in a single file. All integers are little-endian, all text is UTF-8, and all checksums are CRC-32 (IEEE 802.3, the same as zlib).
 
 ```
-┌────────────┬───────────────────────────────┬──────────────────────────┬───────┐
-│ 文件头 64B │ 媒体、原文、试题等条目        │ catalog.json             │ 索引  │
-│            │                               │ manifest.json            │       │
-└────────────┴───────────────────────────────┴──────────────────────────┴───────┘
-                                              ↑ tailOffset               ↑ indexOffset
+┌─────────────┬─────────────────────────────────┬───────────────┬─────────┐
+│ Header      │ Media, transcripts, questions   │ catalog.json  │ Index   │
+│ 64 bytes    │ and all other entries           │ manifest.json │         │
+└─────────────┴─────────────────────────────────┴───────────────┴─────────┘
+                                                ↑ tailOffset    ↑ indexOffset
 ```
 
-读取方先取文件头，再取 `tailOffset` 到文件尾，就得到目录和全部索引。本地文件和支持 HTTP Range 的服务器用法相同，其他条目用到时再读。
+A reader first reads the header, then everything from `tailOffset` to the end of the file. That gives it the catalog and the whole index. All other entries are read when they are needed. This works the same way for a local file and for a server that supports HTTP Range requests.
 
-## 文件头
+## Header
 
-| 偏移 | 类型 | 字段 | 说明 |
+| Offset | Type | Field | Description |
 |---|---|---|---|
-| 0 | 8 字节 | magic | `IELTSPAK` |
-| 8 | u16 | major | 主版本，当前为 1；不同则拒绝打开 |
-| 10 | u16 | minor | 次版本，当前为 0；更高时忽略未知内容 |
-| 12 | u32 | flags | 保留，为 0 |
-| 16 | u64 | indexOffset | 索引起点 |
-| 24 | u64 | indexLength | 索引长度，不超过 64 MiB |
-| 32 | u64 | fileLength | 文件总长，等于 `indexOffset + indexLength` |
-| 40 | u32 | indexCRC | 索引的 CRC |
-| 44 | u32 | entryCount | 条目数 |
-| 48 | u64 | tailOffset | 文件尾起点 |
-| 56 | u32 | — | 保留，为 0 |
-| 60 | u32 | headerCRC | 前 60 字节的 CRC |
+| 0 | 8 bytes | magic | `IELTSPAK` |
+| 8 | u16 | major | Major version, currently 1. Readers reject any other value |
+| 10 | u16 | minor | Minor version, currently 0. Readers ignore unknown content in higher versions |
+| 12 | u32 | flags | Reserved, 0 |
+| 16 | u64 | indexOffset | Start of the index |
+| 24 | u64 | indexLength | Length of the index, at most 64 MiB |
+| 32 | u64 | fileLength | Length of the file, equal to `indexOffset + indexLength` |
+| 40 | u32 | indexCRC | CRC of the index |
+| 44 | u32 | entryCount | Number of entries |
+| 48 | u64 | tailOffset | Start of the tail |
+| 56 | u32 | — | Reserved, 0 |
+| 60 | u32 | headerCRC | CRC of the first 60 bytes |
 
-## 索引
+## Index
 
-条目按路径的 UTF-8 字节序升序排列，首尾相接，没有填充：
+The records are sorted by path in ascending UTF-8 byte order and follow each other without padding:
 
-| 类型 | 字段 | 说明 |
+| Type | Field | Description |
 |---|---|---|
-| u8 | kind | 0 JSON，1 音频，2 图片，255 其他 |
-| u8 | encoding | 0 为原样存放，其他值保留 |
-| u16 | pathLength | 路径字节数 |
-| u32 | crc | 内容的 CRC |
-| u64 | offset | 从文件开头算起，按 16 字节对齐 |
-| u64 | length | 内容长度 |
-| … | path | 相对路径，不含空段、`.`、`..` 和反斜杠 |
+| u8 | kind | 0 JSON, 1 audio, 2 image, 255 other |
+| u8 | encoding | 0 means stored as is; other values are reserved |
+| u16 | pathLength | Length of the path in bytes, at most 1024 |
+| u32 | crc | CRC of the content |
+| u64 | offset | Counted from the start of the file, aligned to 16 bytes |
+| u64 | length | Length of the content |
+| … | path | Relative path without empty parts, `.`, `..`, backslashes or null characters |
 
-条目不能重叠，也不能越过文件头和索引。读取方必须检查这些条件和 CRC。
+Entries must not overlap each other, the header or the index. Readers must check these conditions and the CRCs.
 
-内容不压缩：97% 是 mp3，压缩文本几乎不省空间，却会让随机读取变复杂。
+The content is not compressed. MP3 files make up 97% of it, so compressing the text would save almost no space and would make random access more complex.
 
-## 条目
+## Entries
 
-| 路径 | 内容 | Swift 类型 |
+| Path | Content | Swift type |
 |---|---|---|
-| `manifest.json` | 包 ID、版本、数量 | `PackManifest` |
-| `catalog.json` | 合集与单元摘要 | `Catalog` |
-| `units/<id>.json` | 一套听力或阅读，含答案和解析 | `ExamUnit` |
-| `transcripts/<id>.json` | 听力原文与逐词时间轴 | `Transcript` |
-| `writing/<id>.json` | 写作题 | `WritingTask` |
-| `spelling/<id>.json` | 拼写练习 | `SpellingSet` |
-| `recall/<id>.json` | 机经 | `RecallDocument` |
-| `media/<类别>/<所属 id>/<文件>` | mp3、png、jpg | — |
+| `manifest.json` | Pack ID, version and counts | `PackManifest` |
+| `catalog.json` | Collections and unit summaries | `Catalog` |
+| `units/<id>.json` | One listening or reading unit with answers and explanations | `ExamUnit` |
+| `transcripts/<id>.json` | Listening transcript with the timing of each word | `Transcript` |
+| `writing/<id>.json` | Writing task | `WritingTask` |
+| `spelling/<id>.json` | Spelling exercise | `SpellingSet` |
+| `recall/<id>.json` | Recalled exam questions | `RecallDocument` |
+| `media/<category>/<owner id>/<file>` | MP3, PNG and JPEG files | — |
 
-`packID` 在重新打包后保持不变，做题记录靠它关联；`contentVersion` 每次发布递增。
+`packID` stays the same when a pack is rebuilt, because practice records refer to it. `contentVersion` increases with every release.
 
-### 富文本
+### Rich text
 
-行内内容是对象数组：
+Inline content is an array of objects:
 
 ```json
 [{"text": "Cost: £", "style": 1}, {"blank": 4}, {"break": true}]
 ```
 
-`style` 按位组合：1 粗体，2 斜体，4 下划线。`blank` 的值是题号。块级内容有三种：
+`style` is a bit mask: 1 bold, 2 italic, 4 underline. The value of `blank` is the question number. There are three kinds of blocks:
 
 - `{"text": {"inlines": […], "centered": false, "indent": 0, "bullet": "•"}}`
 - `{"table": {"bordered": true, "rows": [[{"blocks": […], "isHeader": true, "columnSpan": 1, "rowSpan": 1}]]}}`
-- `{"box": […]}`，流程图里带边框的一格
+- `{"box": […]}`, a bordered box of a flow chart
 
-### 题组
+### Question groups
 
-`groups[].body.type` 决定作答方式：
+`groups[].body.type` sets how the questions are answered:
 
-| type | 说明 | 答案 |
+| type | Description | Answers |
 |---|---|---|
-| `completion` | 在 `content` 的填空位输入文字，可带 `image` | 任一写法即可 |
-| `singleChoice` | 选项在各题中；`judgement` 表示 TRUE / FALSE / NOT GIVEN 一类 | 选项标签 |
-| `multiChoice` | 共用 `stem` 和 `options`，每个题号占一个答案，次序不限 | 选项标签 |
-| `matching` | 把 `options` 放进 `content` 的空位；`headings` 表示段落标题配对 | 选项标签 |
-| `labelling` | 有 `image` 为地图题，没有则为段落定位题 | 选项标签 |
+| `completion` | Type text into the blanks in `content`; may have an `image` | Any of the listed spellings |
+| `singleChoice` | Each question has its own options; `judgement` marks TRUE / FALSE / NOT GIVEN and similar | Option label |
+| `multiChoice` | The questions share `stem` and `options`; each question number takes one answer, in any order | Option label |
+| `matching` | Put `options` into the blanks in `content`; `headings` marks matching headings to paragraphs. All fields are inside a `matching` object | Option label |
+| `labelling` | With an `image`, label a map or diagram; without one, find the paragraph that contains the information | Option label |
 
-`evidence` 是答案句的首尾索引（含两端），对应阅读 `passage` 或听力原文中句子的 `index`。时间单位均为毫秒，词写作 `["text", start, end]`。
+`evidence` holds the first and last index, inclusive, of the sentences with the answer. It refers to the `index` of the sentences in the reading `passage` or in the listening transcript. All times are in milliseconds. Words are written as `["text", start, end]`.
 
-## 更新清单 `latest.json`
+## Update manifest `latest.json`
 
-与题库包一起放在存储桶中：
+This file is in the same bucket as the pack:
 
 ```json
 {
@@ -104,4 +104,4 @@
 }
 ```
 
-`file` 只能是文件名。已发布的包不再修改；更新时换新文件名，最后替换 `latest.json`。
+`file` can only be a file name. A published pack is never changed: an update gets a new file name, and `latest.json` is replaced last.
