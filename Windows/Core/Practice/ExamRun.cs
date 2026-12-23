@@ -209,8 +209,7 @@ public sealed partial class ExamRun : ObservableObject, IDisposable
     {
         if (attempt is null || Session.IsReview || isDiscarded) return;
         secondsSinceSave = 0;
-        var isEmpty = Session.Responses.Count == 0 && Session.Flagged.Count == 0;
-        if (!isStored && !isForced && isEmpty && !(Session.IsMock && HasStarted)) return;
+        if (!isStored && !isForced && IsEmpty && !(Session.IsMock && HasStarted)) return;
         attempt = Current(attempt);
         isStored |= Store.Save(attempt);
     }
@@ -248,6 +247,8 @@ public sealed partial class ExamRun : ObservableObject, IDisposable
     {
         if (isDisposed) return;
         Save();
+        // The last answer was removed again. The empty record would hide the review of the attempt before it.
+        if (attempt is not null && isStored && !isDiscarded && !Session.IsReview && !Session.IsMock && IsEmpty) Store.DeleteAttempt(attempt.Id);
         submission.Dispose();
         isDisposed = true;
         clock.Dispose();
@@ -255,6 +256,8 @@ public sealed partial class ExamRun : ObservableObject, IDisposable
         Audio?.PropertyChanged -= OnAudioChanged;
         Audio?.Dispose();
     }
+
+    private bool IsEmpty => Session.Responses.Count == 0 && Session.Flagged.Count == 0;
 
     private Attempt Current(Attempt attempt) => attempt with
     {

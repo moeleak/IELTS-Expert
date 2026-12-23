@@ -76,6 +76,17 @@ public class ExamRunTests
         // Retaking starts again. Without an answer it leaves nothing, so the review comes back.
         using (var retake = await ExamRun.PracticeAsync("r1", fixture.Context)) Assert.AreEqual((false, ""), (retake.Session.IsReview, retake.Session.Response(1) ?? ""));
         using (var review = await ExamRun.ExerciseAsync("r1", fixture.Context)) Assert.IsTrue(review.Session.IsReview);
+        // Nor does one whose only answer and flag were removed again.
+        using (var retake = await ExamRun.PracticeAsync("r1", fixture.Context))
+        {
+            retake.Session.Respond(1, "w");
+            retake.Session.Respond(1, null);
+            retake.Session.ToggleFlag(1);
+            Assert.HasCount(3, fixture.Store.Attempts());
+            retake.Session.ToggleFlag(1);
+        }
+        using (var review = await ExamRun.ExerciseAsync("r1", fixture.Context)) Assert.IsTrue(review.Session.IsReview);
+        Assert.HasCount(2, fixture.Store.Attempts());
 
         // A retake with an answer is continued.
         using (var retake = await ExamRun.PracticeAsync("r1", fixture.Context)) retake.Session.Respond(1, "wine");
