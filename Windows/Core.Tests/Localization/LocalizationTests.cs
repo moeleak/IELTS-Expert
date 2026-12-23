@@ -56,7 +56,7 @@ public partial class LocalizationTests
                 {
                     // "///" lines show examples.
                     if (match.Groups["comment"].Success) continue;
-                    var key = match.Groups["key"].Value.Replace("\\\"", "\"", StringComparison.Ordinal);
+                    var key = match.Groups["key"].Value.Replace("\\\"", "\"", StringComparison.Ordinal).Replace("\\n", "\n", StringComparison.Ordinal);
                     var catalogs = match.Groups["kind"].Value is "Error" or "Corrupted" or "Network" ? errors : app;
                     var catalog = catalogs.FirstOrDefault(catalog => catalog.Has(key, L.Chinese));
                     if (catalog is null) problems.Add($"{Path.GetFileName(file)}: no translation of “{key}”");
@@ -69,7 +69,7 @@ public partial class LocalizationTests
 
     private static IEnumerable<string> Placeholders(string text) => PlaceholderPattern().Matches(text).Select(match => match.Value);
 
-    [GeneratedRegex(@"(?<comment>///[^\n]*)?(?:\b(?:L\.(?<kind>T|Error)|PackException\.(?<kind>Corrupted|Network))\(\s*""(?<key>(?:[^""\\]|\\.)*)""|\{\w+:T '?(?<key>[^}']*)'?\})")]
+    [GeneratedRegex(@"(?<comment>///[^\n]*)?(?:\b(?:L\.(?<kind>T|Error)|PackException\.(?<kind>Corrupted|Network))\(\s*""(?<key>(?:[^""\\]|\\.)*)""|\{\w+:Localized Text='(?<key>[^']*)'\})")]
     private static partial Regex TextInCode();
 
     [GeneratedRegex("%lld|%@")]

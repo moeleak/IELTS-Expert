@@ -48,6 +48,14 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>Position, size and state of the main window, in the form that the app uses.</summary>
     public string? WindowPlacement { get => Text(); set => Set(value); }
 
+    /// <summary>Replaces settings with options of the command line, for tests.</summary>
+    public void Apply(LaunchOptions options)
+    {
+        if (options["PackPath"] is { } pack) CustomPack = pack;
+        if (Enum.TryParse(options["ExamAppearance"], ignoreCase: true, out ExamAppearance appearance)) ExamAppearance = appearance;
+        if (options["UpdateChecks"] is not null) ChecksForUpdates = options.IsOn("UpdateChecks");
+    }
+
     private static JsonObject Load(string? path)
     {
         try { return path is not null && JsonNode.Parse(File.ReadAllBytes(path)) is JsonObject saved ? saved : []; }

@@ -35,7 +35,7 @@ public sealed class LibraryModelTests : IDisposable
         return directory[name];
     }
 
-    [TestMethod]
+    [OneThreadTest]
     public async Task OfflineEditionAlwaysUsesItsOwnPack()
     {
         string bundled = Pack("bundled.ieltspack"), other = Pack("other.ieltspack");
@@ -53,7 +53,7 @@ public sealed class LibraryModelTests : IDisposable
         Assert.AreEqual("bundled.ieltspack", library.Content?.PackID);
     }
 
-    [TestMethod]
+    [OneThreadTest]
     public async Task StandardEditionAsksFirstAndRemembersTheFile()
     {
         var file = Pack("mine.ieltspack");
@@ -71,7 +71,7 @@ public sealed class LibraryModelTests : IDisposable
         Assert.AreEqual("mine.ieltspack", relaunched.Content?.PackID);
     }
 
-    [TestMethod]
+    [OneThreadTest]
     public async Task MissingFileIsReportedInsteadOfUsingAnotherPack()
     {
         var file = Pack("mine.ieltspack");
@@ -84,7 +84,7 @@ public sealed class LibraryModelTests : IDisposable
         Assert.Contains("mine.ieltspack", ((LibraryPhase.Failed)library.Phase).Message);
     }
 
-    [TestMethod]
+    [OneThreadTest]
     public async Task DamagedFileDoesNotReplaceTheOneInUse()
     {
         var file = Pack("mine.ieltspack");
@@ -97,7 +97,7 @@ public sealed class LibraryModelTests : IDisposable
         Assert.HasCount(2, (await library.Content!.Reader.ExamAsync("r1")).Questions.ToList());
     }
 
-    [TestMethod]
+    [OneThreadTest]
     public async Task ChoosingTheOnlinePackIsRememberedAndCanBeChanged()
     {
         var file = Pack("mine.ieltspack");
@@ -115,7 +115,7 @@ public sealed class LibraryModelTests : IDisposable
         using (var relaunched = new LibraryModel(null, Online, Settings)) Assert.IsFalse(relaunched.UsesOnlinePack);
     }
 
-    [TestMethod]
+    [OneThreadTest]
     public async Task WithoutBucketOnlyFilesCanBeOpened()
     {
         using var library = new LibraryModel(null, null, Settings);
@@ -143,7 +143,7 @@ public sealed class LibraryModelTests : IDisposable
             $$"""{"packID":"online","version":"{{version}}","file":"pack-{{version}}.ieltspack","size":{{new FileInfo(file).Length}},"minimumAppVersion":"1.0.0"}""");
     }
 
-    [TestMethod]
+    [OneThreadTest]
     public async Task OnlinePackDownloadsWhatIsNeededAndThenEverything()
     {
         var (server, library) = Serve();
@@ -158,6 +158,8 @@ public sealed class LibraryModelTests : IDisposable
         Assert.IsTrue(library.DownloadedUnits.SetEquals(["l1"]));
         Assert.IsTrue(library.MissingBytes > 0 && library.MissingBytes < missing);
 
+        var thread = Environment.CurrentManagedThreadId;
+        library.PropertyChanged += (_, _) => Assert.AreEqual(thread, Environment.CurrentManagedThreadId);
         library.StartFullDownload();
         Assert.IsInstanceOfType<FullDownload.Running>(library.FullDownload);
         await WaitAsync(() => library.FullDownload is not FullDownload.Running);
@@ -171,7 +173,7 @@ public sealed class LibraryModelTests : IDisposable
         Assert.AreEqual("online", offline.Content?.PackID);
     }
 
-    [TestMethod]
+    [OneThreadTest]
     public async Task NewVersionReplacesTheOldOneWhileItIsOpen()
     {
         var (server, library) = Serve();
@@ -188,7 +190,7 @@ public sealed class LibraryModelTests : IDisposable
         Assert.IsEmpty(library.DownloadedUnits);
     }
 
-    [TestMethod]
+    [OneThreadTest]
     public async Task FullDownloadNeedsEnoughSpace()
     {
         var (server, library) = Serve(_ => 100L << 20);
