@@ -153,7 +153,10 @@ impl ExamRun {
             if state.is_closed {
                 return;
             }
-            state.revision += u64::from(state.submission.tick(now));
+            if state.submission.tick(now) {
+                state.is_stored = true;
+                state.revision += 1;
+            }
             state.clock.step(now)
         };
         if seconds <= 0.0 {
@@ -251,10 +254,9 @@ impl ExamRun {
                 attempt.total = grade.total();
                 let (attempt, grade) = (attempt.clone(), grade.clone());
                 let (store, units) = (self.store.clone(), self.session.units().clone());
-                state.submission.run(self.clock.elapsed(), move || {
+                state.is_stored |= state.submission.run(self.clock.elapsed(), move || {
                     store.submit(&attempt, units.iter(), &grade)
                 });
-                state.is_stored |= state.submission.is_done();
             });
             if !is_new {
                 return;
@@ -274,9 +276,7 @@ impl ExamRun {
             state.is_discarded = true;
             state.clock.stop();
             // A submitted attempt that still waits for free space must not appear later.
-            let was_saved = state.submission.is_done();
-            state.submission = PersistentWrite::default();
-            state.revision += u64::from(!was_saved);
+            state.revision += u64::from(state.submission.forget_last());
             if let Some(attempt) = state.attempt.as_ref().filter(|_| state.is_stored) {
                 self.store.delete_attempt(attempt.id);
             }

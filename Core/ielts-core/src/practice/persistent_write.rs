@@ -21,17 +21,23 @@ impl PersistentWrite {
 
     /// Writes now, or later if it fails. `write` returns whether it worked; a failure must have changed nothing.
     ///
-    /// Returns whether [`Self::is_done`] is different now.
+    /// Returns whether it worked at once.
     pub fn run(&mut self, elapsed: f64, mut write: impl FnMut() -> bool + Send + 'static) -> bool {
         if write() {
-            return false;
+            return true;
         }
-        let was_done = self.is_done();
-        if was_done {
+        if self.is_done() {
             self.due = elapsed + Self::INTERVAL;
         }
         self.pending.push_back(Box::new(write));
-        was_done
+        false
+    }
+
+    /// The last write that failed isn't needed any more.
+    ///
+    /// Returns whether [`Self::is_done`] is different now.
+    pub fn forget_last(&mut self) -> bool {
+        self.pending.pop_back().is_some() && self.is_done()
     }
 
     /// Tries again when it is time. An exercise calls this about once per second.
@@ -105,16 +111,16 @@ mod tests {
     fn a_write_that_works_is_done_at_once() {
         let (disk, mut writes) = (Disk::default(), PersistentWrite::default());
         disk.has_room(true);
-        assert!(!writes.run(0.0, disk.write("a")));
+        assert!(writes.run(0.0, disk.write("a")));
         assert!(writes.is_done());
-        assert!(!writes.tick(100.0) && !writes.retry());
+        assert!(!writes.tick(100.0) && !writes.retry() && !writes.forget_last());
         assert_eq!("a", disk.content());
     }
 
     #[test]
     fn failed_writes_are_repeated_in_their_order_every_ten_seconds() {
         let (disk, mut writes) = (Disk::default(), PersistentWrite::default());
-        assert!(writes.run(100.0, disk.write("a")));
+        assert!(!writes.run(100.0, disk.write("a")));
         assert!(!writes.run(105.0, disk.write("b")));
         assert!(!writes.is_done());
         assert!(!writes.tick(110.0), "the disk is still full");
@@ -126,6 +132,21 @@ mod tests {
         assert_eq!("a b", disk.content());
         assert!(!writes.tick(130.0));
         assert_eq!("a b", disk.content(), "nothing is written twice");
+    }
+
+    #[test]
+    fn only_the_last_write_is_forgotten() {
+        let (disk, mut writes) = (Disk::default(), PersistentWrite::default());
+        for text in ["a", "b", "c"] {
+            writes.run(0.0, disk.write(text));
+        }
+        assert!(!writes.forget_last());
+        disk.has_room(true);
+        assert!(writes.retry());
+        assert_eq!("a b", disk.content());
+        disk.has_room(false);
+        writes.run(0.0, disk.write("d"));
+        assert!(writes.forget_last() && writes.is_done());
     }
 
     #[test]

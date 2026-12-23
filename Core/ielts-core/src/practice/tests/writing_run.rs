@@ -140,6 +140,38 @@ async fn new_draft_keeps_the_old_version() {
     assert_eq!(texts(), ["First"]);
 }
 
+/// Only the version on the screen is discarded, whether it is finished or not.
+#[tokio::test]
+async fn discarding_keeps_older_versions_that_wait_for_room() {
+    // The second version is a draft, waits as well, or was saved at once.
+    for is_second_waiting in [None, Some(true), Some(false)] {
+        let fixture = Fixture::new().await;
+        let run = fixture.writing(false, &["w1"]).await;
+        run.write("First".into(), 0);
+        fixture.block_writes();
+        run.submit();
+        run.start_new_draft(false);
+        run.write("Second".into(), 0);
+        if let Some(is_waiting) = is_second_waiting {
+            if !is_waiting {
+                fixture.allow_writes();
+            }
+            run.submit();
+            if !is_waiting {
+                fixture.block_writes();
+            }
+        }
+        run.discard();
+        assert!(!run.state().is_saved);
+        fixture.allow_writes();
+        fixture.advance(10.0);
+        assert!(run.state().is_saved);
+        run.close();
+        let [essay] = fixture.store.essays().try_into().unwrap();
+        assert_eq!((essay.text.as_str(), essay.is_submitted()), ("First", true));
+    }
+}
+
 #[tokio::test]
 async fn both_tasks_count_and_only_one_is_shown() {
     let fixture = Fixture::new().await;

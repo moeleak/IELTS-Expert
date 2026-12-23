@@ -185,10 +185,18 @@ impl IntensiveRun {
         let owner = Arc::downgrade(&run);
         run.audio.listen(move |changes: AudioChanges| {
             if let Some(run) = owner.upgrade().filter(|_| changes.time) {
-                run.change(|shown| run.follow(shown));
+                run.time_changed();
             }
         });
         run
+    }
+
+    /// Happens with every tick of the player, so it doesn't compare the results of the dictation as [`Self::change`] does.
+    fn time_changed(&self) {
+        let mut state = lock(&self.state);
+        let before = state.shown.current;
+        self.follow(&mut state.shown);
+        state.revision += u64::from(state.shown.current != before);
     }
 
     fn sentence(&self, index: Num) -> Option<&TranscriptSentence> {

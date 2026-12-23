@@ -59,6 +59,8 @@ struct State {
     /// The time of the clock when the text has to be saved.
     save_time: Option<f64>,
     submission: PersistentWrite,
+    /// Whether the version on the screen was the last one that had to wait in [`Self::submission`].
+    is_waiting: bool,
     /// Nothing after closing.
     content: Option<ContentLease>,
 }
@@ -188,6 +190,7 @@ impl WritingRun {
         }
         state.elapsed = 0.0;
         state.is_submitted = false;
+        state.is_waiting = false;
         state.clock.start(self.clock.elapsed());
         state.revision += 1;
     }
@@ -200,9 +203,10 @@ impl WritingRun {
         }
         state.is_discarded = true;
         state.clock.stop();
-        // A finished version that still waits for free space must not appear later.
-        state.revision += u64::from(!state.submission.is_done());
-        state.submission = PersistentWrite::default();
+        // A finished version that still waits for free space must not appear later. Older ones are kept.
+        if state.is_waiting {
+            state.revision += u64::from(state.submission.forget_last());
+        }
         let essays = state.essays.iter().flatten();
         let ids: Vec<Uuid> = essays.map(|essay| essay.id).collect();
         self.store.delete_essays(&ids);
@@ -267,6 +271,7 @@ impl WritingRun {
                 clock: practice_clock,
                 save_time: None,
                 submission: PersistentWrite::default(),
+                is_waiting: false,
                 content: Some(content),
             }),
         })
@@ -294,9 +299,8 @@ impl WritingRun {
         }
         let submitted: Vec<_> = state.essays.iter().flatten().cloned().collect();
         let store = self.store.clone();
-        state
-            .submission
-            .run(self.clock.elapsed(), move || store.save_essays(&submitted));
+        let write = move || store.save_essays(&submitted);
+        state.is_waiting = !state.submission.run(self.clock.elapsed(), write);
         state.is_submitted = true;
         state.revision += 1;
     }
