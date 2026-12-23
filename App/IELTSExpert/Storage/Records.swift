@@ -100,7 +100,7 @@ final class Annotation {
     var range: NSRange { NSRange(location: location, length: length) }
     var key: String { anchor ?? Self.key(paragraph: paragraph) }
 
-    nonisolated static func key(paragraph: Int) -> String { "paragraph/\(paragraph)" }
+    nonisolated static func key(paragraph: Int) -> String { ReadingOrder.paragraph(paragraph) }
 }
 
 /// An essay. A draft has no `submittedAt` and there is at most one per task; the others are previous versions.

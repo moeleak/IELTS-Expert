@@ -1,15 +1,15 @@
 import Foundation
 
 /// The result of a dictation: aligns the input with the sentence word by word.
-nonisolated enum Dictation {
-    enum State: Equatable { case correct, missed, extra }
+public enum Dictation {
+    public enum State: Hashable, Sendable { case correct, missed, extra }
 
-    struct Word: Equatable {
-        var text: String
-        var state: State
+    public struct Word: Hashable, Sendable {
+        public var text: String
+        public var state: State
     }
 
-    static func compare(_ input: String, with reference: String) -> [Word] {
+    public static func compare(_ input: String, with reference: String) -> [Word] {
         let expected = words(in: reference)
         let typed = words(in: input)
         let difference = typed.map(key).difference(from: expected.map(key))

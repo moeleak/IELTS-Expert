@@ -1,8 +1,25 @@
-import IELTSPackKit
 import Testing
-@testable import IELTSExpert
+@testable import IELTSPackKit
 
-@MainActor @Suite struct ReadingOrderTests {
+@Suite struct DictationTests {
+    @Test func ignoresCaseAndPunctuation() {
+        #expect(Dictation.compare("first you have some time", with: "First, you have some time.").allSatisfy { $0.state == .correct })
+    }
+
+    @Test func marksMissedAndExtraWords() {
+        let result = Dictation.compare("the big cat on mat", with: "The cat sat on the mat.")
+        #expect(result.filter { $0.state == .missed }.map(\.text) == ["sat", "the"])
+        #expect(result.filter { $0.state == .extra }.map(\.text) == ["big"])
+        #expect(Dictation.compare("", with: "One two").map(\.state) == [.missed, .missed])
+    }
+}
+
+@Suite struct WordCounterTests {
+    @Test(arguments: [("", 0), ("  \n ", 0), ("One two\nthree", 3), ("well-known facts – 25% of them", 5), ("It's fine .", 2)])
+    func counts(text: String, expected: Int) { #expect(WordCounter.count(text) == expected) }
+}
+
+@Suite struct ReadingOrderTests {
     @Test func notesFollowTheTextFromTopToBottom() {
         let passage = Passage(title: "Title", paragraphs: (0..<12).map { _ in .init(sentences: [.init(index: nil, text: "Text")]) })
         func question(_ id: String, _ number: Int) -> Question { Question(id: id, number: number, prompt: [], options: [], answers: [], explanations: [], evidence: nil, paragraph: nil) }

@@ -3,19 +3,6 @@ import IELTSPackKit
 import Testing
 @testable import IELTSExpert
 
-@Suite struct DictationTests {
-    @Test func ignoresCaseAndPunctuation() {
-        #expect(Dictation.compare("first you have some time", with: "First, you have some time.").allSatisfy { $0.state == .correct })
-    }
-
-    @Test func marksMissedAndExtraWords() {
-        let result = Dictation.compare("the big cat on mat", with: "The cat sat on the mat.")
-        #expect(result.filter { $0.state == .missed }.map(\.text) == ["sat", "the"])
-        #expect(result.filter { $0.state == .extra }.map(\.text) == ["big"])
-        #expect(Dictation.compare("", with: "One two").map(\.state) == [.missed, .missed])
-    }
-}
-
 @Suite struct SpellingDrillTests {
     private func entry(_ word: String) -> SpellingDrill.Entry {
         .init(unitID: "u", item: .init(id: word, number: 1, prefix: "", suffix: "", answers: [word], meaning: nil, translation: nil, wordAudio: nil, sentenceAudio: nil))
@@ -50,11 +37,6 @@ import Testing
         }
         #expect(MockPaper.random(.reading, exams: exams, attempted: [], using: &generator) == nil)
     }
-}
-
-@Suite struct WordCounterTests {
-    @Test(arguments: [("", 0), ("  \n ", 0), ("One two\nthree", 3), ("well-known facts – 25% of them", 5), ("It's fine .", 2)])
-    func counts(text: String, expected: Int) { #expect(WordCounter.count(text) == expected) }
 }
 
 @Suite struct ParagraphContentTests {
