@@ -132,6 +132,8 @@ public class PracticeTests
                 foreach (var question in group.Questions)
                 {
                     app.Click($"number-{question.Number}");
+                    // Nobody clicks twice and types within a tenth of a second. The field loses what is typed then.
+                    Thread.Sleep(300);
                     Answer(app, Native, question, group, isWrong: question.Number == wrong);
                     app.WaitForStatus($"number-{question.Number}", "Answered");
                 }
@@ -293,6 +295,108 @@ public class PracticeTests
         AssertCurrent(2, "next question");
     }
 
+    /// <summary>The numbers are one stop for the Tab key. The arrow keys go from one to the next, and the space bar chooses.</summary>
+    [TestMethod]
+    [DataRow(Computer)]
+    [DataRow(Native)]
+    public void ArrowKeysGoThroughTheNumbers(string appearance)
+    {
+        var unit = Unit(Subject.Reading, unit => unit.Groups[0].Kind == QuestionKind.Judgement && unit.Questions.Count() > 3);
+        var numbers = unit.Questions.Select(question => $"number-{question.Number}").ToList();
+        using var app = Start(appearance);
+        Open(app, unit);
+        app.Find(numbers[0]).Focus();
+        app.WaitForFocus(numbers[0]);
+        Keyboard.Press(VirtualKeyShort.RIGHT);
+        app.WaitForFocus(numbers[1]);
+        Keyboard.Press(VirtualKeyShort.RIGHT);
+        app.WaitForFocus(numbers[2]);
+        Keyboard.Press(VirtualKeyShort.LEFT);
+        app.WaitForFocus(numbers[1]);
+        Assert.IsTrue(app.IsSelected(numbers[0]));
+        Keyboard.Press(VirtualKeyShort.END);
+        app.WaitForFocus(numbers[^1]);
+        Keyboard.Press(VirtualKeyShort.HOME);
+        app.WaitForFocus(numbers[0]);
+        Keyboard.Press(VirtualKeyShort.RIGHT);
+        app.WaitForFocus(numbers[1]);
+        app.Screenshot(appearance);
+        Keyboard.Press(VirtualKeyShort.SPACE);
+        app.WaitUntil(() => app.IsSelected(numbers[1]));
+    }
+
+    /// <summary>Another text size creates the fields again. Typing has to go on where it stopped.</summary>
+    [TestMethod]
+    public void TypingGoesOnInAnotherTextSize()
+    {
+        var (unit, group) = Example(QuestionKind.Completion);
+        var number = group.Questions[0].Number;
+        using var app = Start(Native);
+        Open(app, unit);
+        app.Click($"number-{number}");
+        Thread.Sleep(500);
+        Keyboard.Type("ac");
+        Keyboard.Press(VirtualKeyShort.LEFT);
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_PLUS);
+        Thread.Sleep(500);
+        Keyboard.Type("b");
+        app.WaitUntil(() => app.Value($"blank-{number}") == "abc");
+        // The slider takes the keyboard for a while.
+        app.Click("text-size");
+        app.Find("text-size-slider").AsSlider().Value = 20;
+        Thread.Sleep(500);
+        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        app.WaitUntilGone("text-size-slider");
+        Thread.Sleep(500);
+        Keyboard.Type("x");
+        app.WaitUntil(() => app.Value($"blank-{number}") == "abxc");
+    }
+
+    /// <summary>Two choices in the options, during which the exam isn't visible, must not lose the place on the page.</summary>
+    [TestMethod]
+    public void PagesKeepTheirPlaceInAnotherTextSize()
+    {
+        var unit = Unit(Subject.Reading, unit => unit.Questions.Count() > 3);
+        using var app = Start(Computer);
+        Open(app, unit);
+        app.Find("questions").Patterns.Scroll.Pattern.SetScrollPercent(-1, 60);
+        double Place() => app.Find("questions").Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
+        app.WaitUntil(() => Place() > 50);
+        app.Click("exam-options");
+        app.Click("option-text-size");
+        app.Click("text-size-Large");
+        Thread.Sleep(300);
+        app.Click("text-size-ExtraLarge");
+        Thread.Sleep(300);
+        Assert.AreEqual("Selected", app.Status("text-size-ExtraLarge"));
+        app.Screenshot("options");
+        app.Click("close-options");
+        app.WaitUntil(() => app.Has("questions") && Math.Abs(Place() - 60) < 6);
+        app.Screenshot("after");
+    }
+
+    /// <summary>The same keys submit an exercise, but not while someone writes a note.</summary>
+    [TestMethod]
+    public void NativeNotesAreSavedWithTheKeyboard()
+    {
+        var unit = Unit(Subject.Reading, unit => unit.Passage?.Paragraphs.Count > 2);
+        using var app = Start(Native);
+        Open(app, unit);
+        SelectText(app, ReadingOrder.Paragraph(0), 0);
+        app.Click("annotate-note");
+        app.Find("note-field");
+        Thread.Sleep(500);
+        Keyboard.Type("two lines");
+        app.Screenshot("note");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
+        app.WaitUntilGone("note-field");
+        Assert.IsFalse(app.Has("PrimaryButton"));
+        var place = app.Words(ReadingOrder.Paragraph(0), Words(app, ReadingOrder.Paragraph(0), 0));
+        app.Click(place.Center());
+        app.Click("annotate-note");
+        app.WaitUntil(() => app.Value("note-field") == "two lines");
+    }
+
     // MARK: Exam style
 
     /// <summary>Notes, contrast and the submission page; submitting leads to the native review.</summary>
@@ -368,6 +472,7 @@ public class PracticeTests
         app.DoubleClick(app.Find($"unit-{unit.Id}").BoundingRectangle.Center());
         app.Find("start-audio");
         app.Screenshot("notice");
+        app.WaitForFocus("start-audio");
         // Nothing below the notice reacts.
         Assert.IsFalse(app.Find("exam-options").IsEnabled);
         Assert.IsFalse(app.Find($"blank-{group.Questions[0].Number}").IsEnabled);
@@ -379,6 +484,19 @@ public class PracticeTests
         app.WaitUntilGone("start-audio");
         app.WaitUntil(() => app.Find("play-pause").Name == "Pause");
         app.Screenshot("playing");
+        // The controls have to be useful in the narrow header, too.
+        Assert.IsGreaterThan(120, app.Find("audio-position").BoundingRectangle.Width);
+        app.Window.Patterns.Transform.Pattern.Resize(900, 700);
+        app.AssertInside("exam-notes");
+        Thread.Sleep(300);
+        app.Screenshot("narrow");
+        Assert.IsGreaterThan(80, app.Find("audio-position").BoundingRectangle.Width);
+        app.Click("exam-notes");
+        app.AssertInside("notes-panel");
+        Thread.Sleep(300);
+        app.Screenshot("narrow-notes");
+        Assert.IsGreaterThan(60, app.Find("audio-position").BoundingRectangle.Width);
+        app.Click("exam-notes");
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_P);
         app.WaitUntil(() => app.Find("play-pause").Name == "Play");
         app.Click("exam-options");
@@ -508,12 +626,16 @@ public class PracticeTests
     /// <param name="skipping">The number of words before them.</param>
     private static string SelectText(AppDriver app, string id, int skipping)
     {
-        var text = app.Find(id).Patterns.Text.Pattern.DocumentRange.GetText(-1);
-        var words = text.Split([' ', '\r', '\n', '\u00a0'], StringSplitOptions.RemoveEmptyEntries);
-        var selection = string.Join(' ', words.Skip(skipping).Take(2));
+        var selection = Words(app, id, skipping);
         var place = app.Words(id, selection);
         app.Drag(place.Start(), place.End());
         app.Find("annotate-note");
         return selection;
+    }
+
+    private static string Words(AppDriver app, string id, int skipping)
+    {
+        var words = app.Find(id).Patterns.Text.Pattern.DocumentRange.GetText(-1).Split([' ', '\r', '\n', '\u00a0'], StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(' ', words.Skip(skipping).Take(2));
     }
 }

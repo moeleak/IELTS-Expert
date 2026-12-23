@@ -76,23 +76,7 @@ public class ShellTests
         Thread.Sleep(400);
         app.Screenshot("filter");
         app.Click("clear-filters");
-        // Which way of clicking works tells why one doesn't.
-        List<string> tries = [];
-        foreach (var (name, retry) in new (string, Action)[]
-        {
-            ("again in the same place", () => { Mouse.Down(); Thread.Sleep(50); Mouse.Up(); }),
-            ("held longer", () => { Mouse.Down(); Thread.Sleep(300); Mouse.Up(); }),
-            ("after moving away", () => { Mouse.MoveTo(new System.Drawing.Point(900, 700)); Thread.Sleep(600); app.Click("clear-filters"); }),
-            ("without a pointer", () => app.Find("clear-filters").Patterns.Invoke.Pattern.Invoke()),
-        })
-        {
-            Thread.Sleep(1500);
-            if (app.Text("row-count") == "4 sets") break;
-            tries.Add($"{name}: {app.Find("row-count").Properties.HelpText.ValueOrDefault}");
-            retry();
-        }
         app.WaitForText("row-count", "4 sets");
-        Assert.AreEqual(0, tries.Count, string.Join("\n", tries));
     }
 
     [TestMethod]
@@ -234,6 +218,40 @@ public class ShellTests
         chinese.Find("language");
         Thread.Sleep(400);
         chinese.Screenshot("chinese-settings");
+    }
+
+    /// <summary>The settings of the exam style, and an exercise in the other one.</summary>
+    [TestMethod]
+    public void AppearanceIsChosenInTheSettings()
+    {
+        using var app = OpenSample();
+        // The button is next to those of the window.
+        Assert.AreEqual(app.Find("Minimize").BoundingRectangle.Left, app.Find("settings").BoundingRectangle.Right, 12);
+        app.Click("settings");
+        app.Click("settings-appearance");
+        Assert.IsTrue(app.IsSelected("appearance-computer"));
+        app.Find("exam-contrast").AsComboBox().Select("White on Black");
+        app.Find("exam-text-size").AsComboBox().Select("Large");
+        Thread.Sleep(400);
+        app.Screenshot("computer");
+        app.Click("appearance-native");
+        app.WaitUntilGone("exam-contrast");
+        app.Find("native-text-size").AsSlider().Value = 18;
+        Thread.Sleep(400);
+        app.Screenshot("native");
+        app.Click("appearance-computer");
+        app.WaitUntil(() => app.Find("exam-contrast").AsComboBox().SelectedItem?.Text == "White on Black");
+        app.Click("appearance-native");
+        app.WaitUntilGone("exam-contrast");
+        // Closes the settings.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.F4);
+        app.WaitUntilGone("appearance-native");
+
+        app.Click("sidebar-reading");
+        app.DoubleClick(app.Find("unit-sample-r1").BoundingRectangle.Center());
+        app.Find("flag");
+        Assert.IsFalse(app.Has("exam-options"));
+        app.Screenshot("exercise");
     }
 
     [TestMethod]

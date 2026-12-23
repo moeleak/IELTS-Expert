@@ -79,7 +79,7 @@ public sealed class AppDriver : IDisposable
         if (context.CurrentTestOutcome is not UnitTestOutcome.Passed)
         {
             Screenshot("failure");
-            if (!app.HasExited) File.WriteAllText(Path.Combine(Screenshots, $"{context.TestName}-elements.txt"), $"In front: {Foreground()}\n{Describe(Window)}");
+            if (!app.HasExited) File.WriteAllText(Path.Combine(Screenshots, $"{context.TestName}-elements.txt"), $"In front: {Foreground()}\nFocus: {Focused}\n{Describe(Window)}");
         }
         if (!app.HasExited) app.Kill();
         app.Dispose();
@@ -119,6 +119,18 @@ public sealed class AppDriver : IDisposable
         }
         return Window.FindFirstDescendant(condition);
     }
+
+    /// <summary>The identifier of the element that has the keyboard.</summary>
+    public string Focused
+    {
+        get
+        {
+            try { return automation.FocusedElement() is { } element ? element.Properties.AutomationId.ValueOrDefault ?? element.Properties.Name.ValueOrDefault ?? "" : ""; }
+            catch (COMException) { return ""; }
+        }
+    }
+
+    public void WaitForFocus(string id) => Wait(() => Focused == id ? id : null, () => $"“{Focused}” has the keyboard instead of {id}");
 
     /// <summary>All elements with an identifier, from top to bottom.</summary>
     public IReadOnlyList<AutomationElement> FindAll(string id) => [.. Window.FindAllDescendants(factory => factory.ByAutomationId(id)).OrderBy(element => element.BoundingRectangle.Y)];
@@ -180,13 +192,13 @@ public sealed class AppDriver : IDisposable
 
     public void Click(Point point)
     {
-        Mouse.MoveTo(point);
+        Move(point);
         Press();
     }
 
     public void DoubleClick(Point point)
     {
-        Mouse.MoveTo(point);
+        Move(point);
         Press();
         Press();
     }
@@ -205,7 +217,8 @@ public sealed class AppDriver : IDisposable
     public void Drag(Point from, Point to)
     {
         const int steps = 12;
-        Mouse.MoveTo(from);
+        Move(from);
+        Thread.Sleep(50);
         Mouse.Down();
         Thread.Sleep(100);
         for (var step = 1; step <= steps; step++)
