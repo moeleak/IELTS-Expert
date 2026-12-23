@@ -2,11 +2,14 @@ import IELTSPackKit
 import XCTest
 
 /// Walks through the main flows, reading the answers straight from the pack. `make test-ui` passes its path in PACK_PATH; tests are skipped without it.
+///
+/// The tests themselves are not `async`, because XCTest can't stop such tests at the first failure.
 @MainActor
 final class PracticeFlowTests: XCTestCase {
     private var app = XCUIApplication()
-    private var reader: PackReader!
     private var catalog: Catalog!
+    private var units: [ExamUnit] = []
+    private var spelling: SpellingSet!
     private var support: URL!
     /// The appearance of the exam screens, matching `ExamAppearance` in the app.
     private var isComputerStyle = false
@@ -14,8 +17,11 @@ final class PracticeFlowTests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         guard let path = ProcessInfo.processInfo.environment["PACK_PATH"], !path.isEmpty else { throw XCTSkip("PACK_PATH is not set") }
-        reader = try await PackReader(contentsOf: URL(fileURLWithPath: path))
+        let reader = try await PackReader(contentsOf: URL(fileURLWithPath: path))
         catalog = try await reader.catalog()
+        units = []
+        for summary in catalog.exams { units.append(try await reader.exam(summary.id)) }
+        spelling = try await reader.spelling(catalog.spelling[0].id)
         support = FileManager.default.temporaryDirectory.appendingPathComponent("IELTSExpertUITests-\(UUID().uuidString)", isDirectory: true)
         launch()
     }
@@ -26,28 +32,37 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     /// Uses English unless told otherwise; nil follows the system and the settings of the app.
-    private func launch(dark: Bool = false, language: String? = "en", overridesAppearance: Bool = true) {
-        app.launchArguments = [
-            "-PackPath", ProcessInfo.processInfo.environment["PACK_PATH"] ?? "", "-SupportDirectory", support.path,
+    private func launch(dark: Bool = false, language: String? = "en", overridesAppearance: Bool = true, choosesPack: Bool = false) {
+        ignoreInterruptions()
+        // The address of a bucket that refuses connections; builds for tests have none of their own.
+        app.launchArguments = (choosesPack ? ["-PackBaseURL", "http://127.0.0.1:9"] : ["-PackPath", ProcessInfo.processInfo.environment["PACK_PATH"] ?? ""]) + [
+            "-SupportDirectory", support.path, "-UsesOnlinePack", "NO",
             "-AutomaticUpdateChecks", "NO", "-ApplePersistenceIgnoreState", "YES", "-NSQuitAlwaysKeepsWindows", "NO",
         ] + (language.map { ["-AppleLanguages", "(\($0))"] } ?? []) + (dark ? ["-ForceDarkMode", "YES"] : []) + (overridesAppearance ? ["-ExamAppearance", isComputerStyle ? "computer" : "native"] : [])
         app.launch()
-        XCTAssert(element("sidebar-listening").waitForExistence(timeout: 20))
+        XCTAssert(element(choosesPack ? "pack-file" : "sidebar-listening").waitForExistence(timeout: 20))
+    }
+
+    /// Before every event XCTest searches the whole app for unexpected dialogs. On the test machines this walks into the menu bar,
+    /// where the system can hang for a minute per click. The app shows no such dialogs, so skip the search if XCTest allows it.
+    private func ignoreInterruptions() {
+        let key = "doesNotHandleUIInterruptions"
+        if app.responds(to: NSSelectorFromString("setDoesNotHandleUIInterruptions:")) { app.setValue(true, forKey: key) } else { print("XCTest has no \(key)") }
     }
 
     // MARK: Flows
 
-    func testReadingFromAnswerToReview() async throws {
-        try await answerAndReview(.reading, section: "sidebar-reading", evidence: "passage")
+    func testReadingFromAnswerToReview() throws {
+        try answerAndReview(.reading, section: "sidebar-reading", evidence: "passage")
     }
 
-    func testListeningFromAnswerToReview() async throws {
-        try await answerAndReview(.listening, section: "sidebar-listening", evidence: "transcript")
+    func testListeningFromAnswerToReview() throws {
+        try answerAndReview(.listening, section: "sidebar-listening", evidence: "transcript")
     }
 
     /// Completes a unit made of choices and blanks with one deliberate mistake, then checks the score, finds the evidence, and verifies that the record survives a restart.
-    private func answerAndReview(_ subject: Subject, section: String, evidence: String) async throws {
-        let unit = try await unit(subject) { unit in
+    private func answerAndReview(_ subject: Subject, section: String, evidence: String) throws {
+        let unit = try unit(subject) { unit in
             unit.groups.allSatisfy { [.completion, .judgement, .singleChoice].contains($0.kind) } && unit.questions.allSatisfy { $0.evidence != nil }
         }
         open(unit, in: section)
@@ -65,6 +80,7 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(element("score").waitForExistence(timeout: 5))
         let total = unit.questions.count
         XCTAssertEqual(element("score").value as? String ?? element("score").label, "\(total - 1) / \(total)")
+        assertInsideWindow(evidence, "number-\(unit.questions[0].number)", "questions", "explanations")
         capture("review-\(subject.rawValue)")
 
         element("number-\(wrong)").click()
@@ -80,11 +96,88 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(window.staticTexts["\(total - 1)/\(total)"].waitForExistence(timeout: 5))
     }
 
+    /// The title column absorbs the sidebar width so the other columns stay in place.
+    func testListFollowsTheSidebar() throws {
+        element("sidebar-reading").click()
+        let reading = try unit(.reading) { _ in true }
+        let row = element("unit-\(reading.id)")
+        XCTAssert(row.waitForExistence(timeout: 5))
+        let toggle = element("toggle-sidebar")
+        XCTAssert(toggle.waitForExistence(timeout: 5))
+        let passage = window.staticTexts[reading.part == 0 ? "—" : "\(reading.part)"].firstMatch
+        XCTAssertTrue(passage.exists)
+        let column = passage.frame.minX
+        let start = row.frame.minX, place = toggle.frame.minX
+        XCTAssertGreaterThanOrEqual(start - window.frame.minX, 190, "The sidebar is narrower than its minimum")
+        toggle.click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("sidebar-closed")
+        XCTAssertLessThan(row.frame.minX, start - 100)
+        XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved")
+        XCTAssertEqual(toggle.frame.minX, place, accuracy: 2, "The button moved")
+        toggle.click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("sidebar-open")
+        XCTAssertEqual(row.frame.minX, start, accuracy: 2)
+        XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved")
+        XCTAssertEqual(toggle.frame.minX, place, accuracy: 2, "The button moved")
+    }
+
+    /// The button isn't part of the toolbar, so it must follow the window through exercises and stay in step with the menu.
+    func testSidebarButtonStaysUsable() throws {
+        open(try unit(.reading) { _ in true }, in: "sidebar-reading")
+        XCTAssertFalse(element("toggle-sidebar").exists, "The button is still there during an exercise")
+        element("close-activity").click()
+        XCTAssert(element("sidebar-listening").waitForExistence(timeout: 5))
+        pressSidebarButton()
+        window.typeKey("s", modifierFlags: [.command, .control])
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(element("toggle-sidebar").label, "Hide Sidebar", "The menu command")
+        pressSidebarButton()
+    }
+
+    /// Full screen moves the button to another window. The Intel test machines of GitHub never finish entering full screen, so this runs on macOS 27.
+    func testSidebarButtonWorksInFullScreen() throws {
+        let size = window.frame.size
+        window.buttons[XCUIIdentifierFullScreenWindow].click()
+        XCTAssert(waitForWindow { $0.width * $0.height > size.width * size.height }, "The window didn't enter full screen")
+        capture("sidebar-full-screen-open")
+        pressSidebarButton()
+        capture("sidebar-full-screen-closed")
+        pressSidebarButton()
+        app.typeKey("f", modifierFlags: .function)
+        XCTAssert(waitForWindow { abs($0.height - size.height) < 2 }, "The window is still in full screen")
+        pressSidebarButton()
+        pressSidebarButton()
+        capture("sidebar-after-full-screen")
+    }
+
+    private func pressSidebarButton() {
+        let toggle = element("toggle-sidebar"), sidebar = element("sidebar-listening")
+        let wasOpen = toggle.label == "Hide Sidebar"
+        toggle.click()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(toggle.label, wasOpen ? "Show Sidebar" : "Hide Sidebar")
+        XCTAssertEqual(sidebar.exists && sidebar.isHittable, !wasOpen)
+    }
+
+    /// Waits until the window has the right size and stops moving.
+    private func waitForWindow(_ isRight: (CGSize) -> Bool) -> Bool {
+        for _ in 0..<90 {
+            Thread.sleep(forTimeInterval: 1)
+            if let size = try? window.snapshot().frame.size, isRight(size) {
+                Thread.sleep(forTimeInterval: 2)
+                return true
+            }
+        }
+        return false
+    }
+
     /// Opens a unit for each question kind and answers one question.
-    func testEveryQuestionKindCanBeAnswered() async throws {
+    func testEveryQuestionKindCanBeAnswered() throws {
         for kind in QuestionKind.allCases {
             let subject: Subject = [.judgement, .headings, .paragraphLocating].contains(kind) ? .reading : .listening
-            let unit = try await unit(subject) { $0.groups.contains { $0.kind == kind } }
+            let unit = try unit(subject) { $0.groups.contains { $0.kind == kind } }
             let group = try XCTUnwrap(unit.groups.first { $0.kind == kind })
             open(unit, in: "sidebar-\(subject.rawValue)")
             let question = group.questions[0]
@@ -109,18 +202,19 @@ final class PracticeFlowTests: XCTestCase {
         }
     }
 
-    func testTrainingModules() async throws {
+    func testTrainingModules() throws {
         let listening = try XCTUnwrap(catalog.exams.first { $0.subject == .listening })
         open(id: listening.id, title: listening.title, in: "sidebar-intensive")
         XCTAssert(element("play-pause").waitForExistence(timeout: 10))
-        element("play-pause").click()
-        capture("intensive")
+        // Nothing has been played yet, so this is the silence before the first sentence.
         element("dictation").click()
         XCTAssert(element("dictation-field").waitForExistence(timeout: 5))
         capture("dictation")
+        element("dictation").click()
+        element("play-pause").click()
+        capture("intensive")
         element("close-activity").click()
 
-        let spelling = try await reader.spelling(catalog.spelling[0].id)
         open(id: spelling.id, title: spelling.title, in: "sidebar-spelling")
         XCTAssert(element("spelling-field").waitForExistence(timeout: 10))
         element("spelling-field").typeText(spelling.items[0].answers[0] + "\r")
@@ -131,10 +225,13 @@ final class PracticeFlowTests: XCTestCase {
         let writing = catalog.writing[0]
         open(id: writing.id, title: writing.title, in: "sidebar-writing")
         XCTAssert(element("essay").waitForExistence(timeout: 10))
-        element("essay").click()
+        focus(element("essay"))
         element("essay").typeText("The diagrams show how a solar panel works.")
         XCTAssert(window.staticTexts["8 / 150 words"].waitForExistence(timeout: 3))
         capture("writing")
+        element("essay-history").click()
+        assertInsideWindow("essay", "essay-versions")
+        capture("writing-history")
         element("close-activity").click()
 
         let recall = catalog.recall[0]
@@ -160,11 +257,11 @@ final class PracticeFlowTests: XCTestCase {
     // MARK: Exam style
 
     /// Opens a unit for each question kind, answers it and takes a screenshot.
-    func testComputerStyleAnswersEveryQuestionKind() async throws {
+    func testComputerStyleAnswersEveryQuestionKind() throws {
         relaunchInComputerStyle()
         for kind in QuestionKind.allCases {
             let subject: Subject = [.judgement, .headings, .paragraphLocating].contains(kind) ? .reading : .listening
-            let unit = try await unit(subject) { $0.groups.contains { $0.kind == kind } }
+            let unit = try unit(subject) { $0.groups.contains { $0.kind == kind } }
             let group = try XCTUnwrap(unit.groups.first { $0.kind == kind })
             open(unit, in: "sidebar-\(subject.rawValue)")
             if subject == .listening { element("start-audio").click() }
@@ -180,20 +277,23 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     /// Contrast, notes and the submission page; submitting leads to the native review.
-    func testComputerStyleReadingUntilSubmission() async throws {
+    func testComputerStyleReadingUntilSubmission() throws {
         relaunchInComputerStyle()
-        let unit = try await unit(.reading) { _ in true }
+        let unit = try unit(.reading) { _ in true }
         open(unit, in: "sidebar-reading")
         capture("exam-reading")
 
-        selectText(in: "passage")
+        let end = selectText(in: "passage")
         XCTAssert(popover("annotate-note").waitForExistence(timeout: 5))
         capture("exam-selection")
+        let frame = popover("annotate-note").frame
+        XCTAssertLessThan(abs(frame.midY - end.y), 60, "off vertically: \(frame), mouse at \(end)")
+        XCTAssertLessThan(abs(frame.midX - end.x), 80, "off horizontally: \(frame), mouse at \(end)")
         popover("annotate-note").click()
-        let note = element("note-field")
-        XCTAssert(note.waitForExistence(timeout: 5))
-        note.click()
-        note.typeText("Check this again")
+        XCTAssert(element("note-field").waitForExistence(timeout: 5))
+        // Without clicking the field first, because a new note has to have the focus.
+        window.typeText("Check this again")
+        XCTAssertEqual(element("note-field").value as? String, "Check this again")
         element("exam-notes").click()
 
         // Questions: highlight selected text, then select it again to find the delete action.
@@ -223,7 +323,7 @@ final class PracticeFlowTests: XCTestCase {
         capture("exam-review")
     }
 
-    func testComputerStyleMockAndWriting() async throws {
+    func testComputerStyleMockAndWriting() throws {
         relaunchInComputerStyle()
         element("sidebar-mock").click()
         element("start-listening").click()
@@ -242,7 +342,7 @@ final class PracticeFlowTests: XCTestCase {
         let writing = catalog.writing[0]
         open(id: writing.id, title: writing.title, in: "sidebar-writing")
         XCTAssert(element("essay").waitForExistence(timeout: 10))
-        element("essay").click()
+        focus(element("essay"))
         element("essay").typeText("The diagrams show how a solar panel works.")
         XCTAssert(window.staticTexts["Words: 8"].waitForExistence(timeout: 3))
         capture("exam-writing")
@@ -262,11 +362,84 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(element("sidebar-listening").waitForExistence(timeout: 5))
     }
 
+    /// The highlighted question must be the one with the cursor, not the one that the cursor just left.
+    func testCurrentQuestionFollowsTheCursor() throws {
+        // Two blanks, then a question without a field.
+        let unit = try unit(.listening) { $0.groups.count > 1 && $0.groups[0].kind == .completion && $0.groups[0].questions.count == 2 && $0.groups[1].kind != .completion }
+        let numbers = unit.questions.map(\.number)
+        func assertCurrent(_ index: Int, _ step: String) {
+            XCTAssertEqual(numbers.filter { element("number-\($0)").isSelected }, [numbers[index]], "\(step), exam style: \(isComputerStyle)")
+        }
+        for isComputer in [false, true] {
+            if isComputer { relaunchInComputerStyle() }
+            open(unit, in: "sidebar-listening")
+            if isComputer { element("start-audio").click() }
+            element("number-\(numbers[0])").click()
+            assertCurrent(0, "click")
+            window.typeKey(.tab, modifierFlags: [])
+            assertCurrent(1, "Tab from an empty field")
+            window.typeKey(.tab, modifierFlags: .shift)
+            assertCurrent(0, "Shift-Tab")
+            window.typeText("one")
+            window.typeKey(.tab, modifierFlags: [])
+            assertCurrent(1, "Tab after typing")
+            capture("tab-\(isComputer ? "exam" : "native")")
+            window.typeText("two\r")
+            assertCurrent(2, "Return after typing")
+            XCTAssertEqual((0...1).map { element("blank-\(numbers[$0])").value as? String }, ["one", "two"])
+        }
+    }
+
+    /// Choosing Note must put the cursor into the new note, wherever the other notes are and whether or not the panel is open.
+    func testNewNotesTakeTheFocus() throws {
+        relaunchInComputerStyle()
+        let unit = try unit(.reading) { ($0.passage?.paragraphs.count ?? 0) > 2 }
+        open(unit, in: "sidebar-reading")
+
+        addNote(toText: 1, typing: nil)
+        XCTAssertEqual(notes(), [""])
+        addNote(toText: 2, typing: "below")
+        XCTAssertEqual(notes(), ["", "below"])
+        capture("exam-notes-second")
+        element("exam-notes").click()
+        addNote(toText: 0, typing: "above")
+        XCTAssertEqual(notes(), ["above", "", "below"], "notes are listed in the order of the text")
+        addNote(toText: 1, typing: "again")
+        XCTAssertEqual(Set(notes()), ["above", "", "below", "again"])
+        capture("exam-notes-order")
+    }
+
+    private func addNote(toText index: Int, typing text: String?) {
+        let count = notes().count
+        selectText(in: "passage", at: index, offset: count * 8)
+        XCTAssert(popover("annotate-note").waitForExistence(timeout: 5))
+        popover("annotate-note").click()
+        XCTAssert(window.descendants(matching: .any).matching(identifier: "note-field").element(boundBy: count).waitForExistence(timeout: 5))
+        if let text { window.typeText(text) }
+    }
+
+    /// The text of all notes, from top to bottom.
+    private func notes() -> [String] {
+        window.descendants(matching: .any).matching(identifier: "note-field").allElementsBoundByIndex.map { $0.value as? String ?? "" }
+    }
+
+    // MARK: Question pack
+
+    /// The standard edition asks where the questions come from. There is no server here, so choosing the online pack has to offer a way out.
+    func testQuestionPackIsChosenOnFirstLaunch() throws {
+        app.terminate()
+        launch(choosesPack: true)
+        capture("pack-chooser")
+        element("pack-online").click()
+        XCTAssert(window.buttons["Choose a File…"].firstMatch.waitForExistence(timeout: 60))
+        capture("pack-offline")
+    }
+
     // MARK: Native panels
 
     /// The actions must appear right next to where the mouse was released, and the note editor must stay there.
-    func testAnnotationPopoverStaysNextToTheSelection() async throws {
-        let unit = try await unit(.reading) { _ in true }
+    func testAnnotationPopoverStaysNextToTheSelection() throws {
+        let unit = try unit(.reading) { _ in true }
         open(unit, in: "sidebar-reading")
         for container in ["passage", "questions"] {
             let end = selectText(in: container)
@@ -279,21 +452,31 @@ final class PracticeFlowTests: XCTestCase {
                 XCTAssertLessThan(abs(frame.midX - end.x), 160, "\(container) \(button) is off horizontally: \(frame), mouse at \(end)")
                 if button == "annotate-highlight" { popover("annotate-note").click() }
             }
-            app.typeKey(.escape, modifierFlags: [])
+            window.typeKey(.escape, modifierFlags: [])
         }
 
+        let paragraph = element("passage").textViews.element(boundBy: 1)
+        let height = paragraph.frame.height
         element("text-size").click()
-        XCTAssert(popover("Reset to Default").waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        // The popover of a toolbar button is hidden from the test, so this clicks where the end of the slider and the reset button have to be.
+        let button = element("text-size").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        button.withOffset(CGVector(dx: 70, dy: 88)).click()
+        Thread.sleep(forTimeInterval: 1)
         capture("text-size")
-        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertGreaterThan(paragraph.frame.height, height + 10, "the text did not become bigger")
+        button.withOffset(CGVector(dx: 0, dy: 123)).click()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(paragraph.frame.height, height, accuracy: 1, "the text did not go back to its default size")
+        window.typeKey(.escape, modifierFlags: [])
         element("submit").click()
         XCTAssert(element("confirm-submit").waitForExistence(timeout: 5))
         capture("submit-confirmation")
     }
 
     /// A click on option text chooses the answer and a drag selects text, without interfering with each other.
-    func testOptionTextCanBeClickedAndSelected() async throws {
-        let unit = try await unit(.listening) { $0.groups.contains { $0.kind == .singleChoice } }
+    func testOptionTextCanBeClickedAndSelected() throws {
+        let unit = try unit(.listening) { $0.groups.contains { $0.kind == .singleChoice } }
         let group = try XCTUnwrap(unit.groups.first { $0.kind == .singleChoice })
         for style in [false, true] {
             app.terminate()
@@ -301,22 +484,45 @@ final class PracticeFlowTests: XCTestCase {
             launch()
             open(unit, in: "sidebar-listening")
             if style { element("start-audio").click() }
-            let question = group.questions[style ? 1 : 0]
+            let question = group.questions[0]
             element("number-\(question.number)").click()
-            let option = element("option-\(question.number)-\(question.options[0].label)")
+            // The answer from the first round is saved, so the second round takes another option.
+            let option = element("option-\(question.number)-\(question.options[style ? 1 : 0].label)")
             // Drag from the start of the text to select part of it.
             let start = option.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 62, dy: 0))
-            start.click(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: 40, dy: 0)))
-            XCTAssert(popover("annotate-highlight").waitForExistence(timeout: 5))
-            XCTAssertEqual(element("number-\(question.number)").value as? String, "Unanswered", "a drag must not choose the answer")
-            popover("annotate-highlight").click()
+            let end = start.withOffset(CGVector(dx: 40, dy: 0))
+            start.click(forDuration: 0.2, thenDragTo: end)
+            Thread.sleep(forTimeInterval: 1)
+            capture(style ? "exam-option-popover" : "option-popover")
+            XCTAssertFalse(option.isSelected, "a drag must not choose the answer")
+            XCTAssertFalse(isHighlighted(option, isComputerStyle: style))
+            // An option is a single button for assistive apps and hides the popover from the test, so this clicks where Highlight has to be.
+            end.withOffset(style ? CGVector(dx: 23, dy: 45) : CGVector(dx: 43, dy: 41)).click()
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssert(isHighlighted(option, isComputerStyle: style), "the text was not highlighted")
+            XCTAssertFalse(option.isSelected)
             start.click()
-            XCTAssertEqual(element("number-\(question.number)").value as? String, "Answered", "a click on the text must choose the answer")
+            XCTAssert(option.isSelected, "a click on the text must choose the answer")
             capture(style ? "exam-option-text" : "option-text")
         }
     }
 
-    func testAppearanceCanBeChosenInSettings() async throws {
+    /// Looks for the highlight colour in the picture of an option.
+    private func isHighlighted(_ option: XCUIElement, isComputerStyle: Bool) -> Bool {
+        guard let image = NSBitmapImageRep(data: option.screenshot().pngRepresentation) else { return false }
+        var count = 0
+        for x in 0..<image.pixelsWide {
+            for y in 0..<image.pixelsHigh {
+                guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                let (red, green, blue) = (color.redComponent, color.greenComponent, color.blueComponent)
+                // Dark red in the exam style, light yellow in the native one.
+                if isComputerStyle ? abs(red - 0.49) < 0.12 && abs(green - 0.29) < 0.12 && abs(blue - 0.35) < 0.12 : red > 0.9 && green > 0.8 && blue < 0.8 { count += 1 }
+            }
+        }
+        return count > 100
+    }
+
+    func testAppearanceCanBeChosenInSettings() throws {
         app.terminate()
         launch(overridesAppearance: false)
         let settings = openSettings()
@@ -331,7 +537,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     /// Chooses Chinese, restarts from the settings, and goes back to the system language.
-    func testLanguageCanBeChosenInSettings() async throws {
+    func testLanguageCanBeChosenInSettings() throws {
         app.terminate()
         launch(language: nil)
         XCTAssert(window.staticTexts["Listening"].firstMatch.exists, "the system language of the test machine is not English")
@@ -344,6 +550,7 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(app.wait(for: .notRunning, timeout: 15))
 
         app = XCUIApplication()
+        ignoreInterruptions()
         XCTAssert(app.wait(for: .runningForeground, timeout: 20), "the app did not come back")
         XCTAssert(window.staticTexts["听力"].firstMatch.waitForExistence(timeout: 20))
         settings = openSettings()
@@ -352,45 +559,47 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     private func choose(_ language: String, in settings: XCUIElement) {
+        // The window opens on the page that was used last.
+        settings.toolbars.buttons.firstMatch.click()
         let picker = settings.descendants(matching: .any).matching(identifier: "language").firstMatch
         XCTAssert(picker.waitForExistence(timeout: 5))
-        picker.click()
-        picker.menuItems[language].firstMatch.click()
+        focus(picker)
+        focus(picker.menuItems[language].firstMatch)
     }
 
     private func openSettings() -> XCUIElement {
-        app.typeKey(",", modifierFlags: .command)
-        let settings = app.windows.matching(identifier: "com_apple_SwiftUI_Settings_window").firstMatch
-        return settings.waitForExistence(timeout: 5) ? settings : app.windows.element(boundBy: 0)
+        window.typeKey(",", modifierFlags: .command)
+        let settings = app.children(matching: .window).matching(identifier: "com_apple_SwiftUI_Settings_window").firstMatch
+        XCTAssert(settings.waitForExistence(timeout: 10))
+        return settings
     }
 
     /// Drags from left to right in a longer piece of text and returns the screen position where the mouse was released.
     @discardableResult
-    private func selectText(in container: String) -> CGPoint {
+    private func selectText(in container: String, at index: Int = 0, offset: Int = 0) -> CGPoint {
         let texts = element(container).textViews
         XCTAssert(texts.firstMatch.waitForExistence(timeout: 5))
-        let paragraph = (0..<min(5, texts.count)).map { texts.element(boundBy: $0) }.first { $0.frame.width > 200 } ?? texts.firstMatch
-        let start = paragraph.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 4, dy: 10))
+        let paragraphs = (0..<min(5 + index, texts.count)).map { texts.element(boundBy: $0) }.filter { $0.frame.width > 200 }
+        let paragraph = paragraphs.indices.contains(index) ? paragraphs[index] : texts.firstMatch
+        let start = paragraph.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 4 + CGFloat(offset), dy: 10))
         let end = start.withOffset(CGVector(dx: 120, dy: 0))
         start.click(forDuration: 0.2, thenDragTo: end)
         return end.screenPoint
     }
 
+    /// The popover of the exam style is a window of its own.
     private func popover(_ identifier: String) -> XCUIElement {
-        window.popovers.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", identifier, identifier, identifier)).firstMatch
+        (isComputerStyle ? app.children(matching: .any).matching(identifier: "annotation-popover") : window.descendants(matching: .popover)).descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@ OR title == %@", identifier, identifier, identifier)).firstMatch
     }
 
     // MARK: Interaction
 
     /// Search inside the window only. Starting from the app walks the menu bar, which can hang while the system prepares its icons.
-    private var window: XCUIElement { app.children(matching: .window).firstMatch }
+    private var window: XCUIElement { app.children(matching: .window).matching(NSPredicate(format: "identifier != 'annotation-popover'")).firstMatch }
 
-    private func unit(_ subject: Subject, where matches: (ExamUnit) -> Bool) async throws -> ExamUnit {
-        for summary in catalog.exams where summary.subject == subject {
-            let unit = try await reader.exam(summary.id)
-            if matches(unit) { return unit }
-        }
-        throw XCTSkip("the pack has no matching unit")
+    private func unit(_ subject: Subject, where matches: (ExamUnit) -> Bool) throws -> ExamUnit {
+        guard let unit = units.first(where: { $0.subject == subject && matches($0) }) else { throw XCTSkip("the pack has no matching unit") }
+        return unit
     }
 
     private func open(_ unit: ExamUnit, in section: String) {
@@ -409,7 +618,7 @@ final class PracticeFlowTests: XCTestCase {
     private func search(_ title: String) {
         let field = window.searchFields.firstMatch
         XCTAssert(field.waitForExistence(timeout: 5))
-        field.click()
+        focus(field)
         field.typeKey("a", modifierFlags: .command)
         field.typeText(title)
     }
@@ -418,12 +627,15 @@ final class PracticeFlowTests: XCTestCase {
         switch group.body {
         case .completion:
             let field = element("blank-\(question.number)")
-            field.click()
+            focus(field)
             field.typeText(wrongly ? "zzz" : question.answers[0])
         case .singleChoice:
             let label = wrongly ? question.options.first { !question.answers.contains($0.label) }?.label : question.answers[0]
             element("option-\(question.number)-\(try XCTUnwrap(label))").click()
-        case .multiChoice, .labelling:
+        case .multiChoice:
+            // All questions of the group share one list of options.
+            element("option-\(group.questions[0].number)-\(question.answers[0])").click()
+        case .labelling:
             element("option-\(question.number)-\(question.answers[0])").click()
         case .matching(let matching):
             let slot = element("slot-\(question.number)")
@@ -438,11 +650,16 @@ final class PracticeFlowTests: XCTestCase {
                 }
                 return
             }
-            slot.click()
+            focus(slot)
             let option = try XCTUnwrap(matching.options.first { $0.label == question.answers[0] })
             let title = option.text.isEmpty || option.text == option.label ? option.label : "\(option.label)  \(option.text)"
-            slot.menuItems[title].firstMatch.click()
+            focus(slot.menuItems[title].firstMatch)
         }
+    }
+
+    /// Clicks by position. For text fields and menus, `click()` makes XCTest search the whole app again, which can hang in the menu bar.
+    private func focus(_ element: XCUIElement) {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
     }
 
     private func submit() {
@@ -454,6 +671,22 @@ final class PracticeFlowTests: XCTestCase {
 
     private func element(_ identifier: String) -> XCUIElement {
         window.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// Opening a pane at the side must not push anything over the edges of the window. Waits until the pane has moved in.
+    private func assertInsideWindow(_ identifiers: String..., file: StaticString = #filePath, line: UInt = #line) {
+        let bounds = window.frame
+        for identifier in identifiers {
+            let element = element(identifier)
+            let deadline = Date(timeIntervalSinceNow: 5)
+            var frame = CGRect.null
+            repeat {
+                frame = element.exists ? element.frame : .null
+                if !frame.isNull, frame.minX >= bounds.minX - 1, frame.maxX <= bounds.maxX + 1 { break }
+                Thread.sleep(forTimeInterval: 0.2)
+            } while Date() < deadline
+            XCTAssert(!frame.isNull && frame.minX >= bounds.minX - 1 && frame.maxX <= bounds.maxX + 1, "\(identifier) \(frame) is not inside the window \(bounds)", file: file, line: line)
+        }
     }
 
     private func capture(_ name: String, of element: XCUIElement? = nil) {
