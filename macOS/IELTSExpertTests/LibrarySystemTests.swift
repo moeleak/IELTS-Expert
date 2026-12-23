@@ -146,10 +146,9 @@ import Testing
         let server = try await ScriptServer(answer: Self.script)
         let resolver = proxies([kCFNetworkProxiesProxyAutoConfigEnable: 1, kCFNetworkProxiesProxyAutoConfigURLString: "http://127.0.0.1:\(server.port)/proxy.pac"])
         // Like the library, on threads of its own and several at once.
-        let found = await withTaskGroup(of: String?.self) { group in
-            for _ in 0..<8 { group.addTask { resolver.proxy(url: "https://bucket.example.com") } }
-            return await group.reduce(into: []) { $0.append($1) }
-        }
+        let requests = (0..<8).map { _ in Task.detached { resolver.proxy(url: "https://bucket.example.com") } }
+        var found: [String?] = []
+        for request in requests { found.append(await request.value) }
         #expect(found == Array(repeating: "http://10.0.0.2:3128", count: 8))
         #expect(server.requests == 1)
         #expect(await Task.detached { resolver.proxy(url: "https://direct.example.com") }.value == nil)

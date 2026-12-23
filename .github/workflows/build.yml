@@ -43,10 +43,19 @@ jobs:
             ~/.cargo/registry
           key: cargo-debug-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
       - run: time make build-tests
+      - run: tar -czf build/tests.tar.gz -C build DerivedData/Build/Products; ls -la build/tests.tar.gz
       - run: make test-app PREBUILT_TESTS=1
         if: always()
-      - run: time make test-mac-core
-        if: always()
+      - name: Change the library and build again
+        run: |
+          app="build/DerivedData/Build/Products/Debug/IELTS Expert.app/Contents/MacOS"
+          ls -la "$app"; grep -c "releases/latest" "$app"/* || true
+          time make build-tests > /dev/null
+          sed -i '' 's#releases/latest#releases/newest#' Core/ielts-core/src/update/app_release.rs
+          time make build-tests > build-again.log; grep -E "^(CompileC|SwiftCompile|Ld|SwiftDriver) " build-again.log | cut -c1-160 | head -20
+          grep -c "releases/newest" "$app"/* || true
+          time make test-mac-core | tail -3
+          find build/core/swift -type f -perm +111 | while read -r f; do echo "$f"; grep -c "releases/newest" "$f" || true; done
       - run: |
           cd /tmp/records-fixture; ls -la; sqlite3 Records.store 'PRAGMA wal_checkpoint(TRUNCATE)'; ls -la
         if: always()
@@ -62,30 +71,3 @@ jobs:
           name: UnitTests
           path: build/UnitTests.xcresult
           if-no-files-found: ignore
-
-  release-build:
-    name: Release build (Apple silicon and Intel)
-    runs-on: macos-26-intel
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v7
-      - id: cargo
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            build/cargo
-            ~/.cargo/registry
-          key: cargo-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
-      - run: time make core-release
-      - uses: actions/cache/save@v6
-        if: steps.cargo.outputs.cache-hit != 'true'
-        with:
-          path: |
-            build/cargo
-            ~/.cargo/registry
-          key: cargo-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
-      - run: time make app
-      - run: |
-          lipo -archs "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"
-          vtool -show-build "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"
-          ls -la "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS"

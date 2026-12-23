@@ -67,7 +67,7 @@ test-pack:
 test-windows-core:
 	cd Windows && dotnet test --project Core.Tests && dotnet test --project Bridge.Tests
 
-# The library in Rust for the Mac app and its Swift side: for this Mac only, or for Apple silicon and Intel. Both do nothing when nothing has changed.
+# The library in Rust for the Mac app and its Swift side: for this Mac only, or for Apple silicon and Intel. Both do nothing when nothing has changed; the app gets the one that was built last.
 core:
 	CARGO="$(CARGO)" macOS/Core/build.sh debug
 
