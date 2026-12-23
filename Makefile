@@ -24,7 +24,7 @@ RUN_TESTS = $(if $(PREBUILT_TESTS),xcodebuild test-without-building -xctestrun $
 BUILT_APP := build/DerivedData/Build/Products/Release/IELTS Expert.app
 APP ?= $(BUILT_APP)
 
-.PHONY: help pack sample test test-pack build-tests test-app test-ui app offline standard release version require-mac require-pack require-bucket
+.PHONY: help pack sample test test-pack build-tests test-app test-ui app offline standard release release-files version require-mac require-pack
 
 help:
 	@echo "make pack      build the question pack and latest.json from data/ (PACK_VERSION=$(PACK_VERSION))"
@@ -32,7 +32,8 @@ help:
 	@echo "make test      run all tests; test-pack, test-app and test-ui run them separately"
 	@echo "make offline   build the offline DMG (needs a Mac and an existing question pack)"
 	@echo "make standard  build the DMG without a pack, which opens a file or the online pack (needs a Mac)"
-	@echo "make release   build the standard DMG and create a draft GitHub release (run by GitHub Actions when a version tag is pushed)"
+	@echo "make release-files  build the offline DMG and split it for GitHub into build/release (needs a Mac)"
+	@echo "make release   do the same and create a draft GitHub release with these files"
 
 pack:
 	"$(SWIFT)" build --package-path Pack -c release --product ieltspack
@@ -66,9 +67,6 @@ test-ui: require-mac $(if $(PREBUILT_TESTS),,$(if $(filter $(SAMPLE),$(TEST_PACK
 
 require-mac:
 	@[[ "$$(uname)" == Darwin ]] || { echo "This step needs a Mac"; exit 1; }
-
-require-bucket:
-	@[[ -n "$(call config,PACK_BASE_URL)" ]] || { echo "Set PACK_BASE_URL in App/Config.xcconfig first"; exit 1; }
 
 require-pack:
 	@[[ -f "$(PACK)" ]] || { echo "No question pack in build/. Run make pack first, or copy the pack and latest.json from another machine"; exit 1; }
@@ -107,9 +105,18 @@ standard: app
 version:
 	@echo "$(VERSION)"
 
-release: require-bucket standard
+# GitHub accepts files below 2 GiB. macOS opens a DMG that was split like this as usual, as long as its files are in the same folder.
+# The standard DMG is only added when the online pack has an address.
+release-files: offline $(if $(call config,PACK_BASE_URL),standard)
+	rm -rf build/release; mkdir -p build/release
+	hdiutil segment -quiet -segmentSize 1900m -o "build/release/$(basename $(notdir $(OFFLINE_DMG)))" "$(OFFLINE_DMG)"
+	$(if $(call config,PACK_BASE_URL),/bin/cp -c "$(STANDARD_DMG)" build/release/)
+	cd build/release && shasum -a 256 * > SHA256SUMS.txt
+	{ echo "## 更新内容"; sed -n '/^## $(VERSION)$$/,/^## /{/^## /d;p;}' CHANGELOG.md; sed 's/{VERSION}/$(VERSION)/g' App/DMG/release-notes.md; } > build/release-notes.md
+	@grep -q '^- ' build/release-notes.md || { echo "CHANGELOG.md has no entry for $(VERSION)"; exit 1; }
+	ls -lh build/release
+
+release: release-files
 	@[[ -n "$(REPOSITORY)" ]] || { echo "Set GITHUB_REPOSITORY in App/Config.xcconfig first"; exit 1; }
-	sed -n '/^## $(VERSION)$$/,/^## /{/^## /d;p;}' CHANGELOG.md > build/release-notes.md
-	@[[ -s build/release-notes.md ]] || { echo "CHANGELOG.md has no entry for $(VERSION)"; exit 1; }
-	gh release create "v$(VERSION)" --repo "$(REPOSITORY)" --draft --title "IELTS Expert $(VERSION)" --notes-file build/release-notes.md "$(STANDARD_DMG)"
-	@echo "Draft created. Upload the offline DMG and the question pack to the bucket first, then publish the release on GitHub."
+	gh release create "v$(VERSION)" --repo "$(REPOSITORY)" --target "$$(git rev-parse HEAD)" --draft --title "IELTS Expert $(VERSION)" --notes-file build/release-notes.md build/release/*
+	@echo "Draft created. Check it on GitHub, then publish it."
