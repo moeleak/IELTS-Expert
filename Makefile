@@ -44,8 +44,8 @@ help:
 	@echo "make release-files-windows  get the Windows installer from GitHub Actions and split the pack for it (needs Linux)"
 	@echo "make release-windows  do the same and add these files to the draft that make release created"
 
-# Cargo finds its settings only from inside this folder.
-PACK_TOOL = cd Core && $(CARGO) run --quiet --package ieltspack --
+# Cargo finds its settings only from inside this folder. On a Mac the tool shares its crates with the library inside the app.
+PACK_TOOL = cd Core && $(CARGO) run --quiet $(if $(filter Darwin,$(shell uname)),--profile app) --package ieltspack --
 
 pack:
 	$(PACK_TOOL) build "$(abspath data)" -o "$(abspath build)" --version $(PACK_VERSION)

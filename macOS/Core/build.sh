@@ -38,8 +38,6 @@ if [[ $(uname) == Linux ]]; then
   replace "$root/build/cargo/debug/libielts_core.so" "$library"
 else
   profile=app
-  # The same as in the project and in Package.swift. It also applies to the C code in the library.
-  export MACOSX_DEPLOYMENT_TARGET=15.0
   library=$products/$configuration/libielts_core.a
   if [[ $configuration == debug ]]; then
     build staticlib --profile app

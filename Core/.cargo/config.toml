@@ -1,3 +1,7 @@
 # All products go to build/, like those of both apps.
 [build]
 target-dir = "../build/cargo"
+
+# The oldest macOS that the app runs on, as in its project. It also applies to the C code in some crates, which would be built again for every other value.
+[env]
+MACOSX_DEPLOYMENT_TARGET = { value = "15.0", force = true }

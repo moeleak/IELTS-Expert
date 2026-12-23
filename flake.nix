@@ -43,8 +43,6 @@
             );
 
             shellHook = lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
-              # Downloaded when it is needed for the first time.
-              export RUSTUP_TOOLCHAIN=''${RUSTUP_TOOLCHAIN:-stable}
               # Nix points these to its own SDK, which breaks xcodebuild and swift.
               unset DEVELOPER_DIR SDKROOT MACOSX_DEPLOYMENT_TARGET
               if ! /usr/bin/xcodebuild -version > /dev/null 2>&1; then
