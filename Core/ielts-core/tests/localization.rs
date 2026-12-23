@@ -8,7 +8,7 @@ use ielts_core::localization::{
 
 const WINDOWS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../Windows/Core/Resources/Windows.xcstrings"
+    "/../../Windows/Bridge/Resources/Windows.xcstrings"
 ));
 
 #[test]

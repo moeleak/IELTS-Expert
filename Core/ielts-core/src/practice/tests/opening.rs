@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use uuid::Uuid;
 
 use super::*;
+use crate::navigation::Activity;
 use crate::testing::open_files;
 use crate::{Cancellation, PackError};
 
@@ -31,6 +32,48 @@ async fn what_is_missing_is_reported() {
     let nothing = context().mock(Subject::Reading, vec![], sounds, None).await;
     assert!(nothing.is_err());
     assert!(context().writing(vec![], false, None).await.is_err());
+}
+
+#[tokio::test]
+async fn every_activity_knows_what_it_needs() {
+    let fixture = Fixture::new().await;
+    let paths = |activity| fixture.context.activity_paths(&activity);
+    let unit_id = || "l1".to_owned();
+    let unit = ["units/l1.json", "transcripts/l1.json", "media/l1.mp3"].map(String::from);
+    let practice = Activity::Practice { unit_id: unit_id() };
+    assert_eq!(paths(practice).unwrap(), unit);
+    let intensive = Activity::Intensive { unit_id: unit_id() };
+    assert_eq!(paths(intensive).unwrap(), unit);
+    let mock = paths(Activity::Mock {
+        subject: Subject::Listening,
+        unit_ids: vec![unit_id()],
+    });
+    let guidance = ["media/intro.mp3", "media/outro.mp3"].map(String::from);
+    assert_eq!(mock.unwrap(), [unit.as_slice(), &guidance].concat());
+    let writing = paths(Activity::WritingMock {
+        unit_ids: vec!["w1".into(), "w2".into()],
+    });
+    assert_eq!(writing.unwrap(), ["writing/w1.json", "writing/w2.json"]);
+    let unit_id = "s1".into();
+    let spelling = paths(Activity::Spelling { unit_id });
+    assert_eq!(spelling.unwrap(), ["spelling/s1.json"]);
+    let unit_id = "c1".into();
+    assert_eq!(
+        paths(Activity::Recall { unit_id }).unwrap(),
+        ["recall/c1.json"]
+    );
+    assert_eq!(paths(Activity::SpellingMistakes).unwrap(), [""; 0]);
+
+    fixture
+        .practice("r1")
+        .await
+        .session()
+        .respond(1, Some("a".into()));
+    let attempt_id = fixture.attempt().id;
+    let resumed = paths(Activity::Resume { attempt_id });
+    assert_eq!(resumed.unwrap(), ["units/r1.json"]);
+    let attempt_id = Uuid::new_v4();
+    assert_eq!(paths(Activity::Resume { attempt_id }), None);
 }
 
 #[tokio::test]

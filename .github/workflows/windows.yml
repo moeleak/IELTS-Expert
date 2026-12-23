@@ -5,6 +5,7 @@ on:
     branches: [main, feat/windows]
     paths: &paths
       - "Windows/**"
+      - "Core/**"
       - "Pack/**"
       - "Shared/**"
       - ".gitattributes"
@@ -21,6 +22,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # What is only useful for the next build on the same machine, and for a debugger.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
 
@@ -32,33 +36,47 @@ jobs:
   core:
     name: Core tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025, windows-11-arm]
     steps:
       - uses: actions/checkout@v7
+      # The crates that the library uses. Its own code is always built, because every file looks new after a checkout.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-windows-debug-${{ matrix.os }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - run: dotnet build Bridge.Tests
       - run: dotnet build Core.Tests
-      # Grading must not depend on the language of the system. Turkish has its own rules for the letter i.
-      - run: dotnet test --project Core.Tests --no-build
+      # Nothing may depend on the language of the system. Turkish has its own rules for the letter i.
+      - run: dotnet test --project Bridge.Tests --no-build
         env: { TEST_CULTURE: en-US }
-      - run: dotnet test --project Core.Tests --no-build
+      - run: dotnet test --project Bridge.Tests --no-build
         env: { TEST_CULTURE: zh-CN }
+      - run: dotnet test --project Bridge.Tests --no-build
+        env: { TEST_CULTURE: tr-TR }
       - run: dotnet test --project Core.Tests --no-build
         env: { TEST_CULTURE: tr-TR }
 
   sample:
     name: Sample pack
     runs-on: ubuntu-latest
-    container: swift:6.4
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: .
     steps:
       - uses: actions/checkout@v7
-      - run: apt-get update -q && apt-get install -yq make python3
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-windows-sample-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
       - run: make sample
       - uses: actions/upload-artifact@v7
         with:
@@ -68,7 +86,7 @@ jobs:
   app:
     name: App (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -81,6 +99,22 @@ jobs:
         with:
           path: ~/.nuget/packages
           key: nuget-${{ matrix.platform }}-${{ hashFiles('Windows/Directory.Packages.props') }}
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-windows-release-${{ matrix.platform }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      # The app doesn't use it yet.
+      - name: Build the bridge
+        run: |
+          dotnet publish Bridge -c Release -r win-${{ matrix.platform }} -p:Platform=${{ matrix.platform }} -o ../build/windows/Bridge
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem ../build/windows/Bridge | Format-Table Name, Length
+          if (-not (Test-Path ../build/windows/Bridge/ielts_core.dll)) { throw 'The core library is missing' }
+          # Only libraries that belong to Windows, because nothing else has to be installed.
+          $needed = [regex]::Matches([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path ../build/windows/Bridge/ielts_core.dll))), '(?i)\b(vcruntime|msvcp|ucrtbase)[\w.]*\.dll').Value | Sort-Object -Unique
+          if ($needed) { throw "The core library needs $needed" }
       - name: Build
         run: |
           foreach ($configuration in 'Preview', 'Release') {

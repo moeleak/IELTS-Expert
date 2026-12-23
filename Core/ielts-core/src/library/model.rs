@@ -260,8 +260,9 @@ impl LibraryModel {
         progress: Option<Arc<dyn ProgressObserver>>,
         cancellation: Option<Arc<Cancellation>>,
     ) -> Result<(), PackError> {
+        // The pack that is open now. The work begins on another thread, and until then the user may have chosen another pack.
+        let content = self.content();
         ffi::call(cancellation, async move {
-            let content = self.content();
             let Some(remote) = content.as_ref().and_then(|content| content.remote()) else {
                 return Ok(());
             };

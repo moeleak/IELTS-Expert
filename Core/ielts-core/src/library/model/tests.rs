@@ -1,6 +1,8 @@
 //! Which question pack each edition opens, what the user can change, and what happens when several things are wanted at the same time.
 
 use std::fs;
+use std::future::ready;
+use std::pin::pin;
 use std::sync::OnceLock;
 
 use tempfile::TempDir;
@@ -589,6 +591,23 @@ async fn preparing_reports_its_progress_and_can_be_cancelled() {
     let missing = online.model().prepare(vec!["missing".into()], None, None);
     let error = PackError::EntryNotFound("missing".into());
     assert_eq!(missing.await, Err(error));
+}
+
+#[tokio::test]
+async fn preparing_ends_with_the_pack_that_was_open_at_the_start() {
+    let online = Online::new();
+    online.model().open_online_pack().await;
+    let paths = online.model.content().unwrap().paths("l1");
+    online.connection.hold();
+    let mut preparing = pin!(online.model().prepare(paths, None, None));
+    // Starts the call and goes on at once.
+    tokio::select! {
+        biased;
+        result = &mut preparing => panic!("{result:?}"),
+        () = ready(()) => {}
+    }
+    online.model.close();
+    assert_eq!(preparing.await, Err(PackError::Cancelled));
 }
 
 #[test]
