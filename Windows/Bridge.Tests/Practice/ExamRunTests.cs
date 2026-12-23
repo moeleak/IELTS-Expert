@@ -141,7 +141,7 @@ public class ExamRunTests
         review.Locate(review.Session.Question(2)!);
         Assert.AreEqual((3, 3), (review.Session.Evidence?.First, review.Session.Evidence?.Last));
         Assert.AreEqual((true, 3), (review.Audio!.IsPlaying, review.CurrentSentence));
-        review.Play(review.Transcripts["sample-l1"].Segments[0].Sentences[0]);
+        review.Play(review.Transcripts["sample-l1"].Sentences.First());
         Assert.AreEqual(0, review.CurrentSentence);
 
         using var again = await sample.Context.PracticeAsync("sample-l1");
@@ -162,6 +162,7 @@ public class ExamRunTests
         session.ShowUnit(1);
         var headings = session.Unit.Groups[0];
         Assert.IsTrue(session.IsInPassage(headings));
+        Assert.AreEqual(("A  first", "first", "A"), (new Option("A", "first").FullTitle(), new Option("A", "first").ExamTitle(showsLetter: false), new Option("A", "A").FullTitle()));
         session.TapOption("ii", headings);
         Assert.AreEqual((true, "ii"), (session.IsPicked("ii", headings), session.Picked?.Label));
         session.TapGap(14);

@@ -52,7 +52,7 @@ public sealed class ExamSession : CoreMirror<CoreExamSession, ExamSessionState>
     public Subject Subject => Units[0].Subject;
     public ExamUnit Unit => Units[UnitIndex];
 
-    public Question? Question(int number) => Units.SelectMany(unit => unit.Groups).SelectMany(group => group.Questions).FirstOrDefault(question => question.Number == number);
+    public Question? Question(int number) => Units.SelectMany(unit => unit.Questions).FirstOrDefault(question => question.Number == number);
 
     public string Response(int number) => halves.Typed(number, Responses.GetValueOrDefault(number) ?? "");
 

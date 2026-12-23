@@ -32,6 +32,9 @@ public class TextMapTests
     }
 
     [TestMethod]
+    public void BlanksHaveTheirOwnCharacter() => Assert.AreEqual(2, Content.Text.IndexOf(TextContent.BlankCharacter, StringComparison.Ordinal));
+
+    [TestMethod]
     public void HighlightersDoNotCountBlanks()
     {
         Assert.AreEqual(new TextSpan(1, 2), Content.HighlighterSpan(new TextSpan(1, 3)));

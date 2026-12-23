@@ -171,8 +171,11 @@ public sealed class LibraryModelTests : IDisposable
         await library.OpenOnlinePackAsync();
         using var updates = new UpdateModel(configuration, settings, fetcher, library);
         var log = new ChangeLog(updates);
+        // The answer takes two seconds, so that the check can be seen.
+        await server!.FailAsync("slow", 1);
         var checking = updates.CheckAsync();
-        Assert.AreEqual((true, "IsChecking"), (updates.IsChecking, log.Take()));
+        await WaitAsync(() => updates.IsChecking);
+        Assert.AreEqual("IsChecking", log.Take());
         var check = await checking;
         Assert.IsInstanceOfType<UpdateCheck.Found>(check, $"{check}");
         Assert.AreSequenceEqual(["AppUpdate", "IsChecking"], log.Take().Split(' ').Order());

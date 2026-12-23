@@ -30,6 +30,9 @@ public static class TextRanges
 
     extension(TextContent)
     {
+        /// <summary>Stands for a blank in the text.</summary>
+        public static char BlankCharacter => '\uFFFC';
+
         /// <summary>A text without blanks.</summary>
         public static TextContent From(string text) => TextContent.From([new Inline.Text(text, new InlineStyle())]);
 
