@@ -15,7 +15,7 @@ struct ComputerExamView: View {
     var body: some View {
         ComputerShell(
             isSubmitting: $isSubmitting,
-            notesPanel: NotesPanel(sources: session.units.map { .init(unitID: $0.id, part: $0.part, passage: $0.passage) }, packID: run.packID),
+            notesPanel: NotesPanel(sources: session.units.map { .init(unitID: $0.id, part: $0.part, unit: $0) }, packID: run.packID),
             summary: "You have answered \(session.answeredCount) of \(session.numbers.count) questions.",
             previous: session.canStep(by: -1) ? { session.step(by: -1) } : nil,
             next: session.canStep(by: 1) ? { session.step(by: 1) } : nil,

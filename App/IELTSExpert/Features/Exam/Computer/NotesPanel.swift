@@ -7,14 +7,20 @@ struct NotesPanel: View {
     struct Source {
         let unitID: String
         let part: Int
-        /// Version 1.0 didn't store the quoted text, so it is taken from the passage.
-        var passage: Passage?
+        /// Nil for writing tasks.
+        var unit: ExamUnit?
     }
+
+    private struct Note: Identifiable {
+        let annotation: Annotation
+        var id: ObjectIdentifier { ObjectIdentifier(annotation) }
+    }
+
+    static let width: CGFloat = 300
 
     @Environment(\.examTheme) private var theme
     @Environment(\.modelContext) private var context
     @Environment(ExamNotes.self) private var notes
-    @FocusState private var focused: PersistentIdentifier?
     @Query private var annotations: [Annotation]
     private let sources: [Source]
     private let packID: String
@@ -25,8 +31,6 @@ struct NotesPanel: View {
         let ids = sources.map(\.unitID)
         _annotations = Query(filter: #Predicate<Annotation> { $0.packID == packID && $0.note != nil && ids.contains($0.unitID) }, sort: \.createdAt)
     }
-
-    private var store: RecordStore { RecordStore(context: context, packID: packID) }
 
     var body: some View {
         if let theme {
@@ -40,46 +44,92 @@ struct NotesPanel: View {
                 }
                 .padding(.horizontal, 16)
                 .frame(height: 56)
-                .overlay(alignment: .bottom) { theme[\.hairline].frame(height: 1) }
-                ScrollView {
-                    VStack(spacing: 2) { ForEach(annotations) { row($0, theme: theme) } }
+                .background { theme[\.background].shadow(color: theme[\.text].opacity(0.4), radius: 4, y: 2) }
+                .zIndex(1)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: 3) {
+                            // Identified by the object, so that a row and its focus survive when SwiftData replaces the identifier of a new note.
+                            ForEach(sorted.map(Note.init)) { note in
+                                let annotation = note.annotation
+                                NoteRow(annotation: annotation, title: title(annotation), store: RecordStore(context: context, packID: packID)) { proxy.scrollTo(note.id) }
+                            }
+                        }
+                        .padding(.top, 3)
+                        .padding(.leading, 3)
+                    }
                 }
                 .overlay { if annotations.isEmpty { Text("Select any text, then choose Note.").foregroundStyle(theme[\.faint]).multilineTextAlignment(.center).padding(24) } }
-                .background(theme[\.submit])
+                .background(theme[\.sidebar])
             }
-            .frame(width: 300)
+            .frame(width: Self.width)
             .overlay(alignment: .leading) { theme[\.hairline].frame(width: 1) }
-            .task(id: notes.focused) { focused = notes.focused }
-            .onChange(of: focused) { store.save() }
-            .onDisappear { store.save() }
         }
     }
 
-    private func row(_ annotation: Annotation, theme: ExamTheme) -> some View {
-        let isFocused = focused == annotation.persistentModelID
-        return VStack(alignment: .leading, spacing: 12) {
-            quote(annotation).lineLimit(3)
-            TextField("Start typing your note", text: Binding(get: { annotation.note ?? "" }, set: { annotation.note = $0 }), axis: .vertical)
-                .textFieldStyle(.plain)
-                .foregroundStyle(theme[\.text])
-                .focused($focused, equals: annotation.persistentModelID)
-                .padding(8)
-                .background(theme[\.background])
-                .border(theme[\.accent])
-                .accessibilityIdentifier("note-field")
-            Button { store.delete(annotation) } label: { Text(verbatim: "Delete") }.buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .trailing)
+    /// In the order of the text, not of writing, as in the exam.
+    private var sorted: [Annotation] {
+        sources.flatMap { source in
+            let order = ReadingOrder(source.unit)
+            return annotations.filter { $0.unitID == source.unitID }.sorted { order.precedes(($0.key, $0.location), ($1.key, $1.location)) }
         }
-        .padding(16)
-        .foregroundStyle(isFocused ? theme[\.annotatedText] : theme[\.text])
-        .background(isFocused ? theme[\.note] : theme[\.background])
     }
 
-    private func quote(_ annotation: Annotation) -> Text {
+    private func title(_ annotation: Annotation) -> Text {
         guard let source = sources.first(where: { $0.unitID == annotation.unitID }) else { return Text("") }
         var excerpt = annotation.quote ?? ""
-        if annotation.quote == nil, let paragraphs = source.passage?.paragraphs, paragraphs.indices.contains(annotation.paragraph) {
+        // Version 1.0 didn't store the quoted text, so take it from the passage.
+        if annotation.quote == nil, let paragraphs = source.unit?.passage?.paragraphs, paragraphs.indices.contains(annotation.paragraph) {
             excerpt = TextContent(ParagraphContent(paragraphs[annotation.paragraph]).text).quote(annotation.range)
         }
         return Text("\(Text("Part \(source.part)").bold())  \(Text(excerpt).italic())")
+    }
+}
+
+/// Each row keeps track of its own focus. A focus shared by the whole panel can't move to a new note, because its row doesn't exist yet when the note is requested.
+private struct NoteRow: View {
+    @Environment(\.examTheme) private var theme
+    @Environment(ExamNotes.self) private var notes
+    @FocusState private var isFocused: Bool
+    @Bindable var annotation: Annotation
+    let title: Text
+    let store: RecordStore
+    let scrollToRow: () -> Void
+
+    var body: some View {
+        if let theme {
+            let isRequested = notes.requested === annotation
+            VStack(alignment: .leading, spacing: 16) {
+                title.lineLimit(3)
+                TextField("Start typing your note", text: Binding(get: { annotation.note ?? "" }, set: { annotation.note = $0 }), axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .foregroundStyle(theme[isFocused && theme.contrast != .blackOnWhite ? \.annotatedText : \.text])
+                    .focused($isFocused)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .frame(minHeight: 46, alignment: .topLeading)
+                    .background(theme[isFocused && theme.contrast != .blackOnWhite ? \.note : \.background], in: .rect(cornerRadius: 3))
+                    .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(theme[isFocused ? \.noteFieldFocused : \.noteField], lineWidth: isFocused ? 2 : 1) }
+                    .contentShape(.rect)
+                    .onTapGesture { isFocused = true }
+                    .accessibilityIdentifier("note-field")
+                Button { store.delete(annotation) } label: { Text(verbatim: "Delete") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(theme[isFocused ? \.annotatedText : \.link])
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.horizontal, 15)
+            .padding(.vertical, 20)
+            .foregroundStyle(theme[isFocused ? \.annotatedText : \.text])
+            .background(theme[isFocused ? \.note : \.background], in: .rect(cornerRadius: 3))
+            .task(id: isRequested) {
+                guard isRequested else { return }
+                isFocused = true
+                scrollToRow()
+                notes.requested = nil
+            }
+            .onChange(of: isFocused) { store.save() }
+            .onDisappear { store.save() }
+        }
     }
 }

@@ -53,6 +53,7 @@ private struct WritingPrompt: View {
 
 private struct WritingEditor: View {
     @Environment(\.examTheme) private var theme
+    @FocusState private var isFocused: Bool
     @Binding var text: String
     let wordCount: Int
 
@@ -65,9 +66,10 @@ private struct WritingEditor: View {
                     .lineSpacing(theme.lineSpacing)
                     .scrollContentBackground(.hidden)
                     .autocorrectionDisabled()
+                    .focused($isFocused)
                     .padding(8)
                     .background(theme[\.background])
-                    .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(theme[\.control]) }
+                    .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(theme[isFocused ? \.essayFocused : \.essay]) }
                     .accessibilityIdentifier("essay")
                 Text("Words: \(wordCount)").accessibilityIdentifier("word-count")
             }

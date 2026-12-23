@@ -11,10 +11,12 @@ extension FocusedValues {
 @Observable
 final class ExamNotes {
     var isPresented = false
-    var focused: PersistentIdentifier?
+    /// The note to write next. Its row takes the focus as soon as it appears, and clears this.
+    /// Not its identifier, which SwiftData replaces when a new note is saved.
+    var requested: Annotation?
 
-    func open(_ id: PersistentIdentifier) {
-        focused = id
+    func open(_ annotation: Annotation) {
+        requested = annotation
         isPresented = true
     }
 }
@@ -58,6 +60,7 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
             }
             if notes.isPresented { notesPanel }
         }
+        .overlay(alignment: .topTrailing) { if showsMessages { messages } }
         .overlay { if showsOptions { ExamOptions(isPresented: $showsOptions, textSize: $textSize, contrast: $contrast, onSubmissionPage: { isSubmitting = true }, onExit: onExit) } }
         .font(theme.font())
         .foregroundStyle(theme[\.text])
@@ -85,7 +88,6 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
             Spacer(minLength: 8)
             Image(systemName: "wifi").font(.system(size: 18, weight: .semibold)).frame(width: 54, height: 56).accessibilityLabel("Connected")
             HeaderButton(title: "Messages", symbol: "bell") { showsMessages.toggle() }
-                .popover(isPresented: $showsMessages, arrowEdge: .bottom) { Text("You have no messages.").font(.custom("Arial", fixedSize: 14)).padding(16) }
             HeaderButton(title: "Options", symbol: "line.3.horizontal") { showsOptions = true }
                 .accessibilityIdentifier("exam-options")
             if !isSubmitting {
@@ -97,6 +99,21 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
         .padding(.trailing, 10)
         .frame(height: 56)
         .overlay(alignment: .bottom) { theme[\.hairline].frame(height: 1) }
+    }
+
+    /// Below the bell. A click anywhere closes it.
+    private var messages: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.clear.contentShape(.rect).onTapGesture { showsMessages = false }
+            Text("You have no messages.")
+                .font(.custom("Arial", fixedSize: 14))
+                .padding(16)
+                .background(theme[\.background], in: .rect(cornerRadius: 4))
+                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(theme[\.popoverFrame]) }
+                .shadow(color: theme[\.text].opacity(0.25), radius: 5, y: 2)
+                .padding(.top, 60)
+                .padding(.trailing, 16 + (notes.isPresented ? NotesPanel.width : 0))
+        }
     }
 
     // MARK: Footer

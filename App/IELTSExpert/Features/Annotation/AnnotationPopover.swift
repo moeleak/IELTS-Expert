@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// A popover shown next to the selected text.
+/// A popover shown next to the selected text in the native appearance.
 ///
 /// Two things used to misplace it: the content size was only known after showing it, and `NSTextView` has flipped coordinates, which makes it easy to swap the top and bottom edges.
 /// So measure the content first, and mark the line of text with an unflipped anchor view.
@@ -11,58 +11,74 @@ final class AnnotationPopover: NSPopover, NSPopoverDelegate {
     }
 
     private let anchor = Anchor()
+    /// Stays alive until the closing animation has finished and the anchor is removed.
+    private var whileShown: AnnotationPopover?
 
     /// `rect` is in the coordinates of `view`. The popover appears below it, or above it when there is not enough room.
-    func show(_ content: some View, below rect: NSRect, in view: NSView, appearance: NSAppearance?) {
-        let controller = NSHostingController(rootView: content)
-        controller.sizingOptions = []
-        contentViewController = controller
-        contentSize = controller.sizeThatFits(in: CGSize(width: 420, height: 420))
+    func show(_ content: some View, below rect: NSRect, in view: NSView) {
         behavior = .transient
-        animates = false
-        self.appearance = appearance
+        animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         delegate = self
+        replace(with: content)
         anchor.frame = rect
         view.addSubview(anchor)
+        whileShown = self
         show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
     }
 
-    func popoverDidClose(_ notification: Notification) { anchor.removeFromSuperview() }
-}
-
-/// The actions shown after selecting text or clicking an existing highlight.
-struct AnnotationMenu: View {
-    struct Item: Identifiable {
-        let id: String
-        let title: String
-        let symbol: String
-        let action: () -> Void
+    /// Changes the content in place. A popover on screen animates to the new size and keeps pointing at the same text.
+    func replace(with content: some View) {
+        let controller = NSHostingController(rootView: content)
+        controller.sizingOptions = []
+        let size = controller.sizeThatFits(in: CGSize(width: 420, height: 420))
+        // Start at the old size, because setting the controller resizes the popover without an animation.
+        if isShown { controller.view.setFrameSize(contentSize) }
+        contentViewController = controller
+        contentSize = size
     }
 
-    let items: [Item]
-    let theme: ExamTheme?
+    func popoverDidClose(_ notification: Notification) {
+        anchor.removeFromSuperview()
+        whileShown = nil
+    }
+}
 
-    var body: some View {
-        HStack(spacing: theme == nil ? 2 : 6) {
-            ForEach(items) { item in
-                Button(action: item.action) {
-                    if let theme {
-                        VStack(spacing: 4) {
-                            Image(systemName: item.symbol).font(.system(size: 16, weight: .medium))
-                            Text(item.title).font(.custom("Arial", fixedSize: 12)).multilineTextAlignment(.center)
-                        }
-                        .foregroundStyle(theme[\.control])
-                        .frame(minWidth: 52, minHeight: 44)
-                        .contentShape(.rect)
-                    } else {
-                        Label(item.title, systemImage: item.symbol).padding(.horizontal, 10).frame(height: 28).contentShape(.rect)
-                    }
-                }
-                .buttonStyle(AnnotationButtonStyle())
-                .accessibilityIdentifier(item.id)
+/// One of the actions shown after selecting text or clicking an existing highlight.
+struct AnnotationAction: Identifiable {
+    enum Kind: String {
+        case note, highlight, delete
+
+        var symbol: String {
+            switch self {
+            case .note: "square.and.pencil"
+            case .highlight: "highlighter"
+            case .delete: "trash"
             }
         }
-        .padding(theme == nil ? 5 : 6)
+    }
+
+    let kind: Kind
+    let title: String
+    let perform: () -> Void
+
+    var id: String { "annotate-\(kind.rawValue)" }
+}
+
+/// The actions in the native appearance; the exam style uses `ExamPopover`.
+struct AnnotationMenu: View {
+    let actions: [AnnotationAction]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(actions) { action in
+                Button(action: action.perform) {
+                    Label(action.title, systemImage: action.kind.symbol).padding(.horizontal, 10).frame(height: 28).contentShape(.rect)
+                }
+                .buttonStyle(AnnotationButtonStyle())
+                .accessibilityIdentifier(action.id)
+            }
+        }
+        .padding(5)
         .fixedSize()
     }
 }

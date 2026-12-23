@@ -73,7 +73,7 @@ struct ExamOptions: View {
                 .foregroundStyle(theme.contrast == .blackOnWhite ? Color.white : theme[\.buttonText])
                 .padding(.horizontal, 36)
                 .frame(height: 74)
-                .background(theme[\.brand], in: .rect(cornerRadius: 4))
+                .background(theme[\.brand], in: .rect(cornerRadius: 5))
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -94,7 +94,7 @@ struct ExamOptions: View {
     private var chevron: some View { Image(systemName: "chevron.right").fontWeight(.heavy) }
 
     private func card(_ theme: ExamTheme, @ViewBuilder rows: () -> some View) -> some View {
-        VStack(spacing: 0) { rows() }.overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(theme[\.bannerBorder]) }
+        VStack(spacing: 0) { rows() }.overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(theme[\.card]) }
     }
 
     private func swatch(_ option: ExamContrast) -> some View {

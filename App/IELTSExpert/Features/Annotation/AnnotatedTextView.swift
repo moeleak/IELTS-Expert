@@ -48,6 +48,8 @@ final class AnnotatedTextView: NSTextView {
     private var display: Display?
     private var blanks: [BlankAttachment] = []
     private weak var popover: AnnotationPopover?
+    /// Replaces the popover in the exam style.
+    private weak var examPopover: ExamPopover?
 
     private var marks: [AnnotationMark] { display?.marks ?? [] }
     private var theme: ExamTheme? { display?.theme }
@@ -96,6 +98,7 @@ final class AnnotatedTextView: NSTextView {
         blanks = display.content.blanks.map { _ in BlankAttachment() }
         for (blank, box) in zip(blanks, boxes) { blank.box = box }
         storage.setAttributedString(styled(display))
+        selectedTextAttributes = display.theme.map { [.backgroundColor: $0.nsColor(\.selection), .foregroundColor: $0.nsColor(\.selectionText)] } ?? [.backgroundColor: NSColor.selectedTextBackgroundColor]
         setSelectedRange(selection)
     }
 
@@ -127,10 +130,13 @@ final class AnnotatedTextView: NSTextView {
 
     /// `super.mouseDown` returns only after the mouse is released, so the selection is final here.
     override func mouseDown(with event: NSEvent) {
+        let start = convert(event.locationInWindow, from: nil)
         super.mouseDown(with: event)
         let selection = selectedRange()
-        if selection.length > 0 {
-            if annotations != nil { showActions(for: selection) }
+        if selection.length > 0, let window {
+            let end = convert(window.mouseLocationOutsideOfEventStream, from: nil), line = lineRect(for: selection).height
+            let isBackward = abs(end.y - start.y) > line / 2 ? end.y < start.y : end.x < start.x - 2
+            if annotations != nil { showActions(for: selection, isBackward: isBackward) }
         } else if let onClick {
             onClick()
         } else if let mark = mark(at: event) {
@@ -187,62 +193,75 @@ final class AnnotatedTextView: NSTextView {
 
     // MARK: Popovers
 
-    private func showActions(for selection: NSRange) {
-        let anchor = lineRect(for: selection)
+    private func showActions(for selection: NSRange, isBackward: Bool) {
+        let line = lineRect(for: selection)
         let touched = marks.filter { NSIntersectionRange($0.range, selection).length > 0 }
         let add = { [weak self] (note: String?) in
-            self?.popover?.close()
+            self?.closePopover()
             self?.add(selection, note: note)
             self?.setSelectedRange(NSRange(location: selection.location, length: 0))
         }
         let isEnglish = theme != nil
-        var items: [AnnotationMenu.Item] = [
-            .init(id: "annotate-note", title: isEnglish ? "Note" : String(localized: "Note"), symbol: isEnglish ? "quote.bubble.fill" : "square.and.pencil") { [weak self] in
+        var actions = [
+            AnnotationAction(kind: .note, title: isEnglish ? "Note" : String(localized: "Note")) { [weak self] in
                 // In the exam style notes are written in the panel on the right.
-                if isEnglish { add("") } else { self?.present(NoteEditor(note: "", onSave: add, onDelete: nil), at: anchor) }
+                if isEnglish { add("") } else { self?.popover?.replace(with: NoteEditor(note: "", onSave: add, onDelete: nil)) }
             },
-            .init(id: "annotate-highlight", title: isEnglish ? "Highlight" : String(localized: "Highlight"), symbol: "highlighter") { add(nil) },
+            AnnotationAction(kind: .highlight, title: isEnglish ? "Highlight" : String(localized: "Highlight")) { add(nil) },
         ]
         // A click on option text chooses the answer, so existing annotations are deleted from here.
         if !touched.isEmpty {
-            items.append(.init(id: "annotate-delete", title: deleteTitle(for: touched), symbol: "trash") { [weak self] in
-                self?.popover?.close()
+            actions.append(AnnotationAction(kind: .delete, title: deleteTitle(for: touched)) { [weak self] in
+                self?.closePopover()
                 for mark in touched { self?.annotations?.delete(mark.id) }
             })
         }
-        present(AnnotationMenu(items: items, theme: theme), at: anchor)
+        present(actions, at: line, above: isBackward)
     }
 
     private func showActions(for mark: AnnotationMark) {
-        let anchor = lineRect(for: mark.range)
-        let delete = { [weak self] in
-            self?.popover?.close()
+        let line = lineRect(for: mark.range)
+        let delete = AnnotationAction(kind: .delete, title: deleteTitle(for: [mark])) { [weak self] in
+            self?.closePopover()
             self?.annotations?.delete(mark.id)
         }
-        let edit = { [weak self] in
-            self?.present(NoteEditor(note: mark.note ?? "", onSave: { note in
-                self?.popover?.close()
-                self?.annotations?.update(mark.id, note)
-            }, onDelete: delete), at: anchor)
-        }
+        let editor = NoteEditor(note: mark.note ?? "", onSave: { [weak self] note in
+            self?.closePopover()
+            self?.annotations?.update(mark.id, note)
+        }, onDelete: delete.perform)
         if theme != nil {
-            if mark.note != nil { return annotations?.open(mark.id) ?? () }
-            present(AnnotationMenu(items: [.init(id: "annotate-delete", title: deleteTitle(for: [mark]), symbol: "trash", action: delete)], theme: theme), at: anchor)
+            if mark.note != nil { annotations?.open(mark.id) } else { present([delete], at: line) }
         } else if mark.note != nil {
-            edit()
+            present(editor, at: line)
         } else {
-            present(AnnotationMenu(items: [
-                .init(id: "annotate-note", title: String(localized: "Note"), symbol: "square.and.pencil") { edit() },
-                .init(id: "annotate-delete", title: deleteTitle(for: [mark]), symbol: "trash", action: delete),
-            ], theme: nil), at: anchor)
+            present([AnnotationAction(kind: .note, title: String(localized: "Note")) { [weak self] in self?.popover?.replace(with: editor) }, delete], at: line)
         }
     }
 
-    private func present(_ content: some View, at anchor: NSRect) {
-        popover?.close()
+    private func present(_ actions: [AnnotationAction], at line: NSRect, above: Bool = false) {
+        guard let theme else { return present(AnnotationMenu(actions: actions), at: line) }
+        closePopover()
+        let popover = ExamPopover(actions: actions, theme: theme)
+        examPopover = popover
+        popover.show(at: line, above: above, in: self)
+    }
+
+    private func present(_ content: some View, at line: NSRect) {
+        closePopover()
         let popover = AnnotationPopover()
         self.popover = popover
-        popover.show(content, below: anchor, in: self, appearance: theme.flatMap { NSAppearance(named: $0.colorScheme == .dark ? .darkAqua : .aqua) })
+        popover.show(content, below: line, in: self)
+    }
+
+    private func closePopover() {
+        popover?.close()
+        examPopover?.close()
+    }
+
+    /// Going to another part removes the text while its popover may still be open.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { closePopover() }
     }
 
     /// A selection can span several lines. Use the line closest to the pointer and its horizontal position, so that the popover appears right where the mouse was released.

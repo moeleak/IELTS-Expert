@@ -47,13 +47,13 @@ private struct AnnotationScope: ViewModifier {
             marks: Dictionary(grouping: annotations, by: \.key).mapValues { $0.map { AnnotationMark(id: $0.persistentModelID, range: $0.range, note: $0.note) } },
             add: { anchor, range, content, note in
                 let annotation = store.annotate(unitID: unitID, anchor: anchor, range: range, in: content, note: note)
-                if note != nil { notes?.open(annotation.persistentModelID) }
+                if note != nil { notes?.open(annotation) }
             },
             update: { id, note in
                 annotations.first { $0.persistentModelID == id }?.note = note
                 store.save()
             },
             delete: { id in if let annotation = annotations.first(where: { $0.persistentModelID == id }) { store.delete(annotation) } },
-            open: { notes?.open($0) }))
+            open: { id in if let annotation = annotations.first(where: { $0.persistentModelID == id }) { notes?.open(annotation) } }))
     }
 }

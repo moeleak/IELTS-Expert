@@ -73,6 +73,7 @@ struct SingleChoiceView: View {
                     ExamChoiceRow(
                         letter: showsLetters && !isJudgement ? option.label : nil, text: option.text.isEmpty ? option.label : option.text,
                         isSelected: session.responses[question.number] == option.label, isMultiple: false, isEnabled: true,
+                        isFirst: option.label == question.options.first?.label, isLast: option.label == question.options.last?.label,
                         identifier: "option-\(question.number)-\(option.label)", anchor: "\(question.id)/option/\(option.label)"
                     ) { session.respond(question.number, option.label) }
                 }
@@ -127,6 +128,7 @@ struct MultiChoiceView: View {
                         isSelected: chosen.contains(option.label), isMultiple: true,
                         // Once the maximum is chosen the other options are disabled, as in the exam.
                         isEnabled: chosen.contains(option.label) || chosen.count < group.questions.count,
+                        isFirst: option.label == options.first?.label, isLast: option.label == options.last?.label,
                         identifier: "option-\(group.questions[0].number)-\(option.label)", anchor: "\(group.id)/option/\(option.label)"
                     ) { session.toggle(option.label, in: group) }
                 }

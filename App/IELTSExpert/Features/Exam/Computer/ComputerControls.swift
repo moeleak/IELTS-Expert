@@ -31,6 +31,9 @@ struct ExamChoiceRow: View {
     let isSelected: Bool
     let isMultiple: Bool
     let isEnabled: Bool
+    /// The outer corners of the list are rounded.
+    let isFirst: Bool
+    let isLast: Bool
     let identifier: String
     /// Where annotations of the option text are stored.
     let anchor: String
@@ -47,7 +50,9 @@ struct ExamChoiceRow: View {
                 .padding(.vertical, 11)
                 .padding(.leading, 13)
                 .padding(.trailing, 10)
-                .background(isSelected ? theme[\.selected] : isHovering && isEnabled ? theme[\.hover] : .clear)
+                .background(
+                    isSelected ? theme[\.selected] : isHovering && isEnabled ? theme[\.hover] : .clear,
+                    in: .rect(topLeadingRadius: isFirst ? 3 : 0, bottomLeadingRadius: isLast ? 3 : 0, bottomTrailingRadius: isLast ? 3 : 0, topTrailingRadius: isFirst ? 3 : 0))
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)

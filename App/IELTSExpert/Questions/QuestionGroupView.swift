@@ -130,6 +130,7 @@ struct QuestionGroupView: View {
 
 /// An image from the pack; click to enlarge.
 struct PackImage: View {
+    @Environment(\.examTheme) private var theme
     @Environment(LibraryModel.self) private var library
     @State private var image: NSImage?
     @State private var error: String?
@@ -143,7 +144,7 @@ struct PackImage: View {
                     Image(nsImage: image).resizable().scaledToFit()
                         .frame(maxWidth: image.size.width, maxHeight: image.size.height)
                         .background(.white)
-                        .clipShape(.rect(cornerRadius: 8))
+                        .clipShape(.rect(cornerRadius: theme == nil ? 8 : 0))
                 }
                 .buttonStyle(.plain)
                 .help("Click to enlarge")
