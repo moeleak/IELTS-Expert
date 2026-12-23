@@ -27,6 +27,8 @@ pub enum PackError {
     AppUpdateRequired(String),
     /// The computer can't play sound at all.
     Audio(String),
+    /// Its record was deleted in the meantime.
+    AttemptNotFound,
     /// The caller gave up. Nobody shows this.
     Cancelled,
 }
@@ -70,6 +72,7 @@ impl fmt::Display for PackError {
                 "This question pack needs version %@ of the app or later.",
                 version
             ),
+            Self::AttemptNotFound => text!("This attempt no longer exists."),
             Self::Audio(reason) => text!("Can’t play the audio: %@", reason),
             Self::Cancelled => error_text!("the request was cancelled"),
         };
