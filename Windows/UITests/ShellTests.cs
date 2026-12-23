@@ -455,8 +455,13 @@ public class ShellTests
         Thread.Sleep(1000);
         app.Click("close-activity");
         app.Find("unit-sample-r1");
-        // The title bar comes back with the list.
+        // The title bar comes back with the list, and so do its clicks.
+        var sidebar = app.Place("units").X;
+        app.Click("PART_PaneToggleButton");
+        app.WaitUntil(() => app.Find("units").BoundingRectangle.X < sidebar - 100);
         app.Click("search");
+        app.WaitForFocus("TextBox");
+        Thread.Sleep(150);
         Keyboard.Type("城市");
         app.WaitForText("row-count", "1 of 3 sets");
         app.Screenshot("full-screen-list");

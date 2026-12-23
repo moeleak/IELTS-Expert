@@ -267,7 +267,7 @@ public class PracticeTests
 
         // Submitted with the keyboard, which then belongs to any other control. Enter doesn't mean the first unanswered question.
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
-        app.Find("PrimaryButton");
+        app.WaitForFocus("PrimaryButton");
         Thread.Sleep(500);
         Keyboard.Type(VirtualKeyShort.ENTER);
         app.Find("score");

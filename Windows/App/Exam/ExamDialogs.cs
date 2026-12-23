@@ -38,8 +38,8 @@ internal static class ExamDialogs
         }
         if (missing.Count > 0) column.Children.Add(Chips(L.T("Not answered"), missing, "\uEA3A", GoTo));
         if (session.Flagged.Count > 0) column.Children.Add(Chips(L.T("Flagged"), session.Flagged.Order(), "\uEB4B", GoTo));
-        // WinUI chooses the first number, and Enter would go to that question instead of submitting.
-        dialog.Opened += (_, _) => dialog.Part("PrimaryButton")?.Focus(FocusState.Programmatic);
+        // WinUI chooses the first number when the dialog is loaded, which is after it was opened. Enter would go to that question instead of submitting.
+        column.Loaded += (_, _) => column.DispatcherQueue.TryEnqueue(() => dialog.Part("PrimaryButton")?.Focus(FocusState.Programmatic));
 
         var result = await dialog.ShowUntilAsync(owner, session, () => session.IsReview, ShowTime);
         if (target is { } chosen) session.GoTo(chosen);
