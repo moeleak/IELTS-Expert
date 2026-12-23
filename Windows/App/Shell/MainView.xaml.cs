@@ -13,6 +13,7 @@ using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace IELTSExpert.Shell;
 
@@ -140,4 +141,13 @@ public sealed partial class MainView : UserControl
     }
 
     private void OnPaneChanged(NavigationView sender, object? args) => Status.Visibility = Controls.Visible(sender.IsPaneOpen);
+
+    /// <summary>
+    /// The view limits the height of its items, but forgets to do it again when the area below them changes. After that area became smaller, the items would stand in the middle of the new room.
+    /// Without a limit they get all the room that is left.
+    /// </summary>
+    private void FitItems(object sender, SizeChangedEventArgs args)
+    {
+        if ((VisualTreeHelper.GetChild(Navigation, 0) as FrameworkElement)?.FindName("MenuItemsScrollViewer") is ScrollViewer items) items.MaxHeight = double.PositiveInfinity;
+    }
 }

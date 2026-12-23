@@ -264,7 +264,7 @@ public class ShellTests
         using var server = new RangeServer(bucket);
         using var app = new AppDriver(TestContext, Options("-Language", "en", "-PackBaseURL", server.Base.ToString(), "-ReleaseEndpoint", new Uri(server.Base, "release.json").ToString()));
         app.Click("pack-online");
-        app.Find("sidebar-listening");
+        var first = app.Place("sidebar-listening");
         Assert.IsFalse(app.Has("update-banner"));
 
         // Nothing is published yet.
@@ -290,6 +290,7 @@ public class ShellTests
         app.WaitUntilGone("check-updates");
 
         app.Click("update-banner");
+        Assert.AreEqual(first, app.Place("sidebar-listening"), "The sidebar stays where it is");
         app.WaitUntil(() => app.Text("update-notes").Contains("• More exercises", StringComparison.Ordinal));
         Assert.DoesNotContain("Hidden", app.Text("update-notes"));
         Thread.Sleep(300);
@@ -313,6 +314,7 @@ public class ShellTests
         app.Click("update-pack");
         app.WaitUntilGone("update-pack");
         app.WaitUntilGone("update-banner");
+        Assert.AreEqual(first, app.Place("sidebar-listening"), "The sidebar stays where it is");
         Assert.IsTrue(Directory.EnumerateFiles(Path.Combine(support, "Packs")).All(file => !Path.GetFileName(file).StartsWith("sample-1.0", StringComparison.Ordinal)));
         app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());
         app.Find("close-activity");

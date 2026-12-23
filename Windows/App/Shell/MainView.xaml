@@ -18,7 +18,9 @@
         PaneOpened="OnPaneChanged"
         SelectionChanged="ShowSelection">
         <NavigationView.PaneFooter>
-            <ContentPresenter x:Name="Status" />
+            <Border SizeChanged="FitItems">
+                <ContentPresenter x:Name="Status" />
+            </Border>
         </NavigationView.PaneFooter>
         <!-- The own item of the view is in the language of Windows and has no identifier. This one opens a window, so it is never selected. -->
         <NavigationView.FooterMenuItems>
