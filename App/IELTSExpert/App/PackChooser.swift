@@ -22,6 +22,7 @@ struct PackChooser: View {
                     .accessibilityIdentifier("pack-file")
             }
             .fixedSize(horizontal: false, vertical: true)
+            UpdateLink()
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

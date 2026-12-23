@@ -110,9 +110,25 @@ private struct StubFetcher: HTTPFetching {
         let automatic = Task { await model.runAutomaticChecks { "2026.12.22" } }
         try await Task.sleep(for: .milliseconds(200))
         automatic.cancel()
+        await automatic.value  // A manual check does nothing while another one is still running.
         #expect(model.appUpdate == nil)
         #expect(await model.checkManually(installedPack: "2026.12.22") == .found)
         #expect(model.appUpdate?.version == "2.0.0")
+    }
+
+    @Test(arguments: [false, true]) func packUpdateIsOnlyOfferedForThePackStillInUse(changesPack: Bool) async throws {
+        let model = model(github: .success(release("v1.9.0")), latest: .success(pack("2027.1.3")))
+        var installed: String? = "2026.12.22"
+        let automatic = Task {
+            await model.runAutomaticChecks {
+                defer { if changesPack { installed = nil } }
+                return installed
+            }
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        automatic.cancel()
+        await automatic.value
+        #expect(model.packUpdate?.release.version == (changesPack ? nil : "2027.1.3"))
     }
 
     @Test func automaticCheckCanBeTurnedOff() async throws {
@@ -121,6 +137,7 @@ private struct StubFetcher: HTTPFetching {
         let automatic = Task { await model.runAutomaticChecks { "2026.12.22" } }
         try await Task.sleep(for: .milliseconds(200))
         automatic.cancel()
+        await automatic.value
         #expect(model.appUpdate == nil)
     }
 }

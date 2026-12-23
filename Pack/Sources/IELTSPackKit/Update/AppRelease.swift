@@ -29,6 +29,14 @@ public struct AppRelease: Decodable, Hashable, Sendable {
         return new > old
     }
 
+    /// The first section of the notes, without its heading. The sections after it explain the download and installation.
+    public var changes: String {
+        let text = (notes ?? "").replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.hasPrefix("## ") else { return text }
+        let section = text.drop { $0 != "\n" }
+        return section[..<(section.range(of: "\n## ")?.lowerBound ?? section.endIndex)].trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// The DMG of the standard edition is attached to the release; only addresses in the configured repository are accepted.
     public func standardInstaller(repository: String) -> URL? {
         guard let version = SemanticVersion(tag) else { return nil }

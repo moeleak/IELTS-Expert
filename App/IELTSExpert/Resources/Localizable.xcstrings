@@ -985,6 +985,16 @@
         }
       }
     },
+    "Download IELTS Expert %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载 IELTS Expert %@"
+          }
+        }
+      }
+    },
     "Download paused" : {
       "localizations" : {
         "zh-Hans" : {

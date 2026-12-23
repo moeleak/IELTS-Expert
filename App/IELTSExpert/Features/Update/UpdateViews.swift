@@ -45,6 +45,15 @@ struct SidebarStatus: View {
     }
 }
 
+/// For the pages without a sidebar. A new pack may need a newer app before it can be opened.
+struct UpdateLink: View {
+    @Environment(UpdateModel.self) private var updates
+
+    var body: some View {
+        if let update = updates.appUpdate { Link("Download IELTS Expert \(update.version)", destination: update.installer) }
+    }
+}
+
 private struct UpdateDetails: View {
     @Environment(LibraryModel.self) private var library
     @Environment(UpdateModel.self) private var updates
@@ -130,6 +139,7 @@ private struct UpdateDetails: View {
 enum UpdateAlert {
     static func check(_ updates: UpdateModel, installedPack: String?) async {
         let alert = NSAlert()
+        var installer: URL?
         switch await updates.checkManually(installedPack: installedPack) {
         case .upToDate:
             alert.messageText = String(localized: "You’re Up to Date")
@@ -137,11 +147,18 @@ enum UpdateAlert {
         case .found:
             alert.messageText = String(localized: "An Update Is Available")
             alert.informativeText = String(localized: "See what’s new at the bottom of the sidebar in the main window.")
+            if let update = updates.appUpdate {
+                // There is no sidebar without an open pack, so offer the download here too.
+                alert.informativeText = "IELTS Expert \(update.version)"
+                alert.addButton(withTitle: String(localized: "Download"))
+                alert.addButton(withTitle: String(localized: "Later"))
+                installer = update.installer
+            }
         case .failed(let message):
             alert.alertStyle = .warning
             alert.messageText = String(localized: "Can’t Check for Updates")
             alert.informativeText = message
         }
-        alert.runModal()
+        if alert.runModal() == .alertFirstButtonReturn, let installer { NSWorkspace.shared.open(installer) }
     }
 }

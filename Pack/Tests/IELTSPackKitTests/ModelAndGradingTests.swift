@@ -99,6 +99,15 @@ import Testing
             """.utf8))
     }
 
+    @Test(arguments: [
+        ("## New\r\n\r\n- One\r\n- Two\r\n\r\n## Download\r\n\r\n| a |", "- One\n- Two"), ("## New\n\n- One\n### Detail\ntext", "- One\n### Detail\ntext"),
+        ("Just text\n\n## Later", "Just text\n\n## Later"), ("## New", ""), ("", ""),
+    ]) func releaseChangesLeaveOutTheInstructions(notes: String, changes: String) throws {
+        let body = String(decoding: try JSONEncoder().encode(notes), as: UTF8.self)
+        let release = try JSONDecoder().decode(AppRelease.self, from: Data(#"{"tag_name":"v1.0.0","body":\#(body),"draft":false,"prerelease":false,"assets":[]}"#.utf8))
+        #expect(release.changes == changes)
+    }
+
     @Test func appReleaseFromGitHub() throws {
         let release = try appRelease()
         #expect(release.isNewer(than: "1.9.0") && !release.isNewer(than: "1.10"))

@@ -30,8 +30,11 @@ struct RootView: View {
         #if DEBUG
         .preferredColorScheme(UserDefaults.standard.bool(forKey: "ForceDarkMode") ? .dark : nil)
         #endif
-        .task { await library.open() }
-        .task { await updates.runAutomaticChecks { library.onlinePackVersion } }
+        .task {
+            // Its version is only known once the pack is open.
+            await library.open()
+            await updates.runAutomaticChecks { library.onlinePackVersion }
+        }
         .onOpenURL { open($0) }
         .dropDestination(for: URL.self) { urls, _ in
             guard library.canChoosePack, navigator.activity == nil, let url = urls.first(where: { $0.pathExtension == "ieltspack" }) else { return false }
@@ -72,6 +75,7 @@ struct RootView: View {
             Button("Try Again") { Task { await library.open() } }.buttonStyle(.borderedProminent)
             if library.canChoosePack { Button("Choose a File…") { library.isChoosingPack = true } }
             if library.online != nil, !library.usesOnlinePack { Button("Use the Online Pack") { Task { await library.openOnlinePack() } } }
+            UpdateLink()
         }
     }
 }

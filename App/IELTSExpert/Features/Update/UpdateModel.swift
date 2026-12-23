@@ -61,14 +61,14 @@ final class UpdateModel {
     /// Checks once at launch and then every 24 hours. Failures don't bother the user.
     func runAutomaticChecks(installedPack: () -> String?) async {
         while !Task.isCancelled {
-            if checksAutomatically { try? await check(installedPack: installedPack(), includesSkipped: false) }
+            if checksAutomatically { try? await check(installedPack: installedPack, includesSkipped: false) }
             do { try await Task.sleep(for: Self.interval) } catch { return }
         }
     }
 
     func checkManually(installedPack: String?) async -> ManualResult {
         do {
-            try await check(installedPack: installedPack, includesSkipped: true)
+            try await check(installedPack: { installedPack }, includesSkipped: true)
             return appUpdate == nil && packUpdate == nil ? .upToDate : .found
         } catch {
             return .failed(Self.describe(error))
@@ -82,18 +82,20 @@ final class UpdateModel {
 
     func packInstalled() { packUpdate = nil }
 
-    private func check(installedPack: String?, includesSkipped: Bool) async throws {
+    private func check(installedPack: () -> String?, includesSkipped: Bool) async throws {
         guard !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
+        let installed = installedPack()
         // The two checks are independent: if one fails, the result of the other still counts.
         let app = await Result { try await self.findAppUpdate() }
-        let pack = await Result { try await self.findPackUpdate(installed: installedPack) }
+        let pack = await Result { try await self.findPackUpdate(installed: installed) }
         if case .success(let update) = app {
             let isSkipped = !includesSkipped && update != nil && update?.version == defaults.string(forKey: Self.skippedKey)
             appUpdate = isSkipped ? nil : update
         }
-        if case .success(let update) = pack { packUpdate = update }
+        // The user may have changed to another pack in the meantime.
+        if case .success(let update) = pack { packUpdate = installedPack() == installed ? update : nil }
         _ = try app.get()
         _ = try pack.get()
     }
@@ -114,7 +116,7 @@ final class UpdateModel {
             ? release.offlinePage(repository: repository)
             : release.standardInstaller(repository: repository)
         guard let installer else { throw UpdateError.missingInstaller(version.description) }
-        return AppUpdate(version: version.description, notes: release.notes ?? "", installer: installer)
+        return AppUpdate(version: version.description, notes: release.changes, installer: installer)
     }
 
     private func findPackUpdate(installed: String?) async throws -> PackUpdate? {
