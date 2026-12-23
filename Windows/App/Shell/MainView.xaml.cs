@@ -105,7 +105,8 @@ public sealed partial class MainView : UserControl
 
     private void Invoke(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
-        if (args.InvokedItemContainer == SettingsItem) App.Current.ShowSettings(model);
+        // The item takes the focus after this event, which would bring this window in front of the settings.
+        if (args.InvokedItemContainer == SettingsItem) DispatcherQueue.TryEnqueue(() => App.Current.ShowSettings(model));
     }
 
     // MARK: Changes
