@@ -121,7 +121,7 @@ public class LibraryRowTests
     [TestMethod]
     public void EverySectionOpensItsOwnActivity()
     {
-        Assert.AreEqual(new Activity.Practice("u"), Activity.ForUnit("u", SidebarSection.Reading));
+        Assert.AreEqual(new Activity.Exercise("u"), Activity.ForUnit("u", SidebarSection.Reading));
         Assert.AreEqual(new Activity.Writing("u"), Activity.ForUnit("u", SidebarSection.Writing));
         Assert.AreEqual("sidebar-reading", SidebarSection.Reading.Identifier);
         var navigator = new Navigator();

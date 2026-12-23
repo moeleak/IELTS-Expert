@@ -61,6 +61,22 @@ public sealed class RecordStoreTests : IDisposable
     }
 
     [TestMethod]
+    public void OnlyASubmittedPracticeOfTheUnitIsReviewed()
+    {
+        var submitted = time.GetUtcNow();
+        store.Save(NewAttempt(isMock: true) with { SubmittedAt = submitted });
+        store.Save(NewAttempt("other") with { SubmittedAt = submitted });
+        store.Save(NewAttempt() with { UnitIDs = ["u", "v"], SubmittedAt = submitted });
+        store.Save(NewAttempt());
+        Assert.IsNull(store.SubmittedPractice("u"));
+        var second = NewAttempt() with { SubmittedAt = submitted.AddMinutes(1) };
+        store.Save(NewAttempt() with { SubmittedAt = submitted });
+        store.Save(second);
+        store.Save(NewAttempt() with { SubmittedAt = submitted.AddSeconds(1) });
+        Assert.AreEqual(second.Id, store.SubmittedPractice("u")?.Id);
+    }
+
+    [TestMethod]
     public void MistakesAreCountedAndMastered()
     {
         var unit = Make.Unit("u", Make.Group("g", Make.Completion, Make.Question(1, "tea"), Make.Question(2, "milk")));

@@ -57,6 +57,9 @@ public abstract record Activity
 {
     private Activity() { }
 
+    /// <summary>Continues an unfinished attempt. Without one, reviews the last submitted attempt, or starts the first one.</summary>
+    public sealed record Exercise(string UnitID) : Activity;
+
     /// <summary>Continues an unfinished attempt, or starts a new one.</summary>
     public sealed record Practice(string UnitID) : Activity;
 
@@ -78,7 +81,7 @@ public abstract record Activity
         SidebarSection.Intensive => new Intensive(unitID),
         SidebarSection.Spelling => new Spelling(unitID),
         SidebarSection.Recall => new Recall(unitID),
-        _ => new Practice(unitID),
+        _ => new Exercise(unitID),
     };
 }
 

@@ -88,6 +88,8 @@ public sealed partial class ActivityView : UserControl, IDisposable
         var reader = content.Reader;
         switch (activity)
         {
+            case Activity.Exercise(var id):
+                return (content.Paths(id), async cancellation => Screen(await ExamRun.ExerciseAsync(id, context, cancellation)));
             case Activity.Practice(var id):
                 return (content.Paths(id), async cancellation => Screen(await ExamRun.PracticeAsync(id, context, cancellation)));
             case Activity.Resume(var id):

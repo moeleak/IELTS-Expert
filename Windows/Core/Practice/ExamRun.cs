@@ -89,6 +89,12 @@ public sealed partial class ExamRun : ObservableObject, IDisposable
 
     // MARK: Creation
 
+    /// <summary>Continues the unfinished attempt of a unit. Without one, reviews the last submitted attempt, or starts the first one.</summary>
+    public static Task<ExamRun> ExerciseAsync(string unitID, PracticeContext context, CancellationToken cancellation = default) =>
+        context.Store.UnfinishedPractice(unitID) is null && context.Store.SubmittedPractice(unitID) is { } submitted
+            ? ResumeAsync(submitted, context, cancellation)
+            : PracticeAsync(unitID, context, cancellation);
+
     /// <summary>Continues the unfinished attempt of a unit, or starts a new one.</summary>
     public static async Task<ExamRun> PracticeAsync(string unitID, PracticeContext context, CancellationToken cancellation = default)
     {

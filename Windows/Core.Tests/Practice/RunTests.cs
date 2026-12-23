@@ -50,6 +50,40 @@ public class ExamRunTests
     }
 
     [TestMethod]
+    public async Task SubmittedExerciseOpensAsReviewUntilItIsRetaken()
+    {
+        using var fixture = await PracticeFixture.CreateAsync();
+        async Task Submit(string answer)
+        {
+            using var run = await ExamRun.PracticeAsync("r1", fixture.Context);
+            run.Start();
+            fixture.Time.Advance(5);
+            run.Session.Respond(1, answer);
+            run.Submit();
+        }
+        // Without a submitted attempt, the exercise starts.
+        using (var first = await ExamRun.ExerciseAsync("r1", fixture.Context)) Assert.IsFalse(first.Session.IsReview);
+        await Submit("tea");
+        await Submit("milk");
+        using (var review = await ExamRun.ExerciseAsync("r1", fixture.Context))
+        {
+            Assert.IsTrue(review.Session.IsReview);
+            Assert.IsTrue(review.CanRetake);
+            Assert.AreEqual("milk", review.Session.Response(1), "the last attempt counts");
+        }
+        Assert.HasCount(2, fixture.Store.Attempts());
+
+        // Retaking starts again. Without an answer it leaves nothing, so the review comes back.
+        using (var retake = await ExamRun.PracticeAsync("r1", fixture.Context)) Assert.AreEqual((false, ""), (retake.Session.IsReview, retake.Session.Response(1) ?? ""));
+        using (var review = await ExamRun.ExerciseAsync("r1", fixture.Context)) Assert.IsTrue(review.Session.IsReview);
+
+        // A retake with an answer is continued.
+        using (var retake = await ExamRun.PracticeAsync("r1", fixture.Context)) retake.Session.Respond(1, "wine");
+        using var continued = await ExamRun.ExerciseAsync("r1", fixture.Context);
+        Assert.AreEqual((false, "wine"), (continued.Session.IsReview, continued.Session.Response(1)));
+    }
+
+    [TestMethod]
     public async Task TimeAsleepDoesNotCount()
     {
         using var fixture = await PracticeFixture.CreateAsync();

@@ -30,7 +30,12 @@ public sealed class RecordStore(RecordDatabase database, string packID, TimeProv
     public Attempt? Attempt(Guid id) => database.Read("SELECT * FROM attempts WHERE pack_id = $pack AND id = $id", ReadAttempt, ("$pack", packID), ("$id", Text(id))).FirstOrDefault();
 
     /// <summary>The unsubmitted attempt of a practice.</summary>
-    public Attempt? UnfinishedPractice(string unitID) => Attempts().FirstOrDefault(attempt => !attempt.IsMock && !attempt.IsSubmitted && attempt.UnitIDs is [var only] && only == unitID);
+    public Attempt? UnfinishedPractice(string unitID) => Practices(unitID).FirstOrDefault(attempt => !attempt.IsSubmitted);
+
+    /// <summary>The last practice that was submitted.</summary>
+    public Attempt? SubmittedPractice(string unitID) => Practices(unitID).Where(attempt => attempt.IsSubmitted).MaxBy(attempt => attempt.SubmittedAt);
+
+    private IEnumerable<Attempt> Practices(string unitID) => Attempts().Where(attempt => !attempt.IsMock && attempt.UnitIDs is [var only] && only == unitID);
 
     /// <summary>Adds or replaces an attempt.</summary>
     public bool Save(Attempt attempt) => database.Write(RecordKinds.Attempts, () => Put(attempt));
