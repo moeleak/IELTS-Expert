@@ -174,7 +174,7 @@ impl RecordDatabase {
     }
 
     #[cfg(test)]
-    pub(super) fn execute(&self, sql: &str) {
+    pub(crate) fn execute(&self, sql: &str) {
         let state = lock(&self.0);
         state
             .connection

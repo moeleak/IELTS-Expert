@@ -31,6 +31,38 @@ impl Clock for SystemClock {
     }
 }
 
+/// Counts the time that is spent on an exercise. The app has to call it about once per second.
+///
+/// A computer in standby may still run from time to time, and some clocks go on while it sleeps, so a single step never counts for more than a few seconds.
+#[derive(Debug, Default)]
+pub(super) struct PracticeClock {
+    /// The time of the last step; nothing while the clock is stopped.
+    last: Option<f64>,
+}
+
+impl PracticeClock {
+    const LONGEST_STEP: f64 = 5.0;
+
+    /// Does nothing when it is already running.
+    pub fn start(&mut self, now: f64) {
+        self.last.get_or_insert(now);
+    }
+
+    pub fn stop(&mut self) {
+        self.last = None;
+    }
+
+    /// The seconds since the last step; none while the clock is stopped.
+    pub fn step(&mut self, now: f64) -> f64 {
+        let Some(last) = &mut self.last else {
+            return 0.0;
+        };
+        let seconds = (now - *last).max(0.0);
+        *last += seconds;
+        seconds.min(Self::LONGEST_STEP)
+    }
+}
+
 #[cfg(test)]
 pub(crate) use manual::ManualClock;
 
@@ -63,5 +95,35 @@ mod manual {
         fn now(&self) -> SystemTime {
             SystemTime::UNIX_EPOCH + Duration::from_secs(1_797_926_400) + *lock(&self.0)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_running_clock_counts() {
+        let mut clock = PracticeClock::default();
+        assert_eq!(clock.step(100.0), 0.0);
+        clock.start(100.0);
+        assert_eq!(clock.step(101.5), 1.5);
+        clock.start(102.0);
+        assert_eq!(clock.step(102.5), 1.0, "it was already running");
+        clock.stop();
+        assert_eq!(clock.step(104.0), 0.0);
+        clock.start(200.0);
+        assert_eq!(clock.step(201.0), 1.0);
+    }
+
+    #[test]
+    fn a_long_step_is_sleep() {
+        let mut clock = PracticeClock::default();
+        clock.start(0.0);
+        assert_eq!(clock.step(3600.0), 5.0);
+        assert_eq!(clock.step(3601.0), 1.0);
+        // Two threads may ask at the same moment.
+        assert_eq!(clock.step(3600.5), 0.0);
+        assert_eq!(clock.step(3602.0), 1.0);
     }
 }

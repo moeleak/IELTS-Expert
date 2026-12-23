@@ -4,6 +4,7 @@ mod app;
 mod bucket;
 mod practice_pack;
 mod range_server;
+mod silent_audio;
 mod slow_fetcher;
 
 use std::fs::{self, File};
@@ -12,14 +13,15 @@ use std::path::{Path, PathBuf};
 use crate::Num;
 use crate::format::{PackEntryKind, PackHeader, PackWriter, path};
 use crate::model::{
-    AnswerOption, Catalog, ExamUnit, MatchingContent, PackCounts, PackManifest, Question,
-    QuestionBody, QuestionGroup, Subject, json,
+    AnswerOption, Catalog, ExamUnit, Inline, InlineStyle, MatchingContent, PackCounts,
+    PackManifest, Question, QuestionBody, QuestionGroup, Subject, json,
 };
 
 pub use app::{FixedSpace, MemoryPreferences, Settings, until};
 pub use bucket::Bucket;
-pub use practice_pack::{sound, write_practice_pack};
+pub use practice_pack::{sound, spelling_item, transcript, write_practice_pack};
 pub use range_server::{Fault, RangeServer};
+pub use silent_audio::{SilentAudio, SilentOutput};
 pub use slow_fetcher::SlowFetcher;
 
 pub const PACK_ID: &str = "test.pack";
@@ -159,6 +161,20 @@ pub fn matching(reusable: bool, headings: bool) -> QuestionBody {
         image: None,
     };
     QuestionBody::Matching { content }
+}
+
+pub fn multi_choice() -> QuestionBody {
+    QuestionBody::MultiChoice {
+        stem: vec![],
+        options: options(&["A", "B", "C", "D"]),
+    }
+}
+
+pub fn inline(text: &str) -> Inline {
+    Inline::Text {
+        value: text.into(),
+        style: InlineStyle::default(),
+    }
 }
 
 /// A reading unit without a passage.
