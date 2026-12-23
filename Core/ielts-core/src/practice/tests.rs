@@ -1,6 +1,7 @@
 //! Exercises with a clock that only moves when a test says so, and outputs that make no sound.
 
 mod audio_player;
+mod exam_session;
 
 use std::sync::{Arc, Mutex, Weak};
 

@@ -39,6 +39,7 @@ from_custom = "{}.ToString()"
 [bindings.csharp.rename.ielts_core]
 AnswerOption = "Option"
 AudioPlayer = "CoreAudioPlayer"
+ExamSession = "CoreExamSession"
 RecordDatabase = "CoreRecordDatabase"
 RecordStore = "CoreRecordStore"
 
@@ -46,5 +47,6 @@ RecordStore = "CoreRecordStore"
 # In Rust this would hide the Option of the standard library.
 AnswerOption = "Option"
 AudioPlayer = "CoreAudioPlayer"
+ExamSession = "CoreExamSession"
 RecordDatabase = "CoreRecordDatabase"
 RecordStore = "CoreRecordStore"
