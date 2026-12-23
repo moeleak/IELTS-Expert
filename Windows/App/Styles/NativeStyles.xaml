@@ -153,6 +153,13 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Padding" Value="8,4" />
     </Style>
+    <!-- Paler than the sentence on every background. -->
+    <Style x:Key="StartTimeStyle" TargetType="TextBlock">
+        <Setter Property="MinWidth" Value="32" />
+        <Setter Property="Opacity" Value="0.65" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+    </Style>
     <Style x:Key="PlayingSentenceStyle" BasedOn="{StaticResource SentenceStyle}" TargetType="Button">
         <Setter Property="Background" Value="{ThemeResource MarkedBrush}" />
         <Setter Property="Foreground" Value="{ThemeResource MarkedTextBrush}" />

@@ -152,7 +152,12 @@ public class PracticeTests
 
             app.Click($"number-{wrong}");
             app.Click("locate");
-            if (subject == Subject.Listening) app.WaitForStatus($"sentence-{questions[^1].EvidenceRange!.Value.First}", "Quote");
+            if (subject == Subject.Listening)
+            {
+                var sentence = $"sentence-{questions[^1].EvidenceRange!.Value.First}";
+                app.WaitForStatus(sentence, "Quote");
+                Assert.MatchesRegex(@"^\d+:\d\d ", app.Find(sentence).Name, "Each sentence shows when it starts");
+            }
             Thread.Sleep(600);
             app.Screenshot($"{subject}-evidence");
             app.Click("toggle-explanations");

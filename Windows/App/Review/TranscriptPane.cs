@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace IELTSExpert.Review;
 
-/// <summary>The transcript when reviewing listening; click a sentence to play it.</summary>
+/// <summary>The transcript when reviewing listening, with the time at which each sentence starts. Click a sentence to play it.</summary>
 internal static class TranscriptPane
 {
     public static ScrollViewer Create(QuestionContext context, Transcript transcript)
@@ -24,12 +24,19 @@ internal static class TranscriptPane
             AutomationProperties.SetItemStatus(rows[index], isEvidence ? L.T("Quote") : "");
         }
 
+        // The smaller time stands on the first line of the sentence. The letters of Segoe UI rise 1.08 times their size above it.
+        var timeSize = Math.Round(context.Size * 0.85);
+        var drop = Math.Round((context.Size - timeSize) * 1.08);
         foreach (var sentence in transcript.Sentences)
         {
-            var row = new Button { Content = new TextBlock { Text = sentence.Text, FontSize = context.Size, TextWrapping = TextWrapping.Wrap }, AllowFocusOnInteraction = false };
+            var start = new TextBlock { Text = Clock.Text(sentence.Start / 1000.0), Style = Styles.Find("StartTimeStyle"), FontSize = timeSize, Margin = new Thickness(0, drop, 0, 0) };
+            var text = new TextBlock { Text = sentence.Text, FontSize = context.Size, TextWrapping = TextWrapping.Wrap };
+            Grid.SetColumn(text, 1);
+            var content = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() }, Children = { start, text } };
+            var row = new Button { Content = content, AllowFocusOnInteraction = false };
             row.Click += (_, _) => context.Run.Play(sentence);
             AutomationProperties.SetAutomationId(row, $"sentence-{sentence.Index}");
-            AutomationProperties.SetName(row, sentence.Text);
+            AutomationProperties.SetName(row, $"{start.Text} {sentence.Text}");
             rows[sentence.Index] = row;
             column.Children.Add(row);
         }
