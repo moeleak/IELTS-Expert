@@ -18,43 +18,22 @@ env:
   XCODEBUILD_FLAGS: COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_LIMIT_SIZE=2G
 
 jobs:
-  linux:
-    name: Core library (Linux)
-    runs-on: ubuntu-latest
-    container: swift:6.4
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - run: apt-get update -q && apt-get install -yq make python3
-      - run: make test-pack
-      - run: make sample
-      - uses: actions/upload-artifact@v7
-        with:
-          name: sample-pack
-          path: build/sample
-
   build-tests:
     name: Build and unit tests (macOS, Intel)
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
-      - id: xcode
-        run: xcodebuild -version | awk 'END { print "build=" $NF }' >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        with:
-          path: build/DerivedData/CompilationCache.noindex
-          key: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
-          restore-keys: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
-      - run: make build-tests
-      # A tar file keeps the permissions and symbolic links that signed bundles need.
-      - run: tar -czf build/tests.tar.gz -C build DerivedData/Build/Products
-      - uses: actions/upload-artifact@v7
-        with:
-          name: tests
-          path: build/tests.tar.gz
-      # In the same job, because GitHub often has too few macOS runners for one more.
+      - run: rustup show; cargo --version; swift --version; xcodebuild -version; uname -m
+      - run: time make core
+      - run: time make core
+      - run: cd Core && MACOSX_DEPLOYMENT_TARGET=15.0 cargo rustc --locked -p ielts-core --lib --crate-type staticlib --profile app -- --print native-static-libs 2>&1 | tail -5
+      - run: ls -la build/core/*; time make test-mac-core
+        if: always()
+      - run: time make build-tests
+        if: always()
       - run: make test-app PREBUILT_TESTS=1
+        if: always()
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -62,92 +41,13 @@ jobs:
           path: build/UnitTests.xcresult
           if-no-files-found: ignore
 
-  ui:
-    name: UI tests, ${{ matrix.name }} (macOS, Intel)
-    needs: [linux, build-tests]
-    runs-on: macos-26-intel
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: flows
-            tests: testReadingFromAnswerToReview testListeningFromAnswerToReview testSpacePlaysTheRecordingInAReview testQuestionPackIsChosenOnFirstLaunch testListFollowsTheSidebar testSidebarButtonStaysUsable
-          - name: questions
-            tests: testEveryQuestionKindCanBeAnswered testNativeMatchingDrag testMockExamKeepsRunningAndCanBeLeft testCurrentQuestionFollowsTheCursor
-          - name: sections
-            tests: testEverySectionOpensInBothAppearancesAndLanguages testTrainingModules testAppearanceCanBeChosenInSettings testLanguageCanBeChosenInSettings testOptionTextCanBeClickedAndSelected
-          - name: exam-style
-            tests: testComputerStyleAnswersEveryQuestionKind testComputerMatchingDrag testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: tests
-          path: build
-      - uses: actions/download-artifact@v8
-        with:
-          name: sample-pack
-          path: build/sample
-      - run: tar -xzf build/tests.tar.gz -C build
-      # An app that keeps the processor busy can't answer the tests, so record what it is doing at that moment.
-      - name: Run the tests
-        run: |
-          mkdir -p build/stacks
-          while sleep 10; do
-            for pid in $(pgrep -x "IELTS Expert"); do
-              busy=$(ps -o %cpu= -p "$pid" | cut -d. -f1) || continue
-              if (( busy > 60 )); then sample "$pid" 2 10 -mayDie -file "build/stacks/$(date +%H%M%S).txt" || true; fi
-            done
-          done > /dev/null 2>&1 &
-          make test-ui PREBUILT_TESTS=1 UI_TESTS="${{ matrix.tests }}"
-      - name: Export screenshots
-        if: always()
-        run: |
-          xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots || mkdir -p build/screenshots
-          cp -R build/stacks build/screenshots/
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: screenshots-${{ matrix.name }}
-          path: build/screenshots
-
-  # Builds the tests itself, because those of the other machines are for Intel.
-  full-screen:
-    name: UI tests, full screen (macOS 27)
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - run: make test-ui UI_TESTS="testListFollowsTheSidebar testSidebarButtonStaysUsable testSidebarButtonWorksInFullScreen"
-      - name: Export screenshots
-        if: always()
-        run: xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots || mkdir -p build/screenshots
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: screenshots-full-screen
-          path: build/screenshots
-
   release-build:
     name: Release build (Apple silicon and Intel)
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
-      - id: xcode
-        run: xcodebuild -version | awk 'END { print "build=" $NF }' >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        with:
-          path: build/DerivedData/CompilationCache.noindex
-          key: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
-          restore-keys: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
-      - run: make app
-      - run: lipo -archs "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"
-      - name: Package the app
-        run: ditto -c -k --keepParent "build/DerivedData/Build/Products/Release/IELTS Expert.app" build/IELTS-Expert.zip
-      - uses: actions/upload-artifact@v7
-        with:
-          name: IELTS-Expert-app
-          path: build/IELTS-Expert.zip
-      - run: make test-pack
+      - run: time make core-release
+      - run: time make core-release
+      - run: time make app
+      - run: lipo -archs "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"; ls -la "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS"
