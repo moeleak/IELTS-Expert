@@ -1,0 +1,13 @@
+[
+{"body":"## New\r\n\r\n- One\r\n- Two\r\n\r\n## Download\r\n\r\n| a |","changes":"- One\n- Two"},
+{"body":"## New\n\n- One\n### Detail\ntext","changes":"- One\n### Detail\ntext"},
+{"body":"Just text\n\n## Later","changes":"Just text\n\n## Later"},
+{"body":"## New","changes":""},
+{"body":"","changes":""},
+{"body":"  \n## New\n\n- One  \n\n","changes":"- One"},
+{"body":"##New\n- One\n## Two","changes":"##New\n- One\n## Two"},
+{"body":"## A\n## B\ntext","changes":""},
+{"body":"# Title\n\n## New\n- One","changes":"# Title\n\n## New\n- One"},
+{"body":"## New\n\n- One\n ## Not a heading\n- Two\n\n## Next","changes":"- One\n ## Not a heading\n- Two"},
+{"body":"## 新功能\n\n- “引号”\n\n## 下载","changes":"- “引号”"}
+]

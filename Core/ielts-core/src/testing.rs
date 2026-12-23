@@ -3,8 +3,12 @@
 use std::fs;
 use std::path::Path;
 
+use crate::Num;
 use crate::format::{PackEntryKind, PackHeader, PackWriter, path};
-use crate::model::{Catalog, PackCounts, PackManifest, json};
+use crate::model::{
+    AnswerOption, Catalog, ExamUnit, MatchingContent, PackCounts, PackManifest, Question,
+    QuestionBody, QuestionGroup, Subject, json,
+};
 
 pub const PACK_ID: &str = "test.pack";
 
@@ -65,4 +69,71 @@ pub fn write_pack(file: &Path, version: &str, media: Option<&[(&str, Vec<u8>)]>)
     add(json::write(&Catalog::default()), path::CATALOG);
     add(json::write(&manifest(version)), path::MANIFEST);
     writer.finish().unwrap()
+}
+
+pub fn question(number: Num, answers: &[&str]) -> Question {
+    Question {
+        id: format!("q{number}"),
+        number,
+        prompt: vec![],
+        options: vec![],
+        answers: answers.iter().copied().map(String::from).collect(),
+        explanations: vec![],
+        evidence: None,
+        paragraph: None,
+    }
+}
+
+pub fn group(id: &str, body: QuestionBody, questions: Vec<Question>) -> QuestionGroup {
+    QuestionGroup {
+        id: id.into(),
+        range: String::new(),
+        instructions: vec![],
+        title: None,
+        subtitle: None,
+        body,
+        questions,
+    }
+}
+
+/// Options whose texts are their labels.
+pub fn options(labels: &[&str]) -> Vec<AnswerOption> {
+    let options = labels.iter().map(|label| AnswerOption {
+        label: (*label).into(),
+        text: (*label).into(),
+    });
+    options.collect()
+}
+
+pub fn completion() -> QuestionBody {
+    QuestionBody::Completion {
+        content: vec![],
+        image: None,
+    }
+}
+
+pub fn matching(reusable: bool, headings: bool) -> QuestionBody {
+    let content = MatchingContent {
+        content: vec![],
+        options: options(&["A", "B", "C"]),
+        reusable,
+        headings,
+        image: None,
+    };
+    QuestionBody::Matching { content }
+}
+
+/// A reading unit without a passage.
+pub fn unit(id: &str, groups: Vec<QuestionGroup>) -> ExamUnit {
+    ExamUnit {
+        id: id.into(),
+        subject: Subject::Reading,
+        title: format!("Unit {id}"),
+        title_zh: None,
+        part: 1,
+        instructions: vec![],
+        passage: None,
+        audio: None,
+        groups,
+    }
 }
