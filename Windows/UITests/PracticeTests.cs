@@ -308,6 +308,15 @@ public class PracticeTests
         Keyboard.Type(VirtualKeyShort.SPACE);
         app.Find("explanations");
         IsPlaying(false);
+
+        // Opened from the list with the keyboard.
+        Close(app);
+        app.Click($"unit-{unit.Id}");
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        app.Find("score");
+        Thread.Sleep(500);
+        Space(leadsToPlaying: true);
+        Assert.IsTrue(app.Has("score"));
     }
 
     // MARK: Matching

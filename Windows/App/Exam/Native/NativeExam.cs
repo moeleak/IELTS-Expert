@@ -137,7 +137,10 @@ internal sealed partial class NativeExam : UserControl, IDisposable
         audio.Children.Clear();
         if (run.Audio is { } recording)
         {
-            audio.Children.Add(new AudioBar(recording, run.IsLiveMock ? run : null));
+            var bar = new AudioBar(recording, run.IsLiveMock ? run : null);
+            // WinUI would choose the button that leaves the review, and the space bar would press it.
+            if (Session.IsReview) bar.TakeFocus();
+            audio.Children.Add(bar);
             audio.Children.Add(new Border { Style = Styles.Find("HorizontalDividerStyle"), VerticalAlignment = VerticalAlignment.Bottom });
         }
         strip.Children.Clear();

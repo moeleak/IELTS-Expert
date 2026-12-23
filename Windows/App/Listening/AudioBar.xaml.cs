@@ -33,6 +33,9 @@ public sealed partial class AudioBar : UserControl
         this.Follow(audio, Update);
     }
 
+    /// <summary>Gives the play button the keyboard as soon as it is visible.</summary>
+    public void TakeFocus() => PlayButton.FocusWhenLoaded();
+
     private void Update(string? name)
     {
         isUpdating = true;
