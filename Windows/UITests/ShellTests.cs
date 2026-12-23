@@ -216,6 +216,8 @@ public class ShellTests
         app.DoubleClick(task);
         app.Find("prompt");
         var ring = app.Find("image-loading").BoundingRectangle;
+        // The ring begins as a dot.
+        Thread.Sleep(600);
         app.Screenshot($"{appearance}-loading");
         Assert.AreEqual(ring.Width, ring.Height, "The ring is round");
         Assert.AreEqual(app.Find("prompt/0").BoundingRectangle.Center().X, ring.Center().X, 24, "The ring is in the middle of the text");

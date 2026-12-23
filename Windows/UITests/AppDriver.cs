@@ -214,7 +214,7 @@ public sealed class AppDriver : IDisposable
     }
 
     /// <summary>Where an element is as soon as it doesn't move any more. Pages slide in.</summary>
-    private Rectangle Place(string id)
+    public Rectangle Place(string id)
     {
         var place = Rectangle.Empty;
         Wait(() =>

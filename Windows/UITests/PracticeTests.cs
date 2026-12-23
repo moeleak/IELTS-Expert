@@ -16,6 +16,7 @@ public class PracticeTests
     private const string Computer = "computer", Native = "native";
     private static readonly string Pack = Environment.GetEnvironmentVariable("PACK_PATH") ?? throw new InvalidOperationException("Set PACK_PATH to the sample pack");
     private static readonly List<ExamUnit> Units = [];
+    private static readonly Dictionary<string, List<TranscriptSentence>> Sentences = [];
 
     private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert-").FullName;
 
@@ -27,6 +28,7 @@ public class PracticeTests
         using var reader = await PackReader.OpenAsync(Pack, context.CancellationToken);
         var catalog = await reader.CatalogAsync(context.CancellationToken);
         foreach (var exam in catalog.Exams) Units.Add(await reader.ExamAsync(exam.Id, context.CancellationToken));
+        foreach (var unit in Units.Where(unit => unit.Subject == Subject.Listening)) Sentences[unit.Id] = [.. (await reader.TranscriptAsync(unit.Id, context.CancellationToken)).Sentences];
     }
 
     [TestCleanup]
@@ -155,11 +157,15 @@ public class PracticeTests
                 var sentence = $"sentence-{questions[^1].EvidenceRange!.Value.First}";
                 app.WaitForStatus(sentence, "Quote");
                 Assert.MatchesRegex(@"^\d+:\d\d ", app.Find(sentence).Name, "Each sentence shows when it starts");
-                // The arrow keys go from the current sentence to the others.
-                app.Find("sentence-0").Focus();
-                app.WaitForFocus("sentence-0");
-                Keyboard.Type(VirtualKeyShort.DOWN);
-                app.WaitForFocus("sentence-1");
+                // The arrow keys go from the current sentence to the others. At the end of the recording it is the last one.
+                var sentences = Sentences[unit.Id];
+                app.WaitForText("audio-time", Clock.Text(sentences[^1].End / 1000.0));
+                app.Find($"sentence-{sentences[^1].Index}").Focus();
+                app.WaitForFocus($"sentence-{sentences[^1].Index}");
+                Keyboard.Type(VirtualKeyShort.UP);
+                app.WaitForFocus($"sentence-{sentences[^2].Index}");
+                Keyboard.Type(VirtualKeyShort.HOME);
+                app.WaitForFocus($"sentence-{sentences[0].Index}");
             }
             Thread.Sleep(600);
             app.Screenshot($"{subject}-evidence");
@@ -391,7 +397,7 @@ public class PracticeTests
         using var app = Start(Native);
         Open(app, unit);
         // The title fills the whole width, but there is nothing to select after its words.
-        var title = app.Find("title").BoundingRectangle;
+        var title = app.Place("title");
         Assert.AreEqual("IBeam", app.CursorAt(app.Words("title", Words(app, "title", 0)).Center()));
         Assert.AreEqual("Arrow", app.CursorAt(new Point(title.Right - 10, title.Center().Y)));
 
