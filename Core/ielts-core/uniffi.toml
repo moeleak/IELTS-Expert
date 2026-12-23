@@ -35,6 +35,7 @@ into_custom = "System.Guid.Parse({})"
 from_custom = "{}.ToString()"
 
 # The two generators expect new names in different places: this one below the name of the crate, the one for Swift directly.
+# Objects in these lists can only have the constructor "new": Swift code of any other would still contain the old name.
 [bindings.csharp.rename.ielts_core]
 AnswerOption = "Option"
 RecordDatabase = "CoreRecordDatabase"
