@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// The transcript shown when reviewing listening; click a sentence to play it.
+/// The transcript shown when reviewing listening, with the time at which each sentence starts. Click a sentence to play it.
 struct TranscriptPane: View {
     @Environment(ExamSession.self) private var session
     @State private var playing: Int?
@@ -38,12 +38,17 @@ private struct SentenceRow: View {
 
     var body: some View {
         Button { if let audio = run.audio { run.play(sentence, on: audio) } } label: {
-            Text(sentence.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(isEvidence ? Color.green.opacity(0.22) : isPlaying ? Color.accentColor.opacity(0.14) : .clear, in: .rect(cornerRadius: 6))
-                .contentShape(.rect)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text((Double(sentence.start) / 1000).clock)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 32, alignment: .trailing)
+                Text(sentence.text).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(isEvidence ? Color.green.opacity(0.22) : isPlaying ? Color.accentColor.opacity(0.14) : .clear, in: .rect(cornerRadius: 6))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isEvidence ? .isSelected : [])

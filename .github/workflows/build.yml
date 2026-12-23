@@ -74,11 +74,11 @@ jobs:
           - name: flows
             tests: testReadingFromAnswerToReview testListeningFromAnswerToReview testQuestionPackIsChosenOnFirstLaunch testListFollowsTheSidebar testSidebarButtonStaysUsable
           - name: questions
-            tests: testEveryQuestionKindCanBeAnswered testMockExamKeepsRunningAndCanBeLeft testCurrentQuestionFollowsTheCursor
+            tests: testEveryQuestionKindCanBeAnswered testNativeMatchingDrag testMockExamKeepsRunningAndCanBeLeft testCurrentQuestionFollowsTheCursor
           - name: sections
             tests: testEverySectionOpensInBothAppearancesAndLanguages testTrainingModules testAppearanceCanBeChosenInSettings testLanguageCanBeChosenInSettings testOptionTextCanBeClickedAndSelected
           - name: exam-style
-            tests: testComputerStyleAnswersEveryQuestionKind testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam
+            tests: testComputerStyleAnswersEveryQuestionKind testComputerMatchingDrag testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

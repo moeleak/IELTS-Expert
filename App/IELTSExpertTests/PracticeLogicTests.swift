@@ -175,11 +175,11 @@ import Testing
         #expect(session.answeredCount(in: unit) == 2)
     }
 
-    @Test func movingAnOptionClearsItsOldSlot() throws {
+    @Test func movingAnOptionClearsItsOldSlot() {
         let unit = unit()
         let session = ExamSession(units: [unit])
         #expect(session.place(OptionPayload(groupID: "g1", label: "A"), at: 1, in: unit.groups[0], reusable: true))
-        let payload = try #require(OptionPayload(OptionPayload(groupID: "g1", label: "A", source: 1).encoded))
+        let payload = OptionPayload(groupID: "g1", label: "A", source: 1)
         #expect(session.place(payload, at: 2, in: unit.groups[0], reusable: true))
         #expect(session.responses == [2: "A"])
         #expect(!session.place(payload, at: 3, in: unit.groups[1], reusable: true), "options stay in their own group")

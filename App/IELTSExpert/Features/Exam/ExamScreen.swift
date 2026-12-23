@@ -7,6 +7,7 @@ struct ExamScreen: View {
     @AppStorage(ExamAppearance.key) private var appearance = ExamAppearance.computer
     @State private var isConfirmingLeave = false
     @State private var hasStarted = false
+    @State private var optionDrag = OptionDragContext()
     let run: ExamRun
 
     private var session: ExamSession { run.session }
@@ -23,6 +24,8 @@ struct ExamScreen: View {
             }
         }
         .environment(session)
+        .environment(optionDrag)
+        .overlay { OptionDragOverlay(drag: optionDrag).allowsHitTesting(false) }
         .navigationTitle(run.title)
         // The menu commands must not work behind the notice that waits for Play.
         .focusedSceneValue(\.examRun, isWaiting ? nil : run)

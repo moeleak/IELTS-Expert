@@ -79,7 +79,7 @@ struct ExamMark: View {
     }
 }
 
-/// A blank. Shows the bold question number in the centre while empty.
+/// A blank. Shows the bold question number in the centre while it is empty and doesn't have the cursor.
 struct ExamBlank: View {
     @Environment(\.examTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -100,7 +100,7 @@ struct ExamBlank: View {
                 .padding(.horizontal, 8)
                 .frame(width: 140 * theme.scale, height: 24 * theme.scale)
                 .background(theme[\.background], in: .rect(cornerRadius: 3))
-                .overlay { if session.responses[number] == nil { Text("\(number)").font(theme.font(weight: .bold)).allowsHitTesting(false).accessibilityHidden(true) } }
+                .overlay { if session.responses[number] == nil, !isFocused { Text("\(number)").font(theme.font(weight: .bold)).allowsHitTesting(false).accessibilityHidden(true) } }
                 .overlay {
                     RoundedRectangle(cornerRadius: 3)
                         .strokeBorder(session.current == number ? theme[\.accent] : theme[\.control], lineWidth: session.current == number ? 2 : 1)
@@ -121,7 +121,6 @@ struct ExamBlank: View {
 struct ExamSlot: View {
     @Environment(\.examTheme) private var theme
     @Environment(ExamSession.self) private var session
-    @State private var isTargeted = false
     let number: Int
     let group: QuestionGroup
     let matching: QuestionGroup.Matching
@@ -131,7 +130,6 @@ struct ExamSlot: View {
     var body: some View {
         if let theme {
             let option = option
-            let isCurrent = session.current == number || isTargeted
             Group {
                 if let option {
                     Text(option.examTitle(showsLetter: group.showsOptionLetters))
@@ -146,19 +144,9 @@ struct ExamSlot: View {
             .padding(.vertical, 3)
             .frame(minWidth: 130 * theme.scale, maxWidth: matching.headings ? .infinity : 360 * theme.scale, minHeight: (option == nil && matching.headings ? 40 : 26) * theme.scale, alignment: option == nil ? .center : .leading)
             .background(theme[\.background], in: .rect(cornerRadius: 5))
-            .overlay {
-                RoundedRectangle(cornerRadius: 5).strokeBorder(
-                    isCurrent ? theme[\.accent] : option == nil ? theme[\.navigation] : theme[\.chip],
-                    style: StrokeStyle(lineWidth: isCurrent ? 2 : 1, dash: option == nil ? [4, 2.5] : []))
-            }
             .contentShape(.rect)
             .fixedSize(horizontal: !matching.headings && option == nil, vertical: false)
-            .modifier(DragFromSlot(payload: option.map { OptionPayload(groupID: group.id, label: $0.label, source: number) }))
-            .dropDestination(for: String.self) { items, _ in
-                items.first.flatMap(OptionPayload.init).map { session.place($0, at: number, in: group, reusable: matching.reusable) } ?? false
-            } isTargeted: { isTargeted = $0 }
-            // Not a Button: it would capture the mouse-down and make the option impossible to drag.
-            .onTapGesture(perform: tap)
+            .draggableOption(option.map { OptionPayload(groupID: group.id, label: $0.label, source: number) }, onClick: tap)
             .contextMenu { if option != nil { Button("Remove") { session.respond(number, nil) } } }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
@@ -174,14 +162,6 @@ struct ExamSlot: View {
         // Clicking a filled gap picks its option up; click another gap to put it down.
         session.picked = option.map { OptionPayload(groupID: group.id, label: $0.label, source: number) }
         session.current = number
-    }
-}
-
-private struct DragFromSlot: ViewModifier {
-    let payload: OptionPayload?
-
-    func body(content: Content) -> some View {
-        if let payload { content.draggable(payload.encoded) } else { content }
     }
 }
 
@@ -207,10 +187,10 @@ struct ExamOptionBank: View {
             .frame(minWidth: 120, minHeight: 60, alignment: .topLeading)
             .contentShape(.rect)
             // Dragging an option back here clears the answer.
-            .dropDestination(for: String.self) { items, _ in
-                guard let payload = items.first.flatMap(OptionPayload.init), payload.groupID == group.id, let source = payload.source else { return false }
-                session.respond(source, nil)
-                return true
+            .overlay {
+                OptionDropTarget(groupID: group.id) { payload in
+                    if let source = payload.source { session.respond(source, nil) }
+                }
             }
         }
     }
@@ -229,8 +209,7 @@ struct ExamOptionBank: View {
             .background(isPicked ? theme[\.selected] : theme[\.background], in: .rect(cornerRadius: 4))
             .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(isPicked ? theme[\.accent] : theme[\.chip], lineWidth: isPicked ? 2 : 1) }
             .contentShape(.rect)
-            .draggable(payload.encoded)
-            .onTapGesture(perform: pick)
+            .draggableOption(payload, onClick: pick)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
             .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)

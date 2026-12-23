@@ -83,6 +83,10 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssertEqual(element("score").value as? String ?? element("score").label, "\(total - 1) / \(total)")
         assertInsideWindow(evidence, "number-\(unit.questions[0].number)", "questions", "explanations")
         capture("review-\(subject.rawValue)")
+        if subject == .listening {
+            let sentence = window.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sentence-'")).firstMatch
+            XCTAssertNotNil(sentence.label.range(of: #"^\d+:\d\d\b"#, options: .regularExpression), "The sentence doesn't show when it starts: \(sentence.label)")
+        }
 
         element("number-\(wrong)").click()
         element("locate").click()
@@ -108,19 +112,21 @@ final class PracticeFlowTests: XCTestCase {
         let passage = window.staticTexts[reading.part == 0 ? "—" : "\(reading.part)"].firstMatch
         XCTAssertTrue(passage.exists)
         let column = passage.frame.minX
+        // On a small screen the table is wider than its pane, so its columns can't stay in place.
+        let fits = window.frame.width > 1100
         let start = row.frame.minX, place = toggle.frame.minX
         XCTAssertGreaterThanOrEqual(start - window.frame.minX, 190, "The sidebar is narrower than its minimum")
         toggle.click()
         Thread.sleep(forTimeInterval: 1)
         capture("sidebar-closed")
         XCTAssertLessThan(row.frame.minX, start - 100)
-        XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved")
+        if fits { XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved") }
         XCTAssertEqual(toggle.frame.minX, place, accuracy: 2, "The button moved")
         toggle.click()
         Thread.sleep(forTimeInterval: 1)
         capture("sidebar-open")
         XCTAssertEqual(row.frame.minX, start, accuracy: 2)
-        XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved")
+        if fits { XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved") }
         XCTAssertEqual(toggle.frame.minX, place, accuracy: 2, "The button moved")
     }
 
@@ -172,6 +178,28 @@ final class PracticeFlowTests: XCTestCase {
             }
         }
         return false
+    }
+
+    /// Dropping the same option twice follows the group's reuse rule and leaves the menu clickable.
+    func testNativeMatchingDrag() throws {
+        let unit = try unit(.listening) { $0.groups.contains { $0.kind == .matching && $0.questions.count >= 2 } }
+        let group = try XCTUnwrap(unit.groups.first { $0.kind == .matching && $0.questions.count >= 2 })
+        guard case .matching(let matching) = group.body else { return XCTFail("Expected a matching group") }
+        open(unit, in: "sidebar-listening")
+        let first = group.questions[0], second = group.questions[1]
+        element("number-\(first.number)").click()
+        let chip = element("chip-\(first.number)-\(first.answers[0])")
+        let center = CGVector(dx: 0.5, dy: 0.5)
+        for question in [first, second] {
+            let slot = element("slot-\(question.number)")
+            chip.coordinate(withNormalizedOffset: center).click(forDuration: 0.2, thenDragTo: slot.coordinate(withNormalizedOffset: center))
+            XCTAssertEqual(element("number-\(question.number)").value as? String, "Answered")
+        }
+        XCTAssertEqual(element("number-\(first.number)").value as? String, matching.reusable ? "Answered" : "Unanswered")
+        let slot = element("slot-\(second.number)")
+        focus(slot)
+        focus(slot.menuItems["Clear"].firstMatch)
+        XCTAssertEqual(element("number-\(second.number)").value as? String, "Unanswered")
     }
 
     /// Opens a unit for each question kind and answers one question.
@@ -256,6 +284,53 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     // MARK: Exam style
+
+    /// A heading can move between passage gaps and back to its original space in the other pane.
+    func testComputerMatchingDrag() throws {
+        relaunchInComputerStyle()
+        func hasHeadings(_ group: QuestionGroup) -> Bool {
+            guard case .matching(let matching) = group.body else { return false }
+            return matching.headings && !matching.reusable && group.questions.count >= 2 && group.questions.allSatisfy { $0.paragraph != nil }
+        }
+        let unit = try unit(.reading) { $0.groups.contains(where: hasHeadings) }
+        let group = try XCTUnwrap(unit.groups.first(where: hasHeadings))
+        let first = group.questions[0], second = group.questions[1]
+        open(unit, in: "sidebar-reading")
+        let chip = element("chip-\(first.number)-\(first.answers[0])")
+        let center = CGVector(dx: 0.5, dy: 0.5)
+        // The chip disappears after the drop, so keep its position relative to the window.
+        let frame = chip.frame, bounds = window.frame
+        let bank = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX - bounds.minX, dy: frame.midY - bounds.minY))
+        let from = element("slot-\(first.number)"), to = element("slot-\(second.number)")
+        let firstMarker = element("number-\(first.number)"), secondMarker = element("number-\(second.number)")
+
+        chip.click(forDuration: 0.2, thenDragTo: from)
+        XCTAssertEqual(firstMarker.value as? String, "Answered")
+        XCTAssertFalse(chip.exists)
+        from.click(forDuration: 0.2, thenDragTo: firstMarker)
+        XCTAssertEqual(firstMarker.value as? String, "Answered", "Dropping outside the gaps keeps the answer")
+        from.click(forDuration: 0.2, thenDragTo: to)
+        XCTAssertEqual(firstMarker.value as? String, "Unanswered")
+        XCTAssertEqual(secondMarker.value as? String, "Answered")
+        to.coordinate(withNormalizedOffset: center).click(forDuration: 0.2, thenDragTo: bank)
+        XCTAssertEqual(secondMarker.value as? String, "Unanswered")
+        XCTAssertTrue(chip.exists)
+
+        chip.click()
+        from.click()
+        XCTAssertEqual(firstMarker.value as? String, "Answered")
+        from.rightClick()
+        focus(app.menuItems["Remove"].firstMatch)
+        XCTAssertEqual(firstMarker.value as? String, "Unanswered")
+
+        chip.click()
+        let gap = from.coordinate(withNormalizedOffset: center)
+        gap.click(forDuration: 0.05, thenDragTo: gap.withOffset(CGVector(dx: 10, dy: 0)))
+        XCTAssertEqual(firstMarker.value as? String, "Answered", "A click counts even if the pointer moves inside the empty gap")
+        XCUIElement.perform(withKeyModifiers: .control) { from.click() }
+        focus(app.menuItems["Remove"].firstMatch)
+        XCTAssertEqual(firstMarker.value as? String, "Unanswered", "A Control-click opens the menu")
+    }
 
     /// Opens a unit for each question kind, answers it and takes a screenshot.
     func testComputerStyleAnswersEveryQuestionKind() throws {
@@ -377,6 +452,9 @@ final class PracticeFlowTests: XCTestCase {
             if isComputer { element("start-audio").click() }
             element("number-\(numbers[0])").click()
             assertCurrent(0, "click")
+            // The number disappears from the blank with the cursor. In the exam style it isn't part of the field, so see the screenshot.
+            if !isComputer { XCTAssertEqual((0...1).map { element("blank-\(numbers[$0])").placeholderValue ?? "" }, ["", "\(numbers[1])"]) }
+            capture("blank-\(isComputer ? "exam" : "native")")
             window.typeKey(.tab, modifierFlags: [])
             assertCurrent(1, "Tab from an empty field")
             window.typeKey(.tab, modifierFlags: .shift)
@@ -595,8 +673,10 @@ final class PracticeFlowTests: XCTestCase {
             for y in 0..<image.pixelsHigh {
                 guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
                 let (red, green, blue) = (color.redComponent, color.greenComponent, color.blueComponent)
-                // Dark red in the exam style, light yellow in the native one.
-                if isComputerStyle ? abs(red - 0.49) < 0.12 && abs(green - 0.29) < 0.12 && abs(blue - 0.35) < 0.12 : red > 0.9 && green > 0.8 && blue < 0.8 { count += 1 }
+                // Native yellow is translucent. Its brightness depends on the light or dark background.
+                let yellow = (0...0.15).contains(red - green) && green - blue > 0.14
+                let darkRed = abs(red - 0.49) < 0.12 && abs(green - 0.29) < 0.12 && abs(blue - 0.35) < 0.12
+                if isComputerStyle ? darkRed : yellow { count += 1 }
             }
         }
         return count > 100
