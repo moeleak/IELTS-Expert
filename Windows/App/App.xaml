@@ -10,6 +10,8 @@
                 <ResourceDictionary Source="Styles/ExamStyles.xaml" />
                 <ResourceDictionary Source="Styles/NativeStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <!-- The buttons at the right of the title bar are next to those of the window. There is enough other room to move it. -->
+            <x:Double x:Key="TitleBarMinDragRegionWidth">0</x:Double>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

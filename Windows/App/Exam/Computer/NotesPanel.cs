@@ -69,6 +69,15 @@ internal sealed partial class NotesPanel : UserControl, IDisposable
         foreach (var row in rows.Values) row.Save();
     }
 
+    /// <summary>Remembers the note with the cursor. The result puts the cursor back, also in a panel that has replaced this one.</summary>
+    public Action<NotesPanel>? RememberFocus()
+    {
+        if (rows.FirstOrDefault(pair => pair.Value.Field.HasCursor) is not { Value: { } row } focused) return null;
+        var (id, restore) = (focused.Key, row.Field.RememberCursor());
+        // A new panel gets its rows when it appears.
+        return panel => panel.WhenReady(() => { if (panel.rows.GetValueOrDefault(id) is { } target) restore(target.Field); });
+    }
+
     private void ShowItems()
     {
         var items = notes.Items;
@@ -112,6 +121,8 @@ internal sealed partial class NoteRow : UserControl
     private readonly Action<string> write;
     private readonly DispatcherTimer timer = new() { Interval = SaveDelay };
 
+    public Questions.AnswerBox Field => @field;
+
     public NoteRow(ExamTheme theme, NoteList.Item item, Action<string> write, Action delete)
     {
         this.write = write;
@@ -138,6 +149,7 @@ internal sealed partial class NoteRow : UserControl
         var label = theme.Label("Delete");
         var remove = ExamTheme.Button(label, "Delete", delete, "delete-note");
         remove.HorizontalAlignment = HorizontalAlignment.Right;
+        remove.Padding = ExamTheme.TextButtonPadding;
         var card = new Border { Child = new StackPanel { Spacing = 16, Children = { title, field, remove } }, Padding = new Thickness(15, 20, 15, 20), CornerRadius = new CornerRadius(3) };
         Content = card;
 
@@ -149,6 +161,7 @@ internal sealed partial class NoteRow : UserControl
             title.Foreground = theme[color => hasCursor ? color.AnnotatedText : color.Text];
             label.Foreground = theme[color => hasCursor ? color.AnnotatedText : color.Link];
             field.Foreground = theme[color => isFilled ? color.AnnotatedText : color.Text];
+            field.PlaceholderForeground = theme[color => isFilled ? color.AnnotatedText : color.Faint];
             field.Background = theme[color => isFilled ? color.Note : color.Background];
             field.BorderBrush = theme[color => hasCursor ? color.NoteFieldFocused : color.NoteField];
             field.BorderThickness = new Thickness(hasCursor ? 2 : 1);

@@ -7,7 +7,6 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 
@@ -25,6 +24,7 @@ internal sealed partial class PartNavigation : UserControl
     private readonly List<(ExamUnit Unit, TextBlock Progress)> others = [];
     private readonly List<TextBlock> labels = [];
     private readonly Grid row = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private ArrowRow? arrows;
     private double fitted;
 
     /// <param name="show">Opens a part.</param>
@@ -44,6 +44,8 @@ internal sealed partial class PartNavigation : UserControl
             row.Children.Add(part);
         }
         Content = row;
+        // The row has to have all of its text when it chooses the size.
+        Update();
         SizeChanged += (_, args) => Fit(args.NewSize.Width);
         this.Follow(session, name =>
         {
@@ -53,7 +55,7 @@ internal sealed partial class PartNavigation : UserControl
 
     private void Fit(double width)
     {
-        if (width == fitted) return;
+        if (width == fitted || width == 0) return;
         fitted = width;
         foreach (var ratio in Ratios)
         {
@@ -87,7 +89,7 @@ internal sealed partial class PartNavigation : UserControl
         var title = Label($"Part {unit.Part}");
         title.FontWeight = FontWeights.SemiBold;
         title.Margin = new Thickness(20, 0, 28, 0);
-        var part = new StackPanel { Orientation = Orientation.Horizontal, TabFocusNavigation = KeyboardNavigationMode.Once, Children = { new Grid { Children = { Track(theme[color => color.Track]), title } } } };
+        var part = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Grid { Children = { Track(theme[color => color.Track]), title } } } };
         foreach (var marker in unit.Markers())
         {
             var cell = new ExamCell(theme, Label(marker.Label), Track(theme[color => color.Track]));
@@ -98,6 +100,7 @@ internal sealed partial class PartNavigation : UserControl
             cells.Add((marker, cell));
             part.Children.Add(toggle);
         }
+        arrows = new ArrowRow(part);
         return part;
     }
 
@@ -113,7 +116,16 @@ internal sealed partial class PartNavigation : UserControl
             cell.Show(session.Current is { } current && marker.Numbers.Contains(current), isAnswered, isFlagged);
             AutomationProperties.SetItemStatus(cell.Toggle, Labels.AnswerState(isAnswered, isFlagged));
         }
-        foreach (var (unit, progress) in others) progress.Text = $"{session.AnsweredCountIn(unit)} of {unit.Questions.Count()}";
+        arrows?.Show([.. cells.Select(item => item.Cell.Toggle)], cells.Find(item => session.Current is { } current && item.Marker.Numbers.Contains(current)).Cell?.Toggle);
+        foreach (var (unit, progress) in others)
+        {
+            var text = $"{session.AnsweredCountIn(unit)} of {unit.Questions.Count()}";
+            if (progress.Text == text) continue;
+            progress.Text = text;
+            // A longer text may need another size.
+            fitted = 0;
+        }
+        Fit(ActualWidth);
     }
 
     private sealed class ExamCell

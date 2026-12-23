@@ -38,9 +38,15 @@
                     Visibility="Collapsed" />
             </TitleBar.Content>
             <TitleBar.RightHeader>
-                <StackPanel Orientation="Horizontal" Spacing="4">
+                <StackPanel
+                    Margin="0,0,4,0"
+                    Orientation="Horizontal"
+                    Spacing="4">
                     <Button
                         x:Name="FullScreenButton"
+                        Width="40"
+                        Height="36"
+                        Padding="0"
                         AutomationProperties.AutomationId="leave-full-screen"
                         AutomationProperties.Name="{ui:Localized Text='Exit Full Screen'}"
                         Click="LeaveFullScreen"
@@ -51,6 +57,9 @@
                     </Button>
                     <Button
                         x:Name="SettingsButton"
+                        Width="40"
+                        Height="36"
+                        Padding="0"
                         AutomationProperties.AutomationId="settings"
                         AutomationProperties.Name="{ui:Localized Text='Settings'}"
                         Click="ShowSettings"

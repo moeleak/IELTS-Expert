@@ -1,11 +1,10 @@
 using IELTSExpert.Core.Localization;
+using IELTSExpert.Questions;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
-using Windows.System;
 
 namespace IELTSExpert.Text;
 
@@ -79,23 +78,22 @@ internal sealed class NoteFlyout : IClosable
 
     public NoteFlyout(string note, FrameworkElement text, Rect line, Action<string?> save, Action? delete)
     {
-        var field = new TextBox { Text = note, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Width = 300, Height = 110 };
+        var field = new AnswerBox { Answer = note, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Width = 300, Height = 110 };
         ScrollViewer.SetVerticalScrollBarVisibility(field, ScrollBarVisibility.Auto);
         AutomationProperties.SetAutomationId(field, "note-field");
         AutomationProperties.SetName(field, L.T("Note"));
 
         void Save()
         {
-            var trimmed = field.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+            var trimmed = field.Answer.Trim();
             save(trimmed.Length == 0 ? null : trimmed);
         }
 
         var saveButton = new Button { Content = L.T("Save"), Style = (Style)Application.Current.Resources["AccentButtonStyle"], HorizontalAlignment = HorizontalAlignment.Right };
         AutomationProperties.SetAutomationId(saveButton, "note-save");
         saveButton.Click += (_, _) => Save();
-        var accelerator = new KeyboardAccelerator { Key = VirtualKey.Enter, Modifiers = VirtualKeyModifiers.Control };
-        accelerator.Invoked += (_, args) => { args.Handled = true; Save(); };
-        saveButton.KeyboardAccelerators.Add(accelerator);
+        // With Ctrl+Enter. An accelerator would come after the one that submits the exercise.
+        field.Submitted += Save;
 
         var buttons = new Grid { Children = { saveButton } };
         if (delete is not null)

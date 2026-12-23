@@ -8,7 +8,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Input;
 
 namespace IELTSExpert.Exam.Native;
 
@@ -17,8 +16,9 @@ internal sealed partial class NumberStrip : UserControl
 {
     private readonly ExamSession session;
     private readonly StackPanel parts = new() { Orientation = Orientation.Horizontal, Spacing = 16, Padding = new Thickness(16, 10, 16, 10) };
-    private readonly Dictionary<int, (OptionRadio Cell, FontIcon Flag)> cells = [];
+    private readonly Dictionary<int, (OptionRadio Cell, FontIcon Flag, FontIcon Cross)> cells = [];
     private readonly ToggleButton? flag;
+    private ArrowRow? arrows;
     private readonly FontIcon flagIcon = new() { Glyph = "\uE7C1", FontSize = 14 };
 
     public NumberStrip(ExamSession session)
@@ -78,8 +78,8 @@ internal sealed partial class NumberStrip : UserControl
                 parts.Children.Add(Controls.Button($"{name}  {session.AnsweredCountIn(unit)}/{total}", () => session.ShowUnit(index), id: $"part-{index + 1}"));
                 continue;
             }
-            // The arrow keys go from number to number.
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, TabFocusNavigation = KeyboardNavigationMode.Once };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            arrows = new ArrowRow(row);
             if (session.Units.Count > 1) row.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
             foreach (var question in unit.Questions) row.Children.Add(Cell(question.Number));
             parts.Children.Add(row);
@@ -89,17 +89,20 @@ internal sealed partial class NumberStrip : UserControl
     private OptionRadio Cell(int number)
     {
         var flagged = new FontIcon { Glyph = "\uEB4B", FontSize = 9, Style = Styles.Find("FlagIconStyle"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 1, 0) };
+        // Tells wrong from right without the colours.
+        var cross = new FontIcon { Glyph = "\uE711", FontSize = 7, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 2, 2) };
         AutomationProperties.SetAccessibilityView(flagged, AccessibilityView.Raw);
+        AutomationProperties.SetAccessibilityView(cross, AccessibilityView.Raw);
         var cell = (OptionRadio)OptionToggles.Create("number-strip", L.T("Question %lld", number), $"number-{number}", () => session.GoTo(number));
         cell.AllowFocusOnInteraction = false;
-        cell.Content = new Grid { Children = { new TextBlock { Text = $"{number}", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, flagged } };
-        cells[number] = (cell, flagged);
+        cell.Content = new Grid { Children = { new TextBlock { Text = $"{number}", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, flagged, cross } };
+        cells[number] = (cell, flagged, cross);
         return cell;
     }
 
     private void Update()
     {
-        foreach (var (number, (cell, flagged)) in cells)
+        foreach (var (number, (cell, flagged, cross)) in cells)
         {
             var isCorrect = session.Grade?.Results.GetValueOrDefault(number);
             var isFlagged = session.Flagged.Contains(number);
@@ -113,6 +116,7 @@ internal sealed partial class NumberStrip : UserControl
             cell.Show(session.Current == number);
             cell.BorderThickness = new Thickness(session.Current == number ? 2 : 0);
             flagged.Visibility = Controls.Visible(isFlagged);
+            cross.Visibility = Controls.Visible(isCorrect == false);
             AutomationProperties.SetItemStatus(cell, isCorrect switch
             {
                 true => L.T("Correct"),
@@ -120,6 +124,7 @@ internal sealed partial class NumberStrip : UserControl
                 null => Labels.AnswerState(session.IsAnswered(number), isFlagged),
             });
         }
+        arrows?.Show([.. cells.OrderBy(item => item.Key).Select(item => item.Value.Cell)], session.Current is { } shown ? cells.GetValueOrDefault(shown).Cell : null);
         if (flag is null) return;
         var isCurrentFlagged = session.Current is { } current && session.Flagged.Contains(current);
         flag.IsEnabled = session.Current is not null;

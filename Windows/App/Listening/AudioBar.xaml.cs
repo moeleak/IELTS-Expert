@@ -3,6 +3,7 @@ using IELTSExpert.Core.Practice;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Data;
@@ -11,6 +12,9 @@ namespace IELTSExpert.Listening;
 
 public sealed partial class AudioBar : UserControl
 {
+    /// <summary>With a slider that is still long enough to be used.</summary>
+    private const double WidthOfAllControls = 440;
+
     private readonly AudioPlayer audio;
     /// <summary>A mock exam whose recording plays once, without any controls. Null in a practice.</summary>
     private readonly ExamRun? mock;
@@ -24,8 +28,6 @@ public sealed partial class AudioBar : UserControl
         this.mock = mock;
         this.toggle = toggle ?? audio.Toggle;
         InitializeComponent();
-        PlaybackControls.Visibility = Controls.Visible(mock is null);
-        LockedStatus.Visibility = Controls.Visible(mock is not null);
         Position.ThumbToolTipValueConverter = new TimeConverter();
         foreach (var rate in AudioPlayer.Rates) Speeds.Items.Add($"{rate.ToString(L.Culture)}×");
         this.Follow(audio, Update);
@@ -57,10 +59,22 @@ public sealed partial class AudioBar : UserControl
         if (mock is not null && name is null or nameof(AudioPlayer.IsPlaying) or nameof(AudioPlayer.CurrentUnit)) LockedText.Text = mock?.RecordingStatus ?? "";
         if (name is null or nameof(AudioPlayer.Error))
         {
-            Failure.Message = audio.Error is { } error ? L.T("Can’t play the audio: %@", error) : "";
-            Failure.IsOpen = audio.Error is not null;
+            var hasFailed = audio.Error is not null;
+            FailureText.Text = audio.Error is { } error ? L.T("Can’t play the audio: %@", error) : "";
+            ToolTipService.SetToolTip(FailureText, hasFailed ? FailureText.Text : null);
+            Failure.Visibility = Controls.Visible(hasFailed);
+            PlaybackControls.Visibility = Controls.Visible(mock is null && !hasFailed);
+            LockedStatus.Visibility = Controls.Visible(mock is not null && !hasFailed);
+            if (hasFailed) FrameworkElementAutomationPeer.FromElement(FailureText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
         isUpdating = false;
+    }
+
+    /// <summary>In a narrow window, the slider is worth more than the controls that also have shortcuts or are rarely used.</summary>
+    private void Fit(object sender, SizeChangedEventArgs args)
+    {
+        var visibility = Controls.Visible(args.NewSize.Width >= WidthOfAllControls);
+        foreach (var control in new FrameworkElement[] { BackButton, ForwardButton, DurationText, Speeds }) control.Visibility = visibility;
     }
 
     private void Toggle(object sender, RoutedEventArgs args) => toggle();

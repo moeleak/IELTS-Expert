@@ -24,10 +24,30 @@ internal partial class TapTarget : UserControl
     public Action? Activated { get; set; }
 
     /// <summary>What a gap contains, for assistive apps. Null for options.</summary>
-    public string? Value { get; set; }
+    public string? Value
+    {
+        get;
+        set
+        {
+            var old = field;
+            field = value;
+            if (old != value) FrameworkElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, old ?? "", value ?? "");
+        }
+    }
 
     /// <summary>Whether an option is picked. Null for gaps.</summary>
-    public bool? IsPicked { get; set; }
+    public bool? IsPicked
+    {
+        get;
+        set
+        {
+            var old = field;
+            field = value;
+            if (old != value) FrameworkElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, State(old), State(value));
+        }
+    }
+
+    private static ToggleState State(bool? isPicked) => isPicked == true ? ToggleState.On : ToggleState.Off;
 
     protected override void OnKeyDown(KeyRoutedEventArgs args)
     {
@@ -43,7 +63,7 @@ internal partial class TapTarget : UserControl
     {
         public bool IsReadOnly => true;
         public string Value => owner.Value ?? "";
-        public ToggleState ToggleState => owner.IsPicked == true ? ToggleState.On : ToggleState.Off;
+        public ToggleState ToggleState => State(owner.IsPicked);
 
         public void Invoke() => owner.Activated?.Invoke();
         public void Toggle() => owner.Activated?.Invoke();

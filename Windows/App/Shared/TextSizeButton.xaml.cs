@@ -14,6 +14,8 @@ public sealed partial class TextSizeButton : UserControl
     {
         this.settings = settings;
         InitializeComponent();
+        SizeFlyout.Opening += (_, _) => Toggled?.Invoke(true);
+        SizeFlyout.Closed += (_, _) => Toggled?.Invoke(false);
         (SizeSlider.Minimum, SizeSlider.Maximum) = (AppSettings.SmallestTextSize, AppSettings.LargestTextSize);
         this.Follow(settings, name =>
         {
@@ -23,6 +25,9 @@ public sealed partial class TextSizeButton : UserControl
             ResetButton.IsEnabled = settings.TextSize != AppSettings.StandardTextSize;
         });
     }
+
+    /// <summary>Whether the slider is showing.</summary>
+    public event Action<bool>? Toggled;
 
     private void ChangeSize(object sender, RangeBaseValueChangedEventArgs args)
     {

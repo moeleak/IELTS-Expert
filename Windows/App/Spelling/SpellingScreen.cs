@@ -78,7 +78,7 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
         {
             card = null;
             var back = Controls.Button(L.T("Back"), close, isProminent: true, id: "finish-spelling");
-            back.Loaded += (_, _) => back.Focus(FocusState.Programmatic);
+            back.FocusWhenLoaded();
             Show(new MessageView("\uE73E", drill.Total == 0 ? L.T("No Words to Practise") : L.T("All Words Spelled Correctly"), drill.Total == 0 ? "" : L.T("%lld words, %lld right the first time.", drill.Total, drill.FirstTryCount), back));
             return;
         }
@@ -124,7 +124,7 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
             field.TextAlignment = TextAlignment.Center;
             field.TextChanged += (_, _) => run.Input = field.Answer;
             field.Submitted += Confirm;
-            field.Loaded += (_, _) => field.Focus(FocusState.Programmatic);
+            field.FocusWhenLoaded();
             AutomationProperties.SetAutomationId(field, "spelling-field");
             AutomationProperties.SetName(field, L.T("Type the word"));
             var blank = new Grid { Width = 220, Children = { field, line } };

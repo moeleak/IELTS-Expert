@@ -23,7 +23,8 @@ internal static class Slots
         var slot = context.Session.IsReview ? Blanks.Badge(context, number, look)
             : context.Theme is null ? new NativeSlot(context, group, matching, number, look)
             : new ExamSlot(context, group, matching, number, look);
-        context.Places[number] = slot;
+        // The gap of a heading question is also above its paragraph, but the list of questions comes first.
+        context.Places.TryAdd(number, slot);
         return slot;
     }
 
@@ -48,7 +49,7 @@ internal sealed partial class NativeSlot : UserControl
         var button = new DropDownButton { Content = label, VerticalAlignment = VerticalAlignment.Stretch, Padding = new Thickness(10, 0, 10, 0), MinWidth = 64 };
         var outline = new Border { Style = Styles.Find("OutlineStyle") };
         Content = new Grid { Children = { button, outline } };
-        look?.PutInLine(this, Math.Max(32, Math.Round(look.Size * 1.4 + 12)));
+        look?.PutInLine(this, look.FieldHeight);
         AutomationProperties.SetAutomationId(button, $"slot-{number}");
         AutomationProperties.SetName(button, L.T("Question %lld", number));
 
@@ -96,10 +97,13 @@ internal sealed partial class ExamSlot : TapTarget, IInlineControl
     private readonly QuestionGroup group;
     private readonly MatchingContent matching;
     private readonly int number;
-    private readonly TextLook? look;
     private readonly ExamTheme theme;
     private readonly Rectangle frame = new() { RadiusX = 5, RadiusY = 5 };
     private readonly Grid grid;
+    private readonly InlineFit? fit;
+    private TextBlock label = new();
+    /// <summary>The width that the line has for this gap.</summary>
+    private double room;
     private Option? shown;
     private bool isTargeted;
 
@@ -109,8 +113,9 @@ internal sealed partial class ExamSlot : TapTarget, IInlineControl
         this.group = group;
         this.matching = matching;
         this.number = number;
-        this.look = look;
         theme = context.Theme!;
+        room = Widest;
+        fit = look is null ? null : new InlineFit(this, look, Math.Max(Math.Round(26 * theme.Scale), Math.Ceiling(look.Line.Height + 6)), () => HeightChanged?.Invoke());
         frame.Fill = theme[color => color.Background];
         Content = grid = new Grid { Children = { frame } };
         HorizontalAlignment = look is null ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
@@ -143,6 +148,9 @@ internal sealed partial class ExamSlot : TapTarget, IInlineControl
 
     public event Action? HeightChanged;
 
+    private double Narrowest => 130 * theme.Scale;
+    private double Widest => 360 * theme.Scale;
+
     private Option? Chosen => matching.Chosen(context.Session.Response(number));
 
     private void ShowOption()
@@ -150,29 +158,35 @@ internal sealed partial class ExamSlot : TapTarget, IInlineControl
         var option = Chosen;
         if (Value is not null && option == shown) return;
         shown = option;
-        var label = theme.Label(option?.ExamTitle(group.ShowsOptionLetters()) ?? $"{number}", isBold: option is null || matching.Headings);
+        label = theme.Label(option?.ExamTitle(group.ShowsOptionLetters()) ?? $"{number}", isBold: option is null || matching.Headings);
         label.TextWrapping = TextWrapping.Wrap;
         label.Margin = new Thickness(8, 3, 8, 3);
         label.HorizontalAlignment = option is null ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         // Moving the option must not select the text around the gap.
         label.IsHitTestVisible = false;
-        MinWidth = 130 * theme.Scale;
-        if (look is not null)
+        if (fit is null)
         {
-            // Inside a line, a control has to know its size.
-            label.MaxWidth = 344 * theme.Scale;
-            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            look.PutInLine(this, Math.Max(Math.Round(26 * theme.Scale), Math.Ceiling(label.DesiredSize.Height)));
+            (MinWidth, MinHeight) = (Narrowest, (option is null ? 40 : 26) * theme.Scale);
         }
         else
         {
-            MinHeight = (option is null ? 40 : 26) * theme.Scale;
+            // Inside a line, a control has to know its height.
+            label.Measure(new Size(room, double.PositiveInfinity));
+            fit.Update(label.DesiredSize.Height, isMeasuring: false);
         }
         if (grid.Children.Count > 1) grid.Children.RemoveAt(1);
         grid.Children.Add(label);
         Value = option?.FullTitle() ?? L.T("Not answered");
         ShowFrame();
-        HeightChanged?.Invoke();
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (fit is null) return base.MeasureOverride(availableSize);
+        room = Math.Min(Widest, availableSize.Width);
+        var size = base.MeasureOverride(new Size(room, double.PositiveInfinity));
+        fit.Update(size.Height, isMeasuring: true);
+        return new Size(Math.Max(size.Width, Math.Min(Narrowest, room)), Math.Min(size.Height, availableSize.Height));
     }
 
     private void ShowFrame()

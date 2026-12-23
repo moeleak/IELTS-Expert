@@ -63,7 +63,7 @@ internal sealed class QuestionContext : IDisposable
     /// <summary>The text fields by question.</summary>
     public Dictionary<int, AnswerBox> Fields { get; } = [];
 
-    /// <summary>The field gets the cursor back after the options were open. This must not change the current question.</summary>
+    /// <summary>The field gets the cursor back after the options were open, or in another text size. This must not change the current question.</summary>
     public bool IsRestoringFocus { get; set; }
 
     /// <summary>Keeps a control up to date. It is called at once, and then with the name of each property of the session that changed.</summary>
@@ -117,6 +117,30 @@ internal sealed class QuestionContext : IDisposable
         });
     }
 
+    /// <summary>Remembers the field with the cursor. The result puts the cursor into the field of the same question, also in views that have replaced these.</summary>
+    public Action<QuestionContext>? RememberFocus()
+    {
+        if (Fields.FirstOrDefault(pair => pair.Value.HasCursor) is not { Value: { } field } focused) return null;
+        var (number, restore) = (focused.Key, field.RememberCursor());
+        return context =>
+        {
+            if (context.Fields.GetValueOrDefault(number) is not { } target) return;
+            target.WhenReady(() =>
+            {
+                // The field reports later that it has the focus.
+                void OnFocus(object sender, RoutedEventArgs args)
+                {
+                    target.GotFocus -= OnFocus;
+                    context.IsRestoringFocus = false;
+                }
+                context.IsRestoringFocus = true;
+                target.GotFocus += OnFocus;
+                restore(target);
+                if (!target.HasCursor) OnFocus(target, new RoutedEventArgs());
+            });
+        };
+    }
+
     /// <summary>Ends something together with the views.</summary>
     public T Keep<T>(T item) where T : IDisposable
     {
@@ -127,6 +151,8 @@ internal sealed class QuestionContext : IDisposable
     public void Dispose()
     {
         Session.PropertyChanged -= OnChanged;
+        // While the old fields disappear, the focus can go from one to the next.
+        IsRestoringFocus = true;
         followers.Clear();
         foreach (var item in kept) item.Dispose();
         Annotations.Dispose();

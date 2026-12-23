@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
+using Windows.UI.ViewManagement;
 
 namespace IELTSExpert.Text;
 
@@ -12,7 +13,8 @@ namespace IELTSExpert.Text;
 /// <param name="IsArticle">Passages have wider lines in the native appearance. The exam style always has them.</param>
 public sealed record TextLook(ExamTheme? Theme, double Size, bool IsBold = false, bool IsCentered = false, bool IsSecondary = false, bool IsArticle = false)
 {
-    private static readonly Dictionary<(string Font, double Size), (double Height, double Baseline)> Measured = [];
+    private static readonly UISettings System = new();
+    private static readonly Dictionary<(string Font, double Size, double Scale), (double Height, double Baseline)> Measured = [];
 
     public FontFamily Font => Theme is null ? FontFamily.XamlAutoFontFamily : ExamTheme.Font;
 
@@ -24,13 +26,16 @@ public sealed record TextLook(ExamTheme? Theme, double Size, bool IsBold = false
     {
         get
         {
-            var key = (Font.Source, Size);
+            var key = (Font.Source, Size, System.TextScaleFactor);
             if (Measured.TryGetValue(key, out var known)) return known;
             var probe = new TextBlock { Text = "Ag", FontFamily = Font, FontSize = Size };
             probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             return Measured[key] = (probe.DesiredSize.Height, probe.BaselineOffset);
         }
     }
+
+    /// <summary>The height of a field of Windows between the words. It also grows with the text size of Windows.</summary>
+    public double FieldHeight => Math.Max(32, Math.Ceiling(Line.Height + 13));
 
     /// <summary>
     /// Gives a control between the words a fixed height and puts its text, which has to be centred, on the baseline of the text around it.

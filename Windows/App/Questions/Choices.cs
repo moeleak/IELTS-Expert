@@ -155,7 +155,8 @@ internal static class Choices
             Grid.SetColumn(text, 2);
             row.Children.Add(text);
         }
-        var icon = new FontIcon { Glyph = "\uE73E", FontSize = 14, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, NativeMiddle - 7, 12, 0), IsHitTestVisible = false };
+        // Tells right from wrong without the colours.
+        var icon = new FontIcon { FontSize = 14, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, NativeMiddle - 7, 12, 0), IsHitTestVisible = false };
         Grid.SetColumn(icon, 3);
         row.Children.Add(icon);
         var frame = new Border { Child = row };
@@ -164,7 +165,8 @@ internal static class Choices
             if (name is not (null or nameof(ExamSession.Responses))) return;
             Show(choice, toggle, text);
             var mark = choice.Mark();
-            icon.Visibility = Controls.Visible(mark == OptionMark.Correct);
+            icon.Glyph = mark == OptionMark.Wrong ? "\uE711" : "\uE73E";
+            icon.Visibility = Controls.Visible(mark is OptionMark.Correct or OptionMark.Wrong);
             frame.Style = Styles.Find(mark switch
             {
                 OptionMark.Correct => "CorrectOptionStyle",
@@ -183,23 +185,34 @@ internal static class Choices
         var letters = new CommunityToolkit.WinUI.Controls.WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6, Margin = new Thickness(36, 0, 0, 0) };
         foreach (var option in options)
         {
-            var letter = new OptionLetter { Content = option.FullTitle(), FontSize = context.Size, MinWidth = 36, Padding = new Thickness(8, 3, 8, 4), Chosen = () => session.Choose(question.Number, option.Label, canClear: true) };
-            AutomationProperties.SetName(letter, option.FullTitle());
-            AutomationProperties.SetAutomationId(letter, $"option-{question.Number}-{option.Label}");
-            // A review shows the letters in the colours of right and wrong instead.
-            var result = session.Mark(option.Label, question, group);
             if (session.IsReview)
             {
-                var label = new Border { Child = new TextBlock { Text = option.FullTitle(), FontSize = context.Size, HorizontalAlignment = HorizontalAlignment.Center }, MinWidth = 36, Padding = new Thickness(8, 4, 8, 5), Style = Styles.Find(result switch { OptionMark.Correct => "CorrectOptionStyle", OptionMark.Wrong => "WrongOptionStyle", _ => "ChipStyle" }) };
-                letters.Children.Add(label);
+                letters.Children.Add(MarkedLetter(context, group, question, option));
                 continue;
             }
+            var letter = new OptionLetter { Content = option.FullTitle(), FontSize = context.Size, MinWidth = 36, Padding = new Thickness(8, 3, 8, 4), Chosen = () => session.Choose(question.Number, option.Label, canClear: true) };
+            AutomationProperties.SetName(letter, option.FullTitle());
+            AutomationProperties.SetAutomationId(letter, LetterID(question, option));
             context.Follow(name => { if (name is null or nameof(ExamSession.Responses)) letter.Show(session.Response(question.Number) == option.Label); });
             letters.Children.Add(letter);
         }
         var view = new StackPanel { Spacing = 6, Children = { Prompt(context, question), letters } };
         context.Places[question.Number] = view;
         return view;
+    }
+
+    private static string LetterID(Question question, Option option) => $"option-{question.Number}-{option.Label}";
+
+    /// <summary>A review shows the letters in the colours of right and wrong. A sign says the same without the colours.</summary>
+    private static Border MarkedLetter(QuestionContext context, QuestionGroup group, Question question, Option option)
+    {
+        var mark = context.Session.Mark(option.Label, question, group);
+        var sign = mark switch { OptionMark.Correct => "  ✓", OptionMark.Wrong => "  ✕", _ => "" };
+        var text = new TextBlock { Text = option.FullTitle() + sign, FontSize = context.Size, HorizontalAlignment = HorizontalAlignment.Center };
+        AutomationProperties.SetAutomationId(text, LetterID(question, option));
+        AutomationProperties.SetName(text, context.Session.Response(question.Number) == option.Label ? L.T("Your answer: %@", option.FullTitle()) : option.FullTitle());
+        AutomationProperties.SetItemStatus(text, mark switch { OptionMark.Correct => L.T("Correct"), OptionMark.Wrong => L.T("Incorrect"), _ => "" });
+        return new Border { Child = text, MinWidth = 36, Padding = new Thickness(8, 4, 8, 5), Style = Styles.Find(mark switch { OptionMark.Correct => "CorrectOptionStyle", OptionMark.Wrong => "WrongOptionStyle", _ => "ChipStyle" }) };
     }
 
     // MARK: Parts

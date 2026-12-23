@@ -1,6 +1,9 @@
+using IELTSExpert.Shared;
 using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
 
@@ -31,7 +34,28 @@ public sealed partial class AnswerBox : TextBox
 
     private static bool IsControlDown => InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
 
-    public bool HasCursor => FocusState != Microsoft.UI.Xaml.FocusState.Unfocused;
+    public bool HasCursor => FocusState != FocusState.Unfocused;
+
+    /// <summary>The width of a blank between the words. It becomes smaller when a table cell has less room, instead of being cut off.</summary>
+    public double IdealWidth { get; init; } = double.NaN;
+
+    /// <summary>Remembers the cursor. The result puts it into this field again, or into the one that has replaced it.</summary>
+    public Action<AnswerBox> RememberCursor()
+    {
+        var (start, length) = (SelectionStart, SelectionLength);
+        return field => field.WhenReady(() =>
+        {
+            field.Focus(FocusState.Programmatic);
+            field.Select(start, length);
+        });
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (double.IsNaN(IdealWidth)) return base.MeasureOverride(availableSize);
+        var width = Math.Min(IdealWidth, availableSize.Width);
+        return new Size(width, base.MeasureOverride(new Size(width, availableSize.Height)).Height);
+    }
 
     protected override void OnPreviewKeyDown(KeyRoutedEventArgs args)
     {

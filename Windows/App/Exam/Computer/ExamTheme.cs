@@ -30,6 +30,9 @@ public sealed class ExamTheme(ExamContrast contrast, ExamTextSize size)
 
     public static FontFamily Font { get; } = new("Arial");
 
+    /// <summary>Room to click around a button that is only a text.</summary>
+    public static Thickness TextButtonPadding { get; } = new(8, 4, 8, 5);
+
     public SolidColorBrush this[Func<Palette, uint> color]
     {
         get
@@ -43,14 +46,20 @@ public sealed class ExamTheme(ExamContrast contrast, ExamTextSize size)
     // MARK: Controls
 
     /// <summary>Text in the size of the exam.</summary>
-    public TextBlock Label(string text, bool isBold = false, Func<Palette, uint>? color = null, double ratio = 1) => FixedLabel(text, Points * ratio, isBold, color);
+    public TextBlock Label(string text, bool isBold = false, Func<Palette, uint>? color = null, double ratio = 1)
+    {
+        var label = FixedLabel(text, Points * ratio, isBold, color);
+        label.IsTextScaleFactorEnabled = true;
+        return label;
+    }
 
-    /// <summary>Text that doesn't follow the text size, such as in the header.</summary>
+    /// <summary>Text that follows neither the text size of the exam nor the one of Windows, such as in the header, which has a fixed height.</summary>
     public TextBlock FixedLabel(string text, double points, bool isBold = false, Func<Palette, uint>? color = null) => new()
     {
         Text = text,
         FontFamily = Font,
         FontSize = points,
+        IsTextScaleFactorEnabled = false,
         FontWeight = isBold ? FontWeights.Bold : FontWeights.Normal,
         Foreground = this[color ?? (palette => palette.Text)],
         VerticalAlignment = VerticalAlignment.Center,

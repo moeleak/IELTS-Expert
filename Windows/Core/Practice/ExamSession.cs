@@ -217,9 +217,6 @@ public sealed class ExamSession : INotifyPropertyChanged
         SetUnit(index);
         SetCurrent(Units[index].Questions.FirstOrDefault()?.Number);
         SetPicked(null);
-        if (Evidence is null) return;
-        Evidence = null;
-        changes.Add(nameof(Evidence));
     });
 
     public void Move(int offset)
@@ -296,6 +293,10 @@ public sealed class ExamSession : INotifyPropertyChanged
         if (index == UnitIndex) return;
         UnitIndex = index;
         changes.Add(nameof(UnitIndex));
+        // It counts the sentences of the unit that was shown.
+        if (Evidence is null) return;
+        Evidence = null;
+        changes.Add(nameof(Evidence));
     }
 
     private void SetCurrent(int? number)

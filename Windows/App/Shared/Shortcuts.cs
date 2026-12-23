@@ -1,7 +1,9 @@
 using IELTSExpert.Core.Settings;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
+using Windows.UI.Core;
 
 namespace IELTSExpert.Shared;
 
@@ -12,14 +14,56 @@ internal static class Shortcuts
 
     /// <summary>Works in the whole window while the view is in it.</summary>
     /// <param name="perform">Returns false when the shortcut has no meaning now.</param>
-    public static void Add(UIElement view, VirtualKey key, VirtualKeyModifiers modifiers, Func<bool> perform)
+    public static void Add(FrameworkElement view, VirtualKey key, VirtualKeyModifiers modifiers, Func<bool> perform)
     {
+        if (key is LeftBracket or RightBracket)
+        {
+            AddKey(view, key, modifiers, perform);
+            return;
+        }
         var shortcut = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
         shortcut.Invoked += (_, args) => args.Handled = perform();
         view.KeyboardAccelerators.Add(shortcut);
     }
 
-    public static void Add(UIElement view, VirtualKey key, VirtualKeyModifiers modifiers, Action perform) => Add(view, key, modifiers, () =>
+    /// <summary>WinUI has no accelerators for the brackets, so this looks at the keys before they reach a control.</summary>
+    private static void AddKey(FrameworkElement view, VirtualKey key, VirtualKeyModifiers modifiers, Func<bool> perform)
+    {
+        var handler = new KeyEventHandler((_, args) =>
+        {
+            if (args.Key == key && Modifiers == modifiers && perform()) args.Handled = true;
+        });
+        UIElement? window = null;
+        view.Loaded += (_, _) =>
+        {
+            if (window is not null) return;
+            window = view.XamlRoot.Content;
+            window.AddHandler(UIElement.PreviewKeyDownEvent, handler, false);
+        };
+        view.Unloaded += (_, _) =>
+        {
+            // Moving a view reports this after it is loaded again.
+            if (view.IsLoaded) return;
+            window?.RemoveHandler(UIElement.PreviewKeyDownEvent, handler);
+            window = null;
+        };
+    }
+
+    /// <summary>The modifiers that are down. AltGr counts as Ctrl and Alt.</summary>
+    private static VirtualKeyModifiers Modifiers
+    {
+        get
+        {
+            var modifiers = VirtualKeyModifiers.None;
+            foreach (var (key, modifier) in new[] { (VirtualKey.Control, VirtualKeyModifiers.Control), (VirtualKey.Menu, VirtualKeyModifiers.Menu), (VirtualKey.Shift, VirtualKeyModifiers.Shift) })
+            {
+                if (InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down)) modifiers |= modifier;
+            }
+            return modifiers;
+        }
+    }
+
+    public static void Add(FrameworkElement view, VirtualKey key, VirtualKeyModifiers modifiers, Action perform) => Add(view, key, modifiers, () =>
     {
         perform();
         return true;
@@ -27,7 +71,7 @@ internal static class Shortcuts
 
     /// <summary>Ctrl with plus, minus and 0 change the size of the text.</summary>
     /// <param name="step">1 for bigger, -1 for smaller and 0 for the standard size.</param>
-    public static void AddTextSizes(UIElement view, Action<int> step)
+    public static void AddTextSizes(FrameworkElement view, Action<int> step)
     {
         foreach (var (key, offset) in new[] { (Plus, 1), (VirtualKey.Add, 1), (Minus, -1), (VirtualKey.Subtract, -1), (VirtualKey.Number0, 0), (VirtualKey.NumberPad0, 0) })
         {

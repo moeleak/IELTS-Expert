@@ -129,27 +129,5 @@ internal sealed partial class ComputerExam : ComputerShell
         ShowSubmissionPage(false);
     });
 
-    protected override Action? RememberFocus()
-    {
-        if (context is null || context.Fields.FirstOrDefault(pair => pair.Value.HasCursor) is not { Value: { } field } focused) return null;
-        var (number, start, length) = (focused.Key, field.SelectionStart, field.SelectionLength);
-        return () =>
-        {
-            if (context?.Fields.GetValueOrDefault(number) is not { } target) return;
-            var current = context;
-            target.WhenReady(() =>
-            {
-                // The field reports later that it has the focus.
-                void OnFocus(object sender, RoutedEventArgs args)
-                {
-                    target.GotFocus -= OnFocus;
-                    current.IsRestoringFocus = false;
-                }
-                current.IsRestoringFocus = true;
-                target.GotFocus += OnFocus;
-                if (!target.Focus(FocusState.Programmatic)) OnFocus(target, new RoutedEventArgs());
-                target.Select(start, length);
-            });
-        };
-    }
+    protected override Action? RememberFocus() => context?.RememberFocus() is { } restore ? () => { if (context is not null) restore(context); } : null;
 }

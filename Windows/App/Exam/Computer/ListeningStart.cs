@@ -35,12 +35,13 @@ internal sealed partial class ListeningStart : UserControl
         var exit = ExamTheme.Button(Text("Exit"), "Exit", leave, "exit-exam");
         exit.HorizontalAlignment = HorizontalAlignment.Center;
         exit.Opacity = 0.8;
+        exit.Padding = ExamTheme.TextButtonPadding;
         content.Children.Add(exit);
         Content = new Grid { Background = new SolidColorBrush(ColorHelper.FromArgb(184, 0, 0, 0)), Children = { new ScrollViewer { Content = content, VerticalAlignment = VerticalAlignment.Center } } };
         AutomationProperties.SetAutomationId(this, "listening-start");
         AutomationProperties.SetName(this, "Listening");
         // Return starts the test, too.
-        play.Loaded += (_, _) => play.Focus(FocusState.Programmatic);
+        play.FocusWhenLoaded();
     }
 
     private static TextBlock Text(string text) => new() { Text = text, FontFamily = ExamTheme.Font, FontSize = 16, Foreground = White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };

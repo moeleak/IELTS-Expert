@@ -17,7 +17,7 @@ internal static class Numbers
     public static FrameworkElement Create(QuestionContext context, IReadOnlyList<int> numbers)
     {
         if (context.Theme is not null) return ExamNumber(context, new QuestionMarker(numbers));
-        var height = Math.Round(context.Size * 1.6);
+        var height = Math.Max(Math.Round(context.Size * 1.6), Math.Ceiling(context.Look().Line.Height + 3));
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Height = height };
         foreach (var number in numbers) row.Children.Add(NativeNumber(context, number, height));
         return row;
@@ -30,7 +30,7 @@ internal static class Numbers
         var label = theme.Label(marker.Label, isBold: true);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         AutomationProperties.SetName(label, L.T("Question %@", marker.Label));
-        var frame = new Border { Child = label, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(3), Padding = new Thickness(2, 0, 2, 0), MinWidth = 29 * theme.Scale, Height = Math.Round(theme.Points * 1.5) };
+        var frame = new Border { Child = label, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(3), Padding = new Thickness(2, 0, 2, 0), MinWidth = 29 * theme.Scale, Height = Math.Max(Math.Round(theme.Points * 1.5), Math.Ceiling(context.Look().Line.Height + 4)) };
         context.Follow(name =>
         {
             if (name is null or nameof(ExamSession.Current)) frame.BorderBrush = context.Session.Current is { } current && marker.Numbers.Contains(current) ? theme[color => color.Accent] : ExamTheme.Transparent;

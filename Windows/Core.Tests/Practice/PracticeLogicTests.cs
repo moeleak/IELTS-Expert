@@ -186,6 +186,13 @@ public class ExamSessionTests
         Assert.IsTrue(session.Evidence!.Contains(5) && !session.Evidence.Contains(7) && !session.Evidence.Contains(null));
         session.ShowUnit(1);
         Assert.IsNull(session.Evidence);
+        // A question of another unit does the same.
+        session.ShowUnit(0);
+        session.Locate(question);
+        session.GoTo(1);
+        Assert.IsNotNull(session.Evidence);
+        session.GoTo(session.Units[1].Questions.First().Number);
+        Assert.IsNull(session.Evidence);
     }
 }
 

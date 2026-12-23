@@ -14,6 +14,8 @@ namespace IELTSExpert.Exam.Computer;
 internal abstract partial class ComputerShell : UserControl, IDisposable
 {
     private const double HeaderHeight = 56, FooterHeight = 54;
+    /// <summary>A narrower header with playback controls has no room for the name of the app.</summary>
+    private const double WideHeader = 1080;
 
     private readonly AppSettings settings;
     private readonly Grid root = new();
@@ -27,7 +29,7 @@ internal abstract partial class ComputerShell : UserControl, IDisposable
     private Button previous = new(), next = new();
     private Border submit = new();
     private FontIcon check = new();
-    private Button notesButton = new();
+    private Button notesButton = new(), optionsButton = new();
     private NotesPanel? notesPanel;
     private OptionsPage? options;
     private Action? restoreFocus;
@@ -154,7 +156,7 @@ internal abstract partial class ComputerShell : UserControl, IDisposable
     {
         if (args.PropertyName is not (nameof(AppSettings.ExamContrast) or nameof(AppSettings.ExamTextSize)) || isDisposed) return;
         Prepare();
-        var restore = options is null ? RememberFocus() : null;
+        var restore = options is null ? RememberCursor() : null;
         Build();
         restore?.Invoke();
     }
@@ -197,13 +199,18 @@ internal abstract partial class ComputerShell : UserControl, IDisposable
     {
         var wasOpen = options is not null;
         options = shown;
-        if (shown is not null && !wasOpen) restoreFocus = RememberFocus();
+        if (shown is not null && !wasOpen) restoreFocus = RememberCursor();
         ShowLayers();
         if (shown is not null || !wasOpen) return;
         var restore = restoreFocus;
         restoreFocus = null;
-        restore?.Invoke();
+        if (restore is not null) restore();
+        // Otherwise the keyboard goes on where the options were opened.
+        else if (!IsSubmitting) optionsButton.WhenReady(() => optionsButton.Focus(FocusState.Programmatic));
     }
+
+    /// <summary>The cursor can be in an answer or in a note.</summary>
+    private Action? RememberCursor() => notesPanel?.RememberFocus() is { } restore ? () => { if (notesPanel is not null) restore(notesPanel); } : RememberFocus();
 
     private void ShowLayers()
     {
@@ -258,16 +265,17 @@ internal abstract partial class ComputerShell : UserControl, IDisposable
 
     private Grid Header()
     {
-        var brand = new TextBlock { Text = "IELTS Expert", FontSize = 21, FontWeight = FontWeights.ExtraBold, Foreground = Theme[color => color.Brand], VerticalAlignment = VerticalAlignment.Center };
-        var candidate = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(30, 0, 16, 0), Children = { Theme.FixedLabel("Test taker ID", 16, isBold: true), CreateStatus() } };
+        var brand = new TextBlock { Text = "IELTS Expert", FontSize = 21, FontWeight = FontWeights.ExtraBold, Foreground = Theme[color => color.Brand], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 30, 0) };
+        var candidate = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0), Children = { Theme.FixedLabel("Test taker ID", 16, isBold: true), CreateStatus() } };
         var wifi = Theme.Icon("\uE701", 18);
         wifi.Width = 54;
         AutomationProperties.SetName(wifi, "Connected");
         notesButton = HeaderButton("\uE70B", "Show notes", () => Notes.IsPresented = !Notes.IsPresented, "exam-notes");
+        optionsButton = HeaderButton("\uE700", "Options", () => ShowOptions(OptionsPage.Options), "exam-options");
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Children = { wifi, HeaderButton("\uEA8F", "Messages", ToggleMessages, "exam-messages"), HeaderButton("\uE700", "Options", () => ShowOptions(OptionsPage.Options), "exam-options"), notesButton },
+            Children = { wifi, HeaderButton("\uEA8F", "Messages", ToggleMessages, "exam-messages"), optionsButton, notesButton },
         };
         var header = new Grid
         {
@@ -281,9 +289,12 @@ internal abstract partial class ComputerShell : UserControl, IDisposable
         Grid.SetColumn(buttons, 3);
         if (CreateAccessory() is { } accessory)
         {
-            accessory.HorizontalAlignment = HorizontalAlignment.Right;
-            Grid.SetColumn(accessory, 2);
+            // It takes all of the space up to its largest width, at the right.
+            header.ColumnDefinitions.Insert(3, new ColumnDefinition { Width = new GridLength(1000, GridUnitType.Star), MaxWidth = accessory.MaxWidth });
+            Grid.SetColumn(accessory, 3);
+            Grid.SetColumn(buttons, 4);
             header.Children.Add(accessory);
+            header.SizeChanged += (_, args) => brand.Visibility = Controls.Visible(args.NewSize.Width >= WideHeader);
         }
         return header;
     }
@@ -333,7 +344,7 @@ internal abstract partial class ComputerShell : UserControl, IDisposable
         var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(26, 0, 26, 0), Height = 42, CornerRadius = new CornerRadius(3), Background = Theme[color => color.Button], Children = { Theme.Icon("\uE724", 16, color => color.ButtonText), Theme.Label("Next", color: color => color.ButtonText) } };
         var confirm = ExamTheme.Button(label, "Next", Submit, "confirm-submit");
         // Return submits, too.
-        confirm.Loaded += (_, _) => confirm.Focus(FocusState.Programmatic);
+        confirm.FocusWhenLoaded();
         Grid.SetColumn(confirm, 1);
         var row = new Grid { ColumnSpacing = 24, MaxWidth = 800, ColumnDefinitions = { new(), new() { Width = GridLength.Auto } }, Children = { texts, confirm } };
         return new Grid

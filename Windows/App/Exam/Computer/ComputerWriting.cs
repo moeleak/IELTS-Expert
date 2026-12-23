@@ -93,16 +93,8 @@ internal sealed partial class ComputerWriting : ComputerShell
     protected override Action? RememberFocus()
     {
         if (essay is not { HasCursor: true } field) return null;
-        var (start, length) = (field.SelectionStart, field.SelectionLength);
-        return () =>
-        {
-            if (essay is not { } target) return;
-            target.WhenReady(() =>
-            {
-                target.Focus(FocusState.Programmatic);
-                target.Select(start, length);
-            });
-        };
+        var restore = field.RememberCursor();
+        return () => { if (essay is not null) restore(essay); };
     }
 
     private Grid Editor(int index)

@@ -37,7 +37,8 @@ internal static class TranscriptPane
         {
             if (name is not (null or nameof(ExamSession.Evidence))) return;
             foreach (var index in rows.Keys) Show(index);
-            if (context.Session.Evidence is { } evidence && rows.TryGetValue(evidence.First, out var target))
+            // Only for a new request, not when the same evidence is shown in another text size.
+            if (name is not null && context.Session.Evidence is { } evidence && rows.TryGetValue(evidence.First, out var target))
             {
                 target.WhenReady(() => target.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true }));
             }

@@ -5,7 +5,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="using:IELTSExpert.Shared"
-    IsTabStop="False">
+    IsTabStop="False"
+    SizeChanged="Fit">
     <Grid Padding="16,6">
         <Grid x:Name="PlaybackControls" ColumnSpacing="4">
             <Grid.ColumnDefinitions>
@@ -18,6 +19,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button
+                x:Name="BackButton"
                 Width="36"
                 Height="36"
                 Padding="0"
@@ -58,6 +60,7 @@
                 <FontIcon x:Name="PlayIcon" FontSize="20" />
             </Button>
             <Button
+                x:Name="ForwardButton"
                 Grid.Column="2"
                 Width="36"
                 Height="36"
@@ -137,17 +140,39 @@
                 VerticalAlignment="Center"
                 AutomationProperties.Name="{ui:Localized Text='Playback position'}" />
         </Grid>
-        <InfoBar
+        <!-- A single line, because the header of the exam style has no room for more. -->
+        <Grid
             x:Name="Failure"
-            AutomationProperties.AutomationId="audio-failure"
-            IsClosable="False"
-            Severity="Error">
-            <InfoBar.ActionButton>
-                <Button
-                    AutomationProperties.AutomationId="retry-audio"
-                    Click="Retry"
-                    Content="{ui:Localized Text='Try Again'}" />
-            </InfoBar.ActionButton>
-        </InfoBar>
+            Height="36"
+            Padding="12,0,2,0"
+            Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
+            ColumnSpacing="10"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <FontIcon
+                FontSize="16"
+                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                Glyph="&#xEB90;" />
+            <TextBlock
+                x:Name="FailureText"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                AutomationProperties.AutomationId="audio-failure"
+                AutomationProperties.LiveSetting="Assertive"
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                TextTrimming="CharacterEllipsis" />
+            <Button
+                Grid.Column="2"
+                Height="30"
+                Padding="10,0"
+                AutomationProperties.AutomationId="retry-audio"
+                Click="Retry"
+                Content="{ui:Localized Text='Try Again'}" />
+        </Grid>
     </Grid>
 </UserControl>

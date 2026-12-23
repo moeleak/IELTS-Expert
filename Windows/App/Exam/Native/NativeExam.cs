@@ -86,7 +86,10 @@ internal sealed partial class NativeExam : UserControl, IDisposable
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(AppSettings.TextSize)) ShowPanes(keepsPosition: true);
+        if (args.PropertyName != nameof(AppSettings.TextSize)) return;
+        var restore = context?.RememberFocus();
+        ShowPanes(keepsPosition: true);
+        if (context is not null) restore?.Invoke(context);
     }
 
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs args)
@@ -112,16 +115,24 @@ internal sealed partial class NativeExam : UserControl, IDisposable
     /// <summary>Creates everything that is different in a review.</summary>
     private void Build()
     {
+        // The slider takes the cursor out of the field, which another one has replaced when it closes.
+        var sizes = new TextSizeButton(settings);
+        Action<QuestionContext>? restore = null;
+        sizes.Toggled += isOpen =>
+        {
+            if (isOpen) restore = context?.RememberFocus();
+            else if (context is not null) restore?.Invoke(context);
+        };
         if (Session.IsReview)
         {
-            var items = new List<FrameworkElement> { new TextSizeButton(settings) };
+            var items = new List<FrameworkElement> { sizes };
             if (run.CanRetake) items.Add(Retake());
             items.Add(explanations);
             header.Show(items);
         }
         else
         {
-            header.Show(clock, new TextSizeButton(settings), submit);
+            header.Show(clock, sizes, submit);
         }
         audio.Children.Clear();
         if (run.Audio is { } recording)

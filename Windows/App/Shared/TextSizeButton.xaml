@@ -16,7 +16,7 @@
             <Run FontSize="11" FontWeight="SemiBold" Text="A" /><Run FontSize="16" FontWeight="SemiBold" Text="A" />
         </TextBlock>
         <Button.Flyout>
-            <Flyout Placement="BottomEdgeAlignedRight">
+            <Flyout x:Name="SizeFlyout" Placement="BottomEdgeAlignedRight">
                 <Grid
                     Width="240"
                     ColumnSpacing="8"

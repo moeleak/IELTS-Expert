@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -16,19 +17,32 @@ internal static class Scrolling
         return viewer;
     }
 
+    /// <summary>Where new pages will be scrolled to.</summary>
+    private static readonly ConditionalWeakTable<ScrollViewer, object> Pending = [];
+
     /// <summary>How far a page is scrolled, from 0 to 1. Unlike the distance, it keeps its meaning when the text becomes larger.</summary>
-    public static double Position(this ScrollViewer viewer) => viewer.ScrollableHeight > 0 ? viewer.VerticalOffset / viewer.ScrollableHeight : 0;
+    public static double Position(this ScrollViewer viewer) => Pending.TryGetValue(viewer, out var position) ? (double)position : viewer.ScrollableHeight > 0 ? viewer.VerticalOffset / viewer.ScrollableHeight : 0;
 
     /// <summary>Scrolls a new page to where the old one was, as soon as it has its content.</summary>
     public static void Restore(this ScrollViewer viewer, double position)
     {
         if (position <= 0) return;
+        Pending.AddOrUpdate(viewer, position);
         void OnLayoutUpdated(object? sender, object args)
         {
             if (viewer.ScrollableHeight <= 0 || viewer.ActualHeight <= 0) return;
             viewer.LayoutUpdated -= OnLayoutUpdated;
-            viewer.ChangeView(null, position * viewer.ScrollableHeight, null, disableAnimation: true);
+            viewer.ViewChanged += OnViewChanged;
+            // Without a change, there is no event.
+            if (!viewer.ChangeView(null, position * viewer.ScrollableHeight, null, disableAnimation: true)) OnViewChanged(null, null);
+        }
+        void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs? args)
+        {
+            viewer.ViewChanged -= OnViewChanged;
+            Pending.Remove(viewer);
         }
         viewer.LayoutUpdated += OnLayoutUpdated;
+        // Another page can replace this one before it was ever shown.
+        viewer.Unloaded += (_, _) => { if (!viewer.IsLoaded) viewer.LayoutUpdated -= OnLayoutUpdated; };
     }
 }

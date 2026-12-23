@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Foundation;
 
 namespace IELTSExpert.Questions;
 
@@ -43,8 +44,8 @@ public sealed partial class ExamBlank : UserControl
         AutomationProperties.SetAutomationId(Input, $"blank-{number}");
         AutomationProperties.SetName(Input, L.T("Question %lld", number));
         IsTabStop = false;
-        Width = 140 * theme.Scale;
-        look.PutInLine(this, Math.Round(24 * theme.Scale));
+        // The height also grows with the text size of Windows.
+        look.PutInLine(this, Math.Max(Math.Round(24 * theme.Scale), Math.Ceiling(look.Line.Height + 4)));
         Content = new Grid { Children = { Input, this.number } };
         Input.TextChanged += (_, _) => ShowNumber();
         Input.GotFocus += (_, _) => ShowNumber();
@@ -60,6 +61,13 @@ public sealed partial class ExamBlank : UserControl
             Input.BorderBrush = theme[color => value ? color.Accent : color.Control];
             Input.BorderThickness = new Thickness(value ? 2 : 1);
         }
+    }
+
+    /// <summary>It becomes smaller when a table cell has less room, instead of being cut off.</summary>
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var width = Math.Min(140 * theme.Scale, availableSize.Width);
+        return new Size(width, base.MeasureOverride(new Size(width, availableSize.Height)).Height);
     }
 
     private void ShowNumber() => number.Visibility = Input.Text.Length == 0 && !Input.HasCursor ? Visibility.Visible : Visibility.Collapsed;
