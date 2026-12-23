@@ -150,6 +150,42 @@ public class ExamRunTests
         Assert.AreEqual((true, "A", false), (mistake.Session.IsReview, mistake.Session.Response(3), mistake.ShowsScore));
     }
 
+    /// <summary>The questions follow the recording, which goes on by itself and can't be controlled.</summary>
+    [OneThreadTest]
+    public async Task MockExamFollowsItsRecording()
+    {
+        using var sample = await Sample.OpenAsync();
+        using (var run = await sample.Context.MockAsync(Subject.Listening, ["sample-l1", "sample-l2", "sample-l3", "sample-l4"]))
+        {
+            run.Start();
+            var audio = run.Audio!;
+            Assert.AreEqual((true, true, null, null), (run.IsLiveMock, run.IsListening, audio.CurrentUnit, run.ControllableAudio(ExamAppearance.Native)));
+            await PlayTrackAsync(audio);
+            Assert.AreEqual((0, 0), (audio.CurrentUnit, run.Session.UnitIndex));
+            ChangeLog player = new(audio), session = new(run.Session);
+            await PlayTrackAsync(audio);
+            Assert.AreEqual((2, 1, 1, true), (audio.TrackIndex, audio.CurrentUnit, run.Session.UnitIndex, audio.IsPlaying));
+            Assert.Contains("UnitIndex", session.Take().Split(' '));
+            var names = player.Take().Split(' ');
+            Assert.AreEqual((1, 1), (names.Count(name => name == "TrackIndex"), names.Count(name => name == "CurrentUnit")));
+            sample.Time.Advance(1);
+        }
+        var attempt = sample.Store.Attempts().Single();
+        Assert.IsTrue(attempt.IsMock && !attempt.IsSubmitted());
+        Assert.Contains("media/sample/outro.wav", sample.Context.Paths(attempt));
+        using var again = await sample.Context.ResumeAsync(attempt.Id);
+        Assert.IsFalse(again.HasStarted);
+        again.Start();
+        Assert.IsTrue(again.IsListening);
+        again.Discard();
+
+        async Task PlayTrackAsync(AudioPlayer audio)
+        {
+            sample.Time.Advance(audio.Duration - audio.CurrentTime + 0.05);
+            await Task.Yield();
+        }
+    }
+
     [OneThreadTest]
     public async Task LayoutAndOptionsComeFromTheLibrary()
     {
@@ -199,6 +235,9 @@ public class ExamRunTests
         run.Session.Type("b\ud83d", 1, hasCursor: true);
         run.Session.Respond(1, "c");
         Assert.AreEqual("c", run.Session.Response(1));
+        run.Session.Type("Friday \ud83d", 1, hasCursor: true);
+        run.Submit();
+        Assert.AreEqual((0, 3), (run.Session.Grade?.Correct(), sample.Store.Mistakes().Count));
 
         // The notes work with offsets of the text, so a selection may end in an emoji.
         var text = TextContent.From("A 🐝 bee");

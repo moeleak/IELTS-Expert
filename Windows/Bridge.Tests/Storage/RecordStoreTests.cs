@@ -10,11 +10,15 @@ public class RecordStoreTests
         var store = sample.Store;
         List<RecordKinds> kinds = [];
         store.Changed += kinds.Add;
+        var count = 0;
+        store.Changed += _ => count = store.Annotations("sample-r1").Count;
         var text = TextContent.From("Bees live on roofs.");
         var id = store.Annotate("sample-r1", "passage", new TextSpan(0, 4), text, note: null)!.Value;
         Assert.AreEqual(("Bees", null), (store.Annotations("sample-r1").Single().Quote, store.Annotations("sample-r1").Single().Note));
+        Assert.AreEqual(1, count, "it was already saved");
         Assert.IsTrue(store.UpdateNote(id, "insects"));
         Assert.IsTrue(store.DeleteAnnotation(id));
+        Assert.AreEqual(0, count);
         Assert.AreSequenceEqual([RecordKinds.Annotations, RecordKinds.Annotations, RecordKinds.Annotations], kinds);
         kinds.Clear();
         Assert.IsEmpty(store.Attempts());
