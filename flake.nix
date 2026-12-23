@@ -28,14 +28,23 @@
               pkgs.gh
               pkgs.gnumake
               pkgs.python3
-              # For the core library that both apps use.
-              pkgs.cargo
-              pkgs.clippy
-              pkgs.rustc
-              pkgs.rustfmt
-            ];
+            ]
+            # For the core library that both apps use. The Mac app is for two processors, and only rustup has the standard library of the other one.
+            ++ (
+              if pkgs.stdenv.hostPlatform.isDarwin then
+                [ pkgs.rustup ]
+              else
+                [
+                  pkgs.cargo
+                  pkgs.clippy
+                  pkgs.rustc
+                  pkgs.rustfmt
+                ]
+            );
 
             shellHook = lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+              # Downloaded when it is needed for the first time.
+              export RUSTUP_TOOLCHAIN=''${RUSTUP_TOOLCHAIN:-stable}
               # Nix points these to its own SDK, which breaks xcodebuild and swift.
               unset DEVELOPER_DIR SDKROOT MACOSX_DEPLOYMENT_TARGET
               if ! /usr/bin/xcodebuild -version > /dev/null 2>&1; then

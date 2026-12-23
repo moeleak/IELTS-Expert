@@ -9,3 +9,5 @@ xcuserdata/
 .direnv/
 .DS_Store
 __pycache__/
+# Written by macOS/Core/build.sh
+/macOS/Core/Sources/IELTSCoreBindings/Generated/
