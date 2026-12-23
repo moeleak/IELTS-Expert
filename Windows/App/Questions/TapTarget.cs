@@ -1,4 +1,4 @@
-using Microsoft.UI.Input;
+using IELTSExpert.Shared;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
@@ -17,7 +17,8 @@ internal partial class TapTarget : UserControl
         UseSystemFocusVisuals = true;
         // A click leaves the cursor in the field where it is.
         AllowFocusOnInteraction = false;
-        ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Hand);
+        // Like every button of Windows, also inside a text, whose pointer it would show otherwise.
+        ProtectedCursor = Cursors.Arrow;
     }
 
     /// <summary>A click, which <see cref="OptionDrag"/> tells from dragging, or a key.</summary>

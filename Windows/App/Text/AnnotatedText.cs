@@ -1,5 +1,6 @@
 using IELTSExpert.Core.Localization;
 using IELTSExpert.Core.Text;
+using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using Microsoft.UI;
 using Microsoft.UI.Input;
@@ -41,6 +42,9 @@ public sealed partial class AnnotatedText : UserControl
     private TextSpan selectionBefore;
     private IClosable? popover;
     private InputCursor? cursor;
+
+    /// <summary>Where the pointer is in the window, while it is above the text and not above a control in it.</summary>
+    private Point? hovered;
 
     /// <param name="content">The text.</param>
     /// <param name="look">Font and colours.</param>
@@ -84,7 +88,19 @@ public sealed partial class AnnotatedText : UserControl
         // The control marks these events as handled.
         block.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPressed), true);
         block.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnReleased), true);
+        // Already on entering, because WinUI shows the cursor of the control before it reports the first movement.
+        block.PointerEntered += (sender, args) =>
+        {
+            ShowCursor(sender, args);
+            block.EffectiveViewportChanged += OnMoved;
+        };
         block.AddHandler(PointerMovedEvent, new PointerEventHandler(ShowCursor), true);
+        block.PointerExited += (_, _) =>
+        {
+            block.EffectiveViewportChanged -= OnMoved;
+            hovered = null;
+            ShowCursor(isText: false);
+        };
         Loaded += (_, _) => ShowCursor(isText: false);
         // The control gives up the pointer just before it reports that the button was released.
         block.PointerCaptureLost += (_, _) =>
@@ -111,6 +127,9 @@ public sealed partial class AnnotatedText : UserControl
 
     /// <summary>A click that selects nothing, such as choosing the option that this text belongs to.</summary>
     public Action? Clicked { get; set; }
+
+    /// <summary>Whether this text belongs to an option. The pointer is the same above the whole row then, because the text is only a part of what can be clicked.</summary>
+    public bool IsOption { get; set; }
 
     /// <summary>The distance from the top of this control to the middle of its first line.</summary>
     public double FirstLineMiddle { get; private set; }
@@ -243,13 +262,21 @@ public sealed partial class AnnotatedText : UserControl
     /// <summary>The control has the cursor for text everywhere, also in the empty space after a line.</summary>
     private void ShowCursor(object sender, PointerRoutedEventArgs args)
     {
-        // Controls inside the text that don't have a cursor of their own show this one, too. Selecting goes on outside of the text.
-        ShowCursor(isText: pressed is not null || (args.OriginalSource is null or RichTextBlock && IsText(args.GetCurrentPoint(block).Position)));
+        // Selecting goes on outside of the text. Controls inside the text that don't have a cursor of their own show this one, too.
+        var isSelecting = pressed is not null && !Selection.IsEmpty;
+        hovered = args.OriginalSource is null or RichTextBlock ? args.GetCurrentPoint(null).Position : null;
+        ShowCursor(isText: isSelecting || (hovered is not null && !IsOption && IsText(args.GetCurrentPoint(block).Position)));
+    }
+
+    /// <summary>WinUI doesn't report a movement when the page scrolls below the pointer.</summary>
+    private void OnMoved(FrameworkElement sender, EffectiveViewportChangedEventArgs args)
+    {
+        if (hovered is { } point && pressed is null && !IsOption) ShowCursor(isText: IsText(block.TransformToVisual(null).Inverse.TransformPoint(point)));
     }
 
     private void ShowCursor(bool isText)
     {
-        var next = isText ? Cursors.Text : Clicked is null ? Cursors.Arrow : Cursors.Hand;
+        var next = isText ? Cursors.Text : Cursors.Arrow;
         if (ReferenceEquals(next, cursor)) return;
         cursor = next;
         block.ShowCursor(next);
@@ -262,7 +289,8 @@ public sealed partial class AnnotatedText : UserControl
         var offset = Map.StoredOffset(block.GetPositionFromPoint(point).Offset);
         return new[] { offset, offset - 1 }.Any(index =>
         {
-            if (index < 0 || index >= Source.Length) return false;
+            // A blank to click has the pointer of a button, which should not change just above it. One to type in has the cursor for text itself.
+            if (index < 0 || index >= Source.Length || (Source.Text[index] == TextContent.BlankCharacter && inline[Source.Text.AsSpan(0, index).Count(TextContent.BlankCharacter)] is not (TextBox or ExamBlank))) return false;
             var letter = CharacterRect(index);
             return point.X >= letter.Left && point.X <= letter.Right && point.Y >= letter.Top - look.LineSpacing && point.Y <= letter.Bottom + look.LineSpacing;
         });

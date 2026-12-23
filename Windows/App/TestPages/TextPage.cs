@@ -89,6 +89,7 @@ public sealed partial class TextPage : UserControl, IAnnotationActions
         foreach (var option in Options) bank.Children.Add(Chip(option, look, drag));
         var clicks = 0;
         var clickable = new AnnotatedText(new TextContent("This text can be clicked like an option, and a part of it can be selected."), look, "option") { Annotations = this, Identifier = "page-option" };
+        clickable.IsOption = true;
         clickable.Clicked = () => log.Text = $"clicked {++clicks}";
         texts["option"] = clickable;
         bank.Children.Add(clickable);

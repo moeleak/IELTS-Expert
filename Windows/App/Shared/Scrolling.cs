@@ -2,6 +2,8 @@ using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 
 namespace IELTSExpert.Shared;
 
@@ -20,6 +22,17 @@ internal static class Scrolling
 
     /// <summary>Keeps a column with a largest width in the middle of a page. A ScrollViewer moves its own content twice as far to the right as it should.</summary>
     public static Grid Middle(UIElement column) => new() { Children = { column } };
+
+    /// <summary>The scroll bars of a loaded page. The bars of its contents don't count.</summary>
+    public static IEnumerable<ScrollBar> ScrollBars(this DependencyObject view)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(view); index++)
+        {
+            var child = VisualTreeHelper.GetChild(view, index);
+            if (child is ScrollBar bar) yield return bar;
+            else if (child is not ScrollContentPresenter) foreach (var inner in child.ScrollBars()) yield return inner;
+        }
+    }
 
     /// <summary>Where new pages will be scrolled to.</summary>
     private static readonly ConditionalWeakTable<ScrollViewer, object> Pending = [];

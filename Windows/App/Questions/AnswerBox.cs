@@ -57,6 +57,16 @@ public sealed partial class AnswerBox : TextBox
         });
     }
 
+    /// <summary>WinUI shows the cursor for text also above the scroll bar.</summary>
+    protected override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        if (GetTemplateChild("ContentElement") is ScrollViewer view) view.Loaded += (_, _) =>
+        {
+            foreach (var bar in view.ScrollBars()) bar.ShowCursor(Cursors.Arrow);
+        };
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         if (double.IsNaN(IdealWidth)) return base.MeasureOverride(availableSize);

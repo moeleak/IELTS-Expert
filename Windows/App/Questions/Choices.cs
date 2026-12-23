@@ -85,6 +85,7 @@ internal static class Choices
         var option = choice.Option;
         var letter = showsLetters && option.Text.Length > 0 && option.Text != option.Label ? option.Label : null;
         var text = context.Text(new TextContent(option.Text.Length == 0 ? option.Label : option.Text), choice.Anchor);
+        text.IsOption = true;
         var middle = above + text.FirstLineMiddle;
         var mark = new ExamMark(theme, isMultiple: choice.Group is null) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         mark.Margin = new Thickness(before, middle - mark.Height / 2, 0, 0);
@@ -151,6 +152,7 @@ internal static class Choices
         if (option.Text.Length > 0 && option.Text != option.Label)
         {
             text = context.Text(new TextContent(option.Text), choice.Anchor);
+            text.IsOption = !context.Session.IsReview;
             text.Margin = new Thickness(0, NativeMiddle - text.FirstLineMiddle, 0, 6);
             Grid.SetColumn(text, 2);
             row.Children.Add(text);
