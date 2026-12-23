@@ -17,6 +17,7 @@ Rules for everyone, human or agent, who changes this repository.
 
 ## Boundaries
 
+- Screenshots in `docs/images/` show made-up questions, never the real ones.
 - `data/` holds the original question data. It is read-only and must never be committed, and neither may question packs or anything else in `build/`.
 - Never put keys or tokens in the app or in `App/Config.xcconfig`.
 

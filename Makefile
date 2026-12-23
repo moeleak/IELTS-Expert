@@ -105,7 +105,8 @@ standard: app
 version:
 	@echo "$(VERSION)"
 
-# GitHub accepts files below 2 GiB. macOS opens a DMG that was split like this as usual, as long as its files are in the same folder.
+# GitHub accepts files below 2 GiB. macOS 26 and later open a DMG that was split like this as usual, as long as its files are in the same folder.
+# The Finder of macOS 15 can't, but hdiutil attach can.
 # The standard DMG is only added when the online pack has an address.
 release-files: offline $(if $(call config,PACK_BASE_URL),standard)
 	rm -rf build/release; mkdir -p build/release

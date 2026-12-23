@@ -1,71 +1,110 @@
+<div align="center">
+
+<img src="App/IELTSExpert/Resources/Assets.xcassets/AppIcon.appiconset/icon_256.png" width="128" alt="IELTS Expert 图标">
+
 # IELTS Expert
 
-macOS 上的雅思做题软件，题库存放在单个 `.ieltspack` 文件中。需要 macOS 15 或更高版本。
+**macOS 上的雅思练习与模考软件**
 
-- **练习**：听力、阅读、写作，自动保存，交卷后逐题看解析并定位原文
-- **训练**：精听（逐词高亮、单句循环、听写）、拼写、机经回忆
-- **考试**：全真模考，听力只播一遍，听力和阅读估算分数段
-- **记录**：历史、错题本
-- **语言**：简体中文和英文界面，默认跟随系统，可在设置中选择
+[![最新版本](https://img.shields.io/github/v/release/moeleak/IELTS-Expert?label=%E7%89%88%E6%9C%AC)](https://github.com/moeleak/IELTS-Expert/releases/latest)
+![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?logo=apple)
+[![测试](https://github.com/moeleak/IELTS-Expert/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/moeleak/IELTS-Expert/actions/workflows/build.yml)
 
-## 两个版本
+[**下载**](https://github.com/moeleak/IELTS-Expert/releases/latest) · [更新日志](CHANGELOG.md) · [开发文档](docs/DEVELOPMENT.md)
 
-| | 普通版 | 离线版 |
-|---|---|---|
-| 安装包 | 只含程序 | 约 3.4 GB，内置完整题库 |
-| 题库 | 可选择本地的 `.ieltspack` 文件，或使用在线题库：按需下载，也可一次下载全部 | 固定使用内置题库，不能更换 |
-| 题库更新 | 在线题库在 App 内更新 | 随 App 更新 |
-| 发布位置 | GitHub Release | 存储桶 |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/reading-native-dark.png">
+  <img src="docs/images/reading-native.png" alt="阅读练习：左侧文章，右侧题目，文章中有高亮和笔记">
+</picture>
 
-两个版本是同一份程序：App 内有题库包时按离线版运行，否则按普通版运行。在线题库的地址写在 App 里，用户不能修改。做题记录保存在 `~/Library/Application Support/IELTSExpert`，互相替换安装不会丢失。
+</div>
 
-## 目录
+听力、阅读、写作的练习、精听、错题和全真模考都在一个原生 Mac App 里。离线版内置完整题库，不联网也能用：
 
-```
-data/    原始题库，只读，不进仓库
-Pack/    .ieltspack 格式、解析器和打包工具（见 Pack/FORMAT.md）
-App/     macOS App
-build/   所有产物，可随时删除
-```
+| 听力 | 阅读 | 写作 | 拼写 | 机经回忆 |
+|:---:|:---:|:---:|:---:|:---:|
+| 340 套 | 279 套 | 376 题 | 73 套 | 121 篇 |
 
-## 构建
+## 功能
 
-| 命令 | 作用 | 需要 |
-|---|---|---|
-| `make pack` | 由 `data/` 生成题库包和 `latest.json` | Swift 6，Linux 或 Mac |
-| `make sample` | 生成自编内容的小样例包，没有 `data/` 时用于开发和测试 | Swift 6，Linux 或 Mac |
-| `make test` | 运行测试；在 Mac 上包含 App 单元测试和界面测试 | Mac 部分需要 Xcode 26 和已登录的桌面 |
-| `make offline` | 生成离线版 DMG | Mac、Xcode 26、`build/` 中的题库包 |
-| `make standard` | 生成普通版 DMG；没有设置存储桶地址时，只能打开本地题库包 | Mac、Xcode 26 |
-| `make release` | 生成普通版 DMG，并创建 GitHub Release 草稿 | 推送版本标签时由 GitHub Actions 自动运行 |
+### 仿照机考的做题界面
 
-### Nix 开发环境
+布局、配色和操作方式仿照雅思机考：底部题号导航、可拖动的分栏、Note / Highlight、笔记面板、三种配色和三档文字大小。喜欢 Mac 风格的话，也可以在设置里换成 macOS 原生界面。
 
-装了 Nix（启用 flakes）的机器可以运行 `nix develop` 进入开发环境；用 direnv 的话，运行一次 `direnv allow`，之后进入目录时自动启用。
+<img src="docs/images/reading-computer.png" alt="机考界面的阅读题，右侧是笔记面板">
 
-Nix 提供 make、Python 和 gh，版本由 `flake.lock` 固定。Apple 的许可不允许由 Nix 提供 Xcode，所以 Mac 上要先从 App Store 安装 Xcode 并打开一次；环境会自动找到它，不需要运行 `xcode-select`。Linux 上还需要自行安装 Swift 6。
+| 听力 | 写作 |
+|:---:|:---:|
+| <img src="docs/images/listening-computer.png" alt="机考界面的听力填表题"> | <img src="docs/images/writing-computer.png" alt="机考界面的写作 Task 1"> |
 
-界面测试（`make test-ui`）会控制鼠标和键盘，运行时不要使用这台 Mac。开发版和正式版的标识与数据目录不同，测试不会影响已安装的 App、做题记录和设置。
+### 逐题复盘
 
-没有 Xcode 的 Mac 也能打包：从 GitHub Actions 下载 `IELTS-Expert-app` 并解压，再运行 `make offline APP="<路径>/IELTS Expert.app"`。
+交卷后马上看到对错和解析。点“定位原文”，文章会标出答案所在的句子；听力则直接从那一句开始播放。
 
-每次推送到 `main`，GitHub Actions 都会编译并运行全部测试。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/review-dark.png">
+  <img src="docs/images/review.png" alt="复盘：原文定位、对错标记和解析">
+</picture>
 
-存储桶地址和 GitHub 仓库名在 `App/Config.xcconfig` 中设置，两者都会写入 App，不要在其中放任何密钥。
+### 精听与模考
 
-## 参与开发
+| 精听 | 全真模考 |
+|:---:|:---:|
+| <img src="docs/images/intensive.png" alt="精听：逐句列表和逐词高亮"> | <img src="docs/images/mock.png" alt="全真模考：选择或随机抽取试卷"> |
+| 逐词高亮、单句循环、变速和听写，点任意单词从那里开始播放 | 随机抽题或自己选卷，统一计时；听力只播一遍，听力和阅读交卷后估算分数 |
 
-提交说明、代码注释和界面文字的约定见 [AGENTS.md](AGENTS.md)。
+### 题库与记录
 
-## 发布
+按题型、Part 和完成状态筛选，搜索中英文标题。做题进度自动保存，随时可以继续；错题自动进入错题本，做对后移出。
 
-1. 在 `App/Config.xcconfig` 中修改 `MARKETING_VERSION`，并在 `CHANGELOG.md` 中写好同名小节。
-2. 题库有变化时运行 `make pack`。
-3. 推送标签 `v<版本>`。GitHub Actions 会生成普通版 DMG 并创建 Release 草稿。
-4. 在有题库包的 Mac 上运行 `make offline`。
-5. 向存储桶上传题库包和离线版 DMG，**最后**上传 `latest.json`。已有文件不要覆盖。
-6. 在 GitHub 检查草稿，然后正式发布。用户的 App 会在 24 小时内检测到新版本。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/library-dark.png">
+  <img src="docs/images/library.png" alt="题库列表，显示题型、平均正确率和完成状态">
+</picture>
 
-存储桶需要公开可读、支持 HTTPS 和 Range 请求；`latest.json` 建议设置 `Cache-Control: no-cache`。
+还有拼写训练、机经回忆、写作草稿与历史版本、深色模式，以及简体中文和英文界面。
 
-App 使用 ad-hoc 签名，用户首次打开时需要在“系统设置 → 隐私与安全性”中允许，说明已放在 DMG 里。
+## 安装
+
+需要 macOS 15 或更高版本，支持 Apple 芯片和 Intel。
+
+1. 在[下载页](https://github.com/moeleak/IELTS-Expert/releases/latest)下载离线版的**两个**文件，放在同一个文件夹，不要改名：
+   - `IELTS-Expert-Offline-<版本>.dmg`
+   - `IELTS-Expert-Offline-<版本>.002.dmgpart`
+2. 双击 `.dmg` 文件，把 IELTS Expert 拖入“应用程序”。另一个文件会自动读取，不用打开。
+3. 首次打开会被 macOS 拦截，因为软件没有 Apple 开发者签名。到“系统设置 → 隐私与安全性”，在“安全性”中点“仍要打开”。
+
+> **macOS 15 用户**：双击分成两个文件的 `.dmg` 会提示“无法打开”，这是系统的限制，macOS 26 及更高版本没有这个问题。请打开“终端”，运行下面的命令（按实际位置和版本修改路径），再从 Finder 边栏打开 IELTS Expert 磁盘：
+>
+> ```sh
+> hdiutil attach ~/Downloads/IELTS-Expert-Offline-1.0.0.dmg
+> ```
+
+更新时用新版本替换旧版本即可，做题记录会保留。App 每天检查一次新版本，可以在设置中关闭。
+
+## 快捷键
+
+| 快捷键 | 作用 |
+|---|---|
+| <kbd>⌘</kbd> <kbd>[</kbd> / <kbd>⌘</kbd> <kbd>]</kbd> | 上一题 / 下一题 |
+| <kbd>⌘</kbd> <kbd>D</kbd> | 标记当前题 |
+| <kbd>⌘</kbd> <kbd>P</kbd> | 播放 / 暂停 |
+| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>←</kbd> / <kbd>→</kbd> | 后退 / 前进 5 秒 |
+| <kbd>⌘</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | 精听：上一句 / 下一句 |
+| <kbd>⌘</kbd> <kbd>R</kbd> | 精听：重听本句 |
+| <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd> | 放大 / 缩小 / 还原文字 |
+| <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>S</kbd> | 显示 / 隐藏边栏 |
+
+## 隐私
+
+做题记录、笔记和作文只保存在这台 Mac 的 `~/Library/Application Support/IELTSExpert`，不会上传。离线版只在检查更新时访问 GitHub。
+
+## 开发
+
+App 用 Swift 6 和 SwiftUI 编写，没有第三方依赖。题库使用自定义的单文件格式 [`.ieltspack`](Pack/FORMAT.md)，解析器和打包工具可以在 Linux 和 macOS 上运行。
+
+构建、测试和发布的方法见[开发文档](docs/DEVELOPMENT.md)，提交代码前请先看 [AGENTS.md](AGENTS.md)。
+
+---
+
+<sub>截图中的题目和记录是为演示自编的。IELTS 是其所有者的注册商标；本软件是独立项目，与 IELTS 官方没有关联。估算分数仅供参考。</sub>
