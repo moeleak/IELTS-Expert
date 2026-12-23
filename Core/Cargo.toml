@@ -1,5 +1,5 @@
 [workspace]
-members = ["bindgen", "ielts-core"]
+members = ["bindgen", "ielts-core", "ieltspack"]
 default-members = ["ielts-core"]
 resolver = "3"
 
