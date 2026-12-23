@@ -24,6 +24,8 @@ internal sealed class ExamPopover : IClosable
     /// <summary>Between the line of text and the box; the arrow is inside this space.</summary>
     private const double Gap = 8;
     private const double Arrow = 5.5;
+    /// <summary>The popup has a window of its own, which cuts off everything outside of its content. With the shadow, this window begins right below the text.</summary>
+    private const double ArrowRoom = 6;
 
     private readonly Popup popup;
     private readonly Grid box;
@@ -33,6 +35,7 @@ internal sealed class ExamPopover : IClosable
     private readonly Rect line;
     private readonly PointerEventHandler closeOnPress;
     private readonly KeyEventHandler closeOnEscape;
+    private readonly bool isFullScreen;
     private Size windowSize;
     private Point? shown;
 
@@ -43,12 +46,13 @@ internal sealed class ExamPopover : IClosable
         this.line = line;
         root = text.XamlRoot.Content;
         windowSize = text.XamlRoot.Size;
+        isFullScreen = AppWindow.GetFromWindowId(text.XamlRoot.ContentIslandEnvironment.AppWindowId).Presenter.Kind == AppWindowPresenterKind.FullScreen;
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(1) };
         foreach (var action in actions) row.Children.Add(Button(action, theme));
         outline = new Path { Fill = theme[color => color.Background], Stroke = theme[color => color.PopoverFrame], StrokeThickness = 1 };
         // The canvas keeps the arrow out of the layout. Otherwise the box would grow by it with every frame.
-        box = new Grid { Children = { new Canvas { Children = { outline } }, row }, RequestedTheme = theme.ElementTheme };
+        box = new Grid { Children = { new Canvas { Children = { outline } }, row }, Padding = new Thickness(0, ArrowRoom, 0, 0), RequestedTheme = theme.ElementTheme };
         AutomationProperties.SetAutomationId(box, "annotation-popover");
         AutomationProperties.SetName(box, "Annotations");
         popup = new Popup { Child = box, XamlRoot = text.XamlRoot, IsLightDismissEnabled = false, ShouldConstrainToRootBounds = false };
@@ -99,7 +103,7 @@ internal sealed class ExamPopover : IClosable
     private void Place()
     {
         var target = text.TransformToVisual(null).TransformBounds(line);
-        var size = box.DesiredSize;
+        var size = new Size(box.DesiredSize.Width, box.DesiredSize.Height - ArrowRoom);
         var middle = target.X + target.Width / 2;
         var x = Math.Round(Math.Max(4, Math.Min(middle - size.Width / 2, windowSize.Width - 4 - size.Width)));
         // At the bottom of the window it reaches out of it, but not out of the screen.
@@ -108,15 +112,16 @@ internal sealed class ExamPopover : IClosable
         if (place == shown) return;
         shown = place;
         popup.HorizontalOffset = place.X;
-        popup.VerticalOffset = place.Y;
+        popup.VerticalOffset = place.Y - ArrowRoom;
         outline.Data = Outline(size, Math.Clamp(middle - x, Arrow + 4, size.Width - Arrow - 4));
     }
 
-    /// <summary>Where the screen ends above the taskbar, in the coordinates of the window.</summary>
+    /// <summary>Where the screen ends, in the coordinates of the window. Only a window in full screen covers the taskbar.</summary>
     private double ScreenBottom(Rect target)
     {
         var corner = text.XamlRoot.CoordinateConverter.ConvertLocalToScreen(new Point(target.X, target.Bottom));
-        var area = DisplayArea.GetFromPoint(corner, DisplayAreaFallback.Nearest).WorkArea;
+        var display = DisplayArea.GetFromPoint(corner, DisplayAreaFallback.Nearest);
+        var area = isFullScreen ? display.OuterBounds : display.WorkArea;
         return target.Bottom + (area.Y + area.Height - corner.Y) / text.XamlRoot.RasterizationScale;
     }
 
