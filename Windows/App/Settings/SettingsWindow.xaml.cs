@@ -10,6 +10,7 @@ namespace IELTSExpert.Settings;
 public enum SettingsPage
 {
     General,
+    Appearance,
     QuestionPack,
 }
 
@@ -32,6 +33,7 @@ public sealed partial class SettingsWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.IsMaximizable = false;
         WindowPlacement.Restore(this, null, Width, Height);
         Add(SettingsPage.General, L.T("General"), "\uE713");
+        Add(SettingsPage.Appearance, L.T("Appearance"), "\uE790");
         Add(SettingsPage.QuestionPack, L.T("Question Pack"), "\uE7B8");
         Show(SettingsPage.General);
     }
@@ -50,6 +52,7 @@ public sealed partial class SettingsWindow : Window
         if (args.SelectedItem is not NavigationViewItem { Tag: SettingsPage page }) return;
         Navigation.Content = page switch
         {
+            SettingsPage.Appearance => new AppearanceSettings(model.Settings),
             SettingsPage.QuestionPack => new PackSettings(model, AppWindow.Id),
             _ => new GeneralSettings(model),
         };
