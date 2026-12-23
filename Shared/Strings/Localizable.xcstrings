@@ -1593,6 +1593,16 @@
         }
       }
     },
+    "macOS couldn’t start the playback." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 无法开始播放。"
+          }
+        }
+      }
+    },
     "Make Text Bigger" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2763,6 +2773,16 @@
         }
       }
     },
+    "The app closed unexpectedly while reading them." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取时 App 意外退出。"
+          }
+        }
+      }
+    },
     "The image format isn’t recognised" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2809,6 +2829,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "录音已结束，请检查答案"
+          }
+        }
+      }
+    },
+    "The recording is damaged." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录音已损坏。"
           }
         }
       }
@@ -3177,6 +3207,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的答案：%@"
+          }
+        }
+      }
+    },
+    "Your earlier records couldn’t be taken over: %@\nThe app will try again the next time it starts. The records are still in %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导入旧版本的做题记录：%@\nApp 会在下次启动时重试，旧记录仍保存在 %@。"
           }
         }
       }

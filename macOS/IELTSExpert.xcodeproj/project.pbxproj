@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* IELTSPackKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* IELTSPackKit */; };
 		A10000000000000000000004 /* IELTSPackKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000005 /* IELTSPackKit */; };
+		A10000000000000000000006 /* IELTSCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000007 /* IELTSCore */; };
+		A10000000000000000000008 /* IELTSCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000009 /* IELTSCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,6 +51,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* IELTSPackKit in Frameworks */,
+				A10000000000000000000006 /* IELTSCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -64,6 +67,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000004 /* IELTSPackKit in Frameworks */,
+				A10000000000000000000008 /* IELTSCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -115,6 +119,7 @@
 			name = IELTSExpert;
 			packageProductDependencies = (
 				A10000000000000000000002 /* IELTSPackKit */,
+				A10000000000000000000007 /* IELTSCore */,
 			);
 			productName = IELTSExpert;
 			productReference = A10000000000000000000020 /* IELTS Expert.app */;
@@ -160,6 +165,7 @@
 			name = IELTSExpertUITests;
 			packageProductDependencies = (
 				A10000000000000000000005 /* IELTSPackKit */,
+				A10000000000000000000009 /* IELTSCore */,
 			);
 			productName = IELTSExpertUITests;
 			productReference = A10000000000000000000022 /* IELTSExpertUITests.xctest */;
@@ -195,6 +201,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A10000000000000000000003 /* XCLocalSwiftPackageReference "../Pack" */,
+				A1000000000000000000000A /* XCLocalSwiftPackageReference "Core" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000051 /* Products */;
@@ -459,6 +466,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Pack;
 		};
+		A1000000000000000000000A /* XCLocalSwiftPackageReference "Core" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Core;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -469,6 +480,14 @@
 		A10000000000000000000005 /* IELTSPackKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = IELTSPackKit;
+		};
+		A10000000000000000000007 /* IELTSCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = IELTSCore;
+		};
+		A10000000000000000000009 /* IELTSCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = IELTSCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

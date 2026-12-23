@@ -212,6 +212,15 @@ impl LibraryContent {
     }
 }
 
+/// Opens a question pack on this computer by itself, without the settings and downloads of a library. The UI tests read the answers from it.
+#[uniffi::export]
+pub async fn open_content(file: String) -> Result<Arc<LibraryContent>, PackError> {
+    ffi::call(None, async move {
+        LibraryContent::open(PackReader::open_file(file).await?).await
+    })
+    .await
+}
+
 /// The content for an exercise. Drop it at the end of the exercise.
 #[derive(uniffi::Object)]
 pub struct ContentLease(Arc<LibraryContent>);
@@ -282,6 +291,16 @@ mod tests {
         assert_eq!(data, sound(10));
         let missing = PackError::EntryNotFound("recall/c1.json".into());
         assert_eq!(content().recall("c1".into(), None).await, Err(missing));
+    }
+
+    #[tokio::test]
+    async fn a_file_opens_without_a_library() {
+        let (directory, _content) = open().await;
+        let path = |name: &str| directory.path().join(name).to_str().unwrap().to_owned();
+        let content = open_content(path("a.ieltspack")).await.unwrap();
+        assert_eq!(content.pack_id(), PACK_ID);
+        assert_eq!(content.exam("r1".into(), None).await.unwrap().id, "r1");
+        assert!(open_content(path("missing.ieltspack")).await.is_err());
     }
 
     #[tokio::test]
