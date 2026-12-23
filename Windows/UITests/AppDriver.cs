@@ -167,6 +167,13 @@ public sealed class AppDriver : IDisposable
     /// <summary>Waits until something is true.</summary>
     public void WaitUntil(Func<bool> isTrue, [CallerArgumentExpression(nameof(isTrue))] string message = "") => Wait(() => isTrue() ? "" : null, $"never true: {message}");
 
+    /// <summary>Waits until nothing of an element is cut off by the sides of the window, for example after a pane has opened.</summary>
+    public void AssertInside(string id)
+    {
+        var (window, element) = (Window.BoundingRectangle, Rectangle.Empty);
+        Wait(() => !(element = Find(id).BoundingRectangle).IsEmpty && element.Left >= window.Left && element.Right <= window.Right ? id : null, () => $"{id} {element} isn't inside the window {window}");
+    }
+
     // MARK: Mouse and keyboard
 
     public void Click(string id) => Click(Find(id).BoundingRectangle.Center());

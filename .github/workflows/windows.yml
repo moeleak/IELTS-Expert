@@ -115,10 +115,21 @@ jobs:
           path: build/windows/Release
 
   ui:
-    name: UI tests
+    name: UI tests (${{ matrix.group }})
     needs: [app, sample]
     runs-on: windows-2025
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: practice
+            filter: FullyQualifiedName~PracticeTests
+          - group: modules
+            filter: FullyQualifiedName~ModuleTests|FullyQualifiedName~IntensiveTests
+          # Everything else, so that no test is forgotten.
+          - group: shell
+            filter: FullyQualifiedName!~PracticeTests&FullyQualifiedName!~ModuleTests&FullyQualifiedName!~IntensiveTests
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -136,7 +147,7 @@ jobs:
           New-Item $key -Force | Out-Null
           New-ItemProperty $key DumpFolder -Value (New-Item -ItemType Directory -Force ../build/screenshots).FullName -PropertyType ExpandString | Out-Null
           New-ItemProperty $key DumpType -Value 1 -PropertyType DWord | Out-Null
-      - run: dotnet run --project UITests -- --output Detailed --report-trx --results-directory ../build/screenshots
+      - run: dotnet run --project UITests -- --filter '${{ matrix.filter }}' --output Detailed --report-trx --results-directory ../build/screenshots
         env:
           APP_PATH: ${{ github.workspace }}\build\app\IELTSExpert.exe
           PACK_PATH: ${{ github.workspace }}\build\sample\sample.ieltspack
@@ -147,7 +158,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: windows-screenshots
+          name: windows-screenshots-${{ matrix.group }}
           path: build/screenshots
 
   installer:

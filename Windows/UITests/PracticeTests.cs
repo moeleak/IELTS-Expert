@@ -145,7 +145,7 @@ public class PracticeTests
             app.WaitForText("score", $"{total - 1} / {total}");
             app.WaitForStatus($"number-{wrong}", "Incorrect");
             app.WaitForStatus($"number-{questions[0].Number}", "Correct");
-            foreach (var id in new[] { evidence, "questions", "explanations", $"number-{wrong}" }) AssertInside(app, id);
+            foreach (var id in new[] { evidence, "questions", "explanations", $"number-{wrong}" }) app.AssertInside(id);
             app.Screenshot($"{subject}-review");
 
             app.Click($"number-{wrong}");
@@ -213,13 +213,6 @@ public class PracticeTests
         app.Click("retake");
         app.WaitForStatus($"number-{number}", "Unanswered");
         Assert.IsFalse(app.Has("score"));
-    }
-
-    /// <summary>Opening a pane at the side must not push anything over the edges of the window.</summary>
-    private static void AssertInside(AppDriver app, string id)
-    {
-        var (window, element) = (app.Window.BoundingRectangle, Rectangle.Empty);
-        app.WaitUntil(() => !(element = app.Find(id).BoundingRectangle).IsEmpty && element.Left >= window.Left && element.Right <= window.Right, $"{id} is inside the window");
     }
 
     // MARK: Matching
