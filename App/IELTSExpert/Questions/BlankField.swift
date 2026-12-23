@@ -13,7 +13,7 @@ struct BlankField: View {
     }
 
     private var field: some View {
-        TextField("\(number)", text: Binding(get: { session.responses[number] ?? "" }, set: { session.respond(number, $0) }))
+        TextField("\(number)", text: Binding(get: { session.responses[number] ?? "" }, set: { session.type($0, in: number, hasCursor: isFocused) }))
             .textFieldStyle(.plain)
             .multilineTextAlignment(.center)
             .autocorrectionDisabled()
@@ -26,7 +26,7 @@ struct BlankField: View {
                 RoundedRectangle(cornerRadius: 6)
                     .strokeBorder(isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: isFocused ? 2 : 1)
             }
-            .onSubmit { session.move(by: 1) }
+            .onSubmit { session.move(by: 1, from: number) }
             .onChange(of: isFocused) { if isFocused { session.current = number } }
             .onChange(of: session.focusRequest) { _, request in if request.number == number { isFocused = true } }
             .accessibilityLabel("Question \(number)")

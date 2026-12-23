@@ -163,6 +163,7 @@ private struct PartNavigation: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Question \(marker.label)")
                 .accessibilityValue(AnswerState.text(isAnswered: isAnswered, isFlagged: isFlagged))
+                .accessibilityAddTraits(isCurrent ? .isSelected : [])
                 .accessibilityIdentifier("number-\(marker.id)")
             }
         }

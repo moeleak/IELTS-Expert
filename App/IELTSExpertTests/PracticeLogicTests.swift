@@ -109,6 +109,27 @@ import Testing
         #expect(session.chosenLabels(in: group) == ["B", "D"], "answers are final after submitting")
     }
 
+    @Test func currentQuestionFollowsTheCursor() {
+        let session = ExamSession(units: [unit("u", [matchingGroup(reusable: false), multiGroup])])
+        session.type("one", in: 1, hasCursor: true)
+        // Tab: the next field takes the cursor, then the previous one writes its text again.
+        session.current = 2
+        session.type("one", in: 1, hasCursor: false)
+        #expect(session.current == 2 && session.responses == [1: "one"])
+        // The previous field finishes the text of an input method only when it loses the cursor.
+        session.type("ones", in: 1, hasCursor: false)
+        #expect(session.current == 2 && session.responses == [1: "ones"])
+        // Unchanged text doesn't take the current question away from one without a field.
+        session.current = 3
+        session.type("ones", in: 1, hasCursor: true)
+        #expect(session.current == 3)
+        session.type("", in: 1, hasCursor: true)
+        #expect(session.current == 1 && session.responses.isEmpty)
+        session.current = 3
+        session.move(by: 1, from: 1)
+        #expect(session.current == 2)
+    }
+
     @Test func navigationCrossesUnits() {
         let session = ExamSession(units: [unit("a", [matchingGroup(reusable: false)]), unit("b", [multiGroup])])
         session.go(to: 2)

@@ -287,6 +287,7 @@ private struct NumberButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Question \(number)")
         .accessibilityValue(state(isAnswered: isAnswered, isFlagged: isFlagged))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityIdentifier("number-\(number)")
     }
 

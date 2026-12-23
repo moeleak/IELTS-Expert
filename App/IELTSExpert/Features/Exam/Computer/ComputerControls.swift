@@ -88,8 +88,8 @@ struct ExamBlank: View {
 
     var body: some View {
         if let theme {
-            let response = session.responses[number] ?? ""
-            TextField("", text: Binding(get: { response }, set: { session.respond(number, $0) }))
+            // Read the answer from the session, not from the last update of this view: the field asks for it again when Return is pressed.
+            TextField("", text: Binding(get: { session.responses[number] ?? "" }, set: { session.type($0, in: number, hasCursor: isFocused) }))
                 .textFieldStyle(.plain)
                 .font(theme.font())
                 .autocorrectionDisabled()
@@ -97,12 +97,12 @@ struct ExamBlank: View {
                 .padding(.horizontal, 8)
                 .frame(width: 140 * theme.scale, height: 24 * theme.scale)
                 .background(theme[\.background], in: .rect(cornerRadius: 3))
-                .overlay { if response.isEmpty { Text("\(number)").font(theme.font(weight: .bold)).allowsHitTesting(false).accessibilityHidden(true) } }
+                .overlay { if session.responses[number] == nil { Text("\(number)").font(theme.font(weight: .bold)).allowsHitTesting(false).accessibilityHidden(true) } }
                 .overlay {
                     RoundedRectangle(cornerRadius: 3)
                         .strokeBorder(session.current == number ? theme[\.accent] : theme[\.control], lineWidth: session.current == number ? 2 : 1)
                 }
-                .onSubmit { session.move(by: 1) }
+                .onSubmit { session.move(by: 1, from: number) }
                 .onChange(of: isFocused) { if isFocused { session.current = number } }
                 .onChange(of: session.focusRequest) { _, request in if request.number == number { isFocused = true } }
                 .accessibilityLabel("Question \(number)")

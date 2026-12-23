@@ -61,6 +61,20 @@ final class ExamSession {
     func respond(_ number: Int, _ answer: String?) {
         guard !isReview else { return }
         current = number
+        store(answer, for: number)
+    }
+
+    /// For the text fields of blanks.
+    ///
+    /// SwiftUI writes the text again whenever a field gains or loses the cursor, for the previous field even after the next one has become current.
+    /// So ignore text that didn't change, and leave the current question alone when the cursor is elsewhere.
+    func type(_ text: String, in number: Int, hasCursor: Bool) {
+        guard !isReview, text != responses[number] ?? "" else { return }
+        if hasCursor { current = number }
+        store(text, for: number)
+    }
+
+    private func store(_ answer: String?, for number: Int) {
         if let answer, !answer.isEmpty { responses[number] = answer } else { responses[number] = nil }
     }
 
@@ -117,8 +131,12 @@ final class ExamSession {
     }
 
     func move(by offset: Int) {
+        if let current { move(by: offset, from: current) }
+    }
+
+    func move(by offset: Int, from number: Int) {
         let numbers = numbers
-        guard let current, let index = numbers.firstIndex(of: current), numbers.indices.contains(index + offset) else { return }
+        guard let index = numbers.firstIndex(of: number), numbers.indices.contains(index + offset) else { return }
         go(to: numbers[index + offset])
     }
 
