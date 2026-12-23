@@ -16,7 +16,7 @@ final class UpdateModel {
     struct AppUpdate: Equatable, Identifiable {
         var version: String
         var notes: String
-        /// The DMG matching the current edition, offline or standard.
+        /// The DMG of the standard edition. For the offline edition, whose DMG has several files, the page of the release.
         var installer: URL
         var id: String { version }
     }
@@ -111,7 +111,7 @@ final class UpdateModel {
         guard let release = try? JSONDecoder().decode(AppRelease.self, from: data) else { throw UpdateError.invalidResponse }
         guard release.isNewer(than: configuration.appVersion), let version = SemanticVersion(release.tag) else { return nil }
         let installer = configuration.isOfflineEdition
-            ? configuration.packBaseURL.flatMap { release.offlineInstaller(in: $0) }
+            ? release.offlinePage(repository: repository)
             : release.standardInstaller(repository: repository)
         guard let installer else { throw UpdateError.missingInstaller(version.description) }
         return AppUpdate(version: version.description, notes: release.notes ?? "", installer: installer)

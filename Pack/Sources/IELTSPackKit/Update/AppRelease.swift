@@ -39,8 +39,9 @@ public struct AppRelease: Decodable, Hashable, Sendable {
         }?.downloadURL
     }
 
-    /// The offline DMG exceeds GitHub's limit of 2 GiB per file and is stored in the bucket.
-    public func offlineInstaller(in base: URL) -> URL? {
-        SemanticVersion(tag).map { base.appendingPathComponent("IELTS-Expert-Offline-\($0).dmg") }
+    /// The offline DMG exceeds GitHub's limit of 2 GiB per file and consists of several files, so this is the page that lists them.
+    public func offlinePage(repository: String) -> URL? {
+        guard let version = SemanticVersion(tag), assets.contains(where: { $0.name == "IELTS-Expert-Offline-\(version).dmg" }) else { return nil }
+        return URL(string: "https://github.com/\(repository)/releases/tag/\(tag)")
     }
 }

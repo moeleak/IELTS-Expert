@@ -62,7 +62,15 @@ private struct UpdateDetails: View {
                         ScrollView { Text(notes(update.notes)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
                             .frame(maxHeight: 220)
                     }
-                    Text("The installer is downloaded in your browser. Drag the new version into Applications to replace this one. Your records are kept.").font(.caption).foregroundStyle(.secondary)
+                    Group {
+                        if AppConfiguration.isOfflineEdition {
+                            Text("The download page opens in your browser. Put all files of the offline edition into one folder and open the one that ends in .dmg. Then drag the new version into Applications to replace this one. Your records are kept.")
+                        } else {
+                            Text("The installer is downloaded in your browser. Drag the new version into Applications to replace this one. Your records are kept.")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     HStack {
                         Button("Skip This Version") {
                             updates.skip(update)

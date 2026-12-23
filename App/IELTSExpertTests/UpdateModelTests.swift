@@ -25,7 +25,8 @@ private struct StubFetcher: HTTPFetching {
         let version = tag.trimmingPrefix("v")
         return """
         {"tag_name":"\(tag)","body":"Release notes","draft":\(draft),"prerelease":\(prerelease),"assets":[
-          {"name":"IELTS-Expert-\(version).dmg","size":10,"browser_download_url":"https://github.com/\(repository)/releases/download/\(tag)/IELTS-Expert-\(version).dmg"}]}
+          {"name":"IELTS-Expert-\(version).dmg","size":10,"browser_download_url":"https://github.com/\(repository)/releases/download/\(tag)/IELTS-Expert-\(version).dmg"},
+          {"name":"IELTS-Expert-Offline-\(version).dmg","size":10,"browser_download_url":"https://github.com/\(repository)/releases/download/\(tag)/IELTS-Expert-Offline-\(version).dmg"}]}
         """
     }
 
@@ -70,7 +71,7 @@ private struct StubFetcher: HTTPFetching {
 
         let offline = model(offline: true, github: .success(release("v2.0.0")))
         _ = await offline.checkManually(installedPack: "2026.12.22")
-        #expect(offline.appUpdate?.installer.absoluteString == "https://bucket.example.com/ielts/IELTS-Expert-Offline-2.0.0.dmg")
+        #expect(offline.appUpdate?.installer.absoluteString == "https://github.com/owner/repo/releases/tag/v2.0.0")
     }
 
     @Test func installerFromAnotherRepositoryIsRejected() async {

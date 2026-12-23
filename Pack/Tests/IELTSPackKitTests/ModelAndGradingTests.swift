@@ -91,10 +91,11 @@ import Testing
         #expect(release("x").supports(appVersion: "1.10") && !release("x").supports(appVersion: "1.1.9"))
     }
 
-    private func appRelease(tag: String = "v1.10.0", draft: Bool = false, prerelease: Bool = false, url: String = "https://github.com/me/ielts/releases/download/v1.10.0/IELTS-Expert-1.10.0.dmg") throws -> AppRelease {
+    private func appRelease(tag: String = "v1.10.0", draft: Bool = false, prerelease: Bool = false, url: String = "https://github.com/me/ielts/releases/download/v1.10.0/IELTS-Expert-1.10.0.dmg", offline: String = "IELTS-Expert-Offline-1.10.0.dmg") throws -> AppRelease {
         try JSONDecoder().decode(AppRelease.self, from: Data("""
             {"tag_name":"\(tag)","body":"Notes","draft":\(draft),"prerelease":\(prerelease),"extra":1,
-             "assets":[{"name":"IELTS-Expert-1.10.0.dmg","browser_download_url":"\(url)","size":5}]}
+             "assets":[{"name":"IELTS-Expert-1.10.0.dmg","browser_download_url":"\(url)","size":5},
+                       {"name":"\(offline)","browser_download_url":"https://github.com/me/ielts/releases/download/v1.10.0/\(offline)","size":5}]}
             """.utf8))
     }
 
@@ -107,6 +108,7 @@ import Testing
         #expect(release.standardInstaller(repository: "other/ielts") == nil)
         #expect(try appRelease(url: "http://github.com/me/ielts/releases/download/a.dmg").standardInstaller(repository: "me/ielts") == nil)
         #expect(try appRelease(url: "https://evil.com/me/ielts/releases/download/a.dmg").standardInstaller(repository: "me/ielts") == nil)
-        #expect(release.offlineInstaller(in: URL(string: "https://b.example.com/x/")!)?.absoluteString == "https://b.example.com/x/IELTS-Expert-Offline-1.10.0.dmg")
+        #expect(release.offlinePage(repository: "me/ielts")?.absoluteString == "https://github.com/me/ielts/releases/tag/v1.10.0")
+        #expect(try appRelease(offline: "IELTS-Expert-Offline-1.9.0.dmg").offlinePage(repository: "me/ielts") == nil)
     }
 }

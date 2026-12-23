@@ -2715,6 +2715,16 @@
         }
       }
     },
+    "The download page opens in your browser. Put all files of the offline edition into one folder and open the one that ends in .dmg. Then drag the new version into Applications to replace this one. Your records are kept." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将在浏览器中打开下载页。请把离线版的所有文件下载到同一个文件夹，打开其中的 .dmg 文件，再把新版本拖入“应用程序”替换即可，做题记录会保留。"
+          }
+        }
+      }
+    },
     "The installer is downloaded in your browser. Drag the new version into Applications to replace this one. Your records are kept." : {
       "localizations" : {
         "zh-Hans" : {
