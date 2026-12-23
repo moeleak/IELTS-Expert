@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import IELTSPackKit
 import XCTest
 
@@ -124,6 +125,64 @@ final class PracticeFlowTests: XCTestCase {
         reopen()
         XCTAssert(element("submit").waitForExistence(timeout: 5))
         XCTAssertEqual(element("number-\(wrong)").value as? String, "Answered")
+    }
+
+    /// The space bar plays and pauses the recording of a review, whatever was clicked last, but still writes spaces.
+    func testSpacePlaysTheRecordingInAReview() throws {
+        try XCTSkipUnless(hasSoundOutput, "This Mac has no sound output")
+        let unit = try unit(.listening) { $0.groups.contains { $0.kind == .completion } }
+        let number = try XCTUnwrap(unit.groups.first { $0.kind == .completion }).questions[0].number
+        open(unit, in: "sidebar-listening")
+        func assertPlaying(_ expected: Bool, _ message: String, line: UInt = #line) {
+            let state = NSPredicate(format: "label == %@", expected ? "Pause" : "Play")
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: state, object: element("play-pause"))], timeout: 5), .completed, message, line: line)
+        }
+        func space(after action: String, plays expected: Bool, line: UInt = #line) {
+            window.typeKey(.space, modifierFlags: [])
+            assertPlaying(expected, "Space after \(action)", line: line)
+            // The recording of the sample is short, so the next step starts at its beginning again.
+            if !expected { window.typeKey(.leftArrow, modifierFlags: [.command, .option]) }
+        }
+
+        let blank = element("blank-\(number)")
+        focus(blank)
+        blank.typeText("a b")
+        XCTAssertEqual(blank.value as? String, "a b")
+        assertPlaying(false, "Space in an answer")
+        // Nor does the key play anything outside a field before the review.
+        if let question = unit.groups.first(where: { $0.kind == .singleChoice })?.questions.first {
+            element("option-\(question.number)-\(question.options[0].label)").click()
+            space(after: "choosing an option", plays: false)
+        }
+        submit()
+        XCTAssert(element("score").waitForExistence(timeout: 5))
+        space(after: "submitting", plays: true)
+        space(after: "playing", plays: false)
+
+        element("play-pause").click()
+        assertPlaying(true, "Click")
+        space(after: "clicking the button", plays: false)
+        element("number-\(number)").click()
+        space(after: "choosing a question", plays: true)
+        space(after: "playing", plays: false)
+        window.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sentence-'")).firstMatch.click()
+        assertPlaying(true, "Click on a sentence")
+        space(after: "clicking a sentence", plays: false)
+
+        // Text that is only selected doesn't take the key, but a note does.
+        selectText(in: "questions")
+        XCTAssert(popover("annotate-note").waitForExistence(timeout: 5))
+        popover("annotate-note").click()
+        let note = popover("note-field")
+        XCTAssert(note.waitForExistence(timeout: 5))
+        note.typeText("Listen again")
+        XCTAssertEqual(note.value as? String, "Listen again")
+        assertPlaying(false, "Space in a note")
+        popover("Save").click()
+        XCTAssert(note.waitForNonExistence(timeout: 5))
+        space(after: "writing a note", plays: true)
+        space(after: "playing", plays: false)
+        XCTAssert(element("score").exists)
     }
 
     /// The title column absorbs the sidebar width so the other columns stay in place.
@@ -793,6 +852,13 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     // MARK: Interaction
+
+    /// Virtual machines can be without one, and then nothing plays.
+    private var hasSoundOutput: Bool {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var device = AudioDeviceID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        return AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr && device != kAudioObjectUnknown
+    }
 
     /// Search inside the window only. Starting from the app walks the menu bar, which can hang while the system prepares its icons.
     private var window: XCUIElement { app.children(matching: .window).matching(NSPredicate(format: "identifier != 'annotation-popover'")).firstMatch }

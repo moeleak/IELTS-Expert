@@ -75,6 +75,8 @@ private struct NativeExamView: View {
         VStack(spacing: 0) {
             if let audio = run.audio {
                 AudioBar(audio: audio, isLocked: run.isLiveMock)
+                    // A review has nothing to type.
+                    .background { if session.isReview { SpaceBar { audio.toggle() } } }
                 Divider()
             }
             panes
