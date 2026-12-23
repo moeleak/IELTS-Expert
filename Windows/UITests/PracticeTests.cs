@@ -86,20 +86,21 @@ public class PracticeTests
                 break;
             case QuestionBody.Matching { Content: var matching }:
                 var chip = $"chip-{first}-{answer}";
-                // All ways must work: click the option and then the gap for headings, drag for the rest in the exam style, and the menu of the gap in the native one.
-                if (matching.Headings)
+                // All ways must work. The native appearance has a menu in the gap.
+                if (appearance == Native)
+                {
+                    app.Click($"slot-{number}");
+                    app.ClickMenu(matching.Options.First(option => option.Label == answer).FullTitle());
+                }
+                // In the exam style, click the option and then the gap for headings, and drag for the rest.
+                else if (matching.Headings)
                 {
                     app.Click(chip);
                     app.Click($"slot-{number}");
                 }
-                else if (appearance == Computer)
-                {
-                    app.Drag(app.Find(chip).BoundingRectangle.Center(), app.Find($"slot-{number}").BoundingRectangle.Center());
-                }
                 else
                 {
-                    app.Click($"slot-{number}");
-                    app.ClickMenu(matching.Options.First(option => option.Label == answer).FullTitle());
+                    app.Drag(app.Find(chip).BoundingRectangle.Center(), app.Find($"slot-{number}").BoundingRectangle.Center());
                 }
                 break;
         }
@@ -239,6 +240,13 @@ public class PracticeTests
         app.Drag(Center(chip), Center($"slot-{first}"));
         app.WaitForStatus($"number-{first}", "Answered");
         app.Screenshot($"{appearance}-first");
+        if (appearance == Native)
+        {
+            app.Click($"slot-{first}");
+            app.ClickMenu("Clear");
+            app.WaitForStatus($"number-{first}", "Unanswered");
+            return;
+        }
         app.Drag(Center($"slot-{first}"), Center($"slot-{second}"));
         app.WaitForStatus($"number-{second}", "Answered");
         app.WaitForStatus($"number-{first}", "Unanswered");
