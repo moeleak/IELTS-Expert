@@ -54,7 +54,14 @@ public static class L
                 result.Append(format[index]);
                 continue;
             }
-            result.Append(Convert.ToString(arguments[next++], Culture));
+            // Numbers are grouped as on the Mac: 1,234 words.
+            var isNumber = format[index + length - 1] == 'd';
+            result.Append(arguments[next++] switch
+            {
+                int number when isNumber => number.ToString("N0", Culture),
+                long number when isNumber => number.ToString("N0", Culture),
+                var argument => Convert.ToString(argument, Culture),
+            });
             index += length - 1;
         }
         return result.ToString();

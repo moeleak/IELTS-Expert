@@ -37,7 +37,7 @@ public sealed partial class MainWindow : Window
         this.model = model;
         model.Library.PropertyChanged += OnLibraryChanged;
         model.Navigator.PropertyChanged += OnNavigated;
-        model.WriteFailed += message =>
+        model.RecordsFailed += message =>
         {
             SaveFailure.Message = message;
             SaveFailure.IsOpen = true;
@@ -118,9 +118,14 @@ public sealed partial class MainWindow : Window
     {
         if (model is null) return;
         var library = model.Library;
-        activity?.Dispose();
-        activity = null;
-        while (Body.Children.Count > 0 && Body.Children[^1] != main) Body.Children.RemoveAt(Body.Children.Count - 1);
+        // A new version of the pack doesn't interrupt an exercise, which goes on with the old one.
+        if (activity is not null && (library.Content is null || activity.Activity != model.Navigator.Activity))
+        {
+            Body.Children.Remove(activity);
+            activity.Dispose();
+            activity = null;
+        }
+        foreach (var other in Body.Children.Where(child => child != main && child != activity).ToList()) Body.Children.Remove(other);
         if (main is not null && main.Pack != library.Content)
         {
             Body.Children.Remove(main);
@@ -131,10 +136,10 @@ public sealed partial class MainWindow : Window
             if (main is null)
             {
                 main = new MainView(model, model.Context(content));
-                Body.Children.Add(main);
+                Body.Children.Insert(0, main);
             }
             main.IsInFront = model.Navigator.Activity is null;
-            if (model.Navigator.Activity is { } next) Body.Children.Add(activity = new ActivityView(model, model.Context(content), next));
+            if (activity is null && model.Navigator.Activity is { } next) Body.Children.Add(activity = new ActivityView(model, model.Context(content), next));
         }
         else
         {

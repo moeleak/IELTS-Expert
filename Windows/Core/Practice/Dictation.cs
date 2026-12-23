@@ -37,7 +37,7 @@ public static class Dictation
     private static List<string> Words(string text) => [.. Characters.Words(text).Where(word => Key(word).Length > 0)];
 
     /// <summary>Ignores case, punctuation and curly quotes.</summary>
-    private static string Key(string word) => string.Concat(word.Normalize(NormalizationForm.FormC).ToLowerInvariant().EnumerateRunes().Where(Characters.IsLetterOrNumber));
+    private static string Key(string word) => string.Concat(Characters.Composed(word).ToLowerInvariant().EnumerateRunes().Where(Characters.IsLetterOrNumber));
 
     /// <summary>The shortest difference, found with the algorithm of Myers. Of several equally short ones, it puts missed words before extra ones.</summary>
     /// <returns>The positions removed from <paramref name="old"/>, and those inserted in <paramref name="current"/>.</returns>

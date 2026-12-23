@@ -11,10 +11,13 @@ public sealed class PackLibrary(Uri folder, string directory, string appVersion,
 
     public string Directory => directory;
 
+    /// <summary>Null before the first use.</summary>
+    /// <exception cref="PackException">The file can't be read now.</exception>
     public PackRelease? ActiveRelease()
     {
-        try { return CoreJson.Read<PackRelease>(File.ReadAllBytes(Path.Combine(directory, ActiveFile))); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+        try { return CoreJson.Read<PackRelease>(Files.Retry(() => File.ReadAllBytes(Path.Combine(directory, ActiveFile)))); }
+        catch (Exception error) when (Files.IsMissing(error)) { return null; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw PackException.IO(error); }
     }
 
     public async Task<PackRelease> LatestReleaseAsync(CancellationToken cancellation = default)
@@ -30,7 +33,7 @@ public sealed class PackLibrary(Uri folder, string directory, string appVersion,
         ActiveRelease() is { } active ? await OpenAsync(active, cancellation).ConfigureAwait(false) : await InstallAsync(await LatestReleaseAsync(cancellation).ConfigureAwait(false), cancellation).ConfigureAwait(false);
 
     /// <summary>
-    /// Switches to a new version, copying unchanged content from the old cache. The old version stays usable if this fails.
+    /// Switches to a new version, copying unchanged content from the old cache. The old version stays usable if this fails or is cancelled.
     /// Dispose readers of the old version afterwards; <see cref="RemoveUnused"/> can delete their files only then.
     /// </summary>
     public async Task<PackReader> InstallAsync(PackRelease release, CancellationToken cancellation = default)
@@ -40,11 +43,14 @@ public sealed class PackLibrary(Uri folder, string directory, string appVersion,
         var reader = await OpenAsync(release, cancellation).ConfigureAwait(false);
         try
         {
+            // This version of the app may not understand the new catalog. The pack can't be opened then, so keep the old one.
+            await reader.CatalogAsync(cancellation).ConfigureAwait(false);
             if (previous is not null && previous.File != release.File && reader.Source is RemotePackSource remote)
             {
                 using var old = LocalCache.Open(directory, previous.File);
                 if (old is not null) await remote.ReuseAsync(old, cancellation).ConfigureAwait(false);
             }
+            cancellation.ThrowIfCancellationRequested();
             Files.WriteAtomically(Path.Combine(directory, ActiveFile), CoreJson.Write(release));
         }
         catch
@@ -66,7 +72,12 @@ public sealed class PackLibrary(Uri folder, string directory, string appVersion,
     /// <summary>Deletes the files of older versions.</summary>
     public void RemoveUnused()
     {
-        if (ActiveRelease() is { } active) Remove(active.File);
+        try
+        {
+            if (ActiveRelease() is { } active) Remove(active.File);
+        }
+        // They are deleted after the next update.
+        catch (PackException) { }
     }
 
     private async Task<PackReader> OpenAsync(PackRelease release, CancellationToken cancellation)

@@ -47,6 +47,7 @@ public sealed partial class UpdateModel(UpdateConfiguration configuration, PackL
     }
 
     /// <summary>Returns why the check failed; null when it worked. The results are in <see cref="AppUpdate"/> and <see cref="PackUpdate"/>.</summary>
+    /// <remarks>Does nothing while <see cref="IsChecking"/>, so disable the command then.</remarks>
     public Task<string?> CheckManuallyAsync(Func<string?> installedPack, CancellationToken cancellation = default) => CheckAsync(installedPack, includesSkipped: true, cancellation);
 
     /// <summary>Doesn't offer this version again, except when the user checks.</summary>

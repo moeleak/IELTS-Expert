@@ -54,6 +54,7 @@
             <TextBlock x:Name="Message" Style="{StaticResource CaptionTextBlockStyle}" />
             <Button
                 AutomationProperties.AutomationId="continue-download"
+                x:Name="ContinueButton"
                 Click="Continue"
                 Content="{ui:Localized Text='Continue'}" />
         </StackPanel>

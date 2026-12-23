@@ -36,10 +36,10 @@ public class RemoteTests
         public string Bucket(string name) => Path.Combine(directory["bucket"], name);
         public string Cache(string name) => Path.Combine(directory["cache"], name);
 
-        public void Publish(string version, IEnumerable<(string, byte[])>? media = null, string minimumApp = "1.0")
+        public void Publish(string version, IEnumerable<(string, byte[])>? media = null, string minimumApp = "1.0", byte[]? catalog = null)
         {
             var file = $"pack-{version}.ieltspack";
-            var header = Sample.Write(Bucket(file), version, media ?? Media);
+            var header = Sample.Write(Bucket(file), version, media ?? Media, catalog);
             File.WriteAllBytes(Bucket(PackRelease.FileName), CoreJson.Write(new PackRelease { PackID = Sample.PackID, Version = version, File = file, Size = header.FileLength, MinimumAppVersion = minimumApp }));
         }
 
@@ -310,6 +310,39 @@ public class RemoteTests
         fixture.Publish("3", minimumApp: "1.5");
         await ThrowsAsync(PackException.AppUpdateRequired("1.5"), async () => await library.InstallAsync(await library.LatestReleaseAsync()));
         Assert.AreEqual("1", library.ActiveRelease()?.Version);
+    }
+
+    /// <summary>A new version can have content that this app doesn't understand.</summary>
+    [TestMethod]
+    public async Task VersionWithAnUnreadableCatalogIsNotUsed()
+    {
+        using var fixture = new Fixture();
+        fixture.Publish("1");
+        var library = fixture.Library;
+        (await library.OpenAsync(TestContext.CancellationToken)).Dispose();
+        fixture.Publish("2", catalog: "{}"u8.ToArray());
+        await ThrowsAsync(PackException.Corrupted("can’t parse catalog.json"), async () => await library.InstallAsync(await library.LatestReleaseAsync()));
+        Assert.AreEqual("1", library.ActiveRelease()?.Version);
+        using var reader = await library.OpenAsync(TestContext.CancellationToken);
+        Assert.AreEqual("1", reader.Manifest.ContentVersion);
+    }
+
+    [TestMethod]
+    [DataRow("active.json")]
+    [DataRow("pack-1.ieltspack.partial")]
+    [DataRow("pack-1.ieltspack.have")]
+    public async Task DownloadsHeldByAnotherProgramAreNotReplaced(string file)
+    {
+        if (!HeldFile.IsPossible) Assert.Inconclusive("needs a user without special rights");
+        using var fixture = new Fixture();
+        fixture.Publish("1");
+        var library = fixture.Library;
+        using (var reader = await library.OpenAsync(TestContext.CancellationToken)) await reader.DataAsync("media/00.mp3", TestContext.CancellationToken);
+        fixture.Publish("2");
+        using (new HeldFile(Path.Combine(library.Directory, file))) Assert.AreEqual(PackErrorKind.IO, (await Assert.ThrowsExactlyAsync<PackException>(() => library.OpenAsync())).Kind);
+        using var again = await library.OpenAsync(TestContext.CancellationToken);
+        Assert.AreEqual("1", again.Manifest.ContentVersion);
+        Assert.IsTrue(((RemotePackSource)again.Source).IsAvailable(["media/00.mp3"]));
     }
 
     [TestMethod]

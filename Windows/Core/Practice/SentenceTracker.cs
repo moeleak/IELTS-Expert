@@ -29,16 +29,19 @@ public sealed class SentenceTracker : IDisposable
     {
         for (var index = sentence.Words.Count - 1; index >= 0; index--)
         {
-            if (sentence.Words[index].Start <= time * 1000) return index;
+            if (sentence.Words[index].Start <= Milliseconds(time)) return index;
         }
         return null;
     }
+
+    /// <summary>2002 / 1000.0 * 1000 is a little less than 2002, which would belong to the sentence before.</summary>
+    private static double Milliseconds(double time) => Math.Round(time * 1000);
 
     private int? IndexAt(double time)
     {
         for (var position = sentences.Count - 1; position >= 0; position--)
         {
-            if (sentences[position].Start <= time * 1000) return sentences[position].Index;
+            if (sentences[position].Start <= Milliseconds(time)) return sentences[position].Index;
         }
         return null;
     }

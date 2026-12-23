@@ -154,6 +154,20 @@ internal sealed class PracticeFixture : IDisposable
     public RecordStore Store { get; }
     public PracticeContext Context { get; }
 
+    /// <summary>From now on saving fails, as on a full disk.</summary>
+    public void BlockWrites()
+    {
+        foreach (var table in new[] { "attempts", "essays" })
+        {
+            foreach (var change in new[] { "INSERT", "UPDATE" }) database.Execute($"CREATE TRIGGER block_{table}_{change} BEFORE {change} ON {table} BEGIN SELECT RAISE(ABORT, 'full'); END");
+        }
+    }
+
+    public void AllowWrites()
+    {
+        foreach (var trigger in database.Query("SELECT name FROM sqlite_master WHERE type = 'trigger'", row => row.GetString(0))) database.Execute($"DROP TRIGGER {trigger}");
+    }
+
     /// <summary>Every sound that was created, the latest last.</summary>
     public List<SilentAudioOutput> Outputs { get; } = [];
 
@@ -212,6 +226,35 @@ internal sealed class PracticeFixture : IDisposable
         Content.Dispose();
         database.Dispose();
         directory.Dispose();
+    }
+}
+
+/// <summary>Holds a file as another program does, so that nobody else can open it.</summary>
+internal sealed class HeldFile : IDisposable
+{
+    private readonly string path;
+    private readonly FileStream? stream;
+    private readonly UnixFileMode mode;
+
+    public HeldFile(string path)
+    {
+        this.path = path;
+        if (OperatingSystem.IsWindows())
+        {
+            stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return;
+        }
+        mode = File.GetUnixFileMode(path);
+        File.SetUnixFileMode(path, UnixFileMode.None);
+    }
+
+    /// <summary>On Linux an administrator can open every file.</summary>
+    public static bool IsPossible => OperatingSystem.IsWindows() || !Environment.IsPrivilegedProcess;
+
+    public void Dispose()
+    {
+        if (OperatingSystem.IsWindows()) stream?.Dispose();
+        else File.SetUnixFileMode(path, mode);
     }
 }
 

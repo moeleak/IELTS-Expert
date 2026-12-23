@@ -13,6 +13,9 @@ public sealed class SilentAudioOutput(double duration, TimeProvider time) : IAud
     /// <summary>Tests raise it with <see cref="Fail"/>.</summary>
     public event Action<string>? Failed;
 
+    /// <summary>While this is set, every attempt to play fails for this reason, like without a sound device.</summary>
+    public string? Defect { get; set; }
+
     public double Duration => duration;
     public bool IsPlaying => end is not null;
 
@@ -41,8 +44,9 @@ public sealed class SilentAudioOutput(double duration, TimeProvider time) : IAud
     {
         end?.Dispose();
         start = time.GetTimestamp();
+        var delay = Defect is null ? TimeSpan.FromSeconds((duration - position) / rate) : TimeSpan.Zero;
         ITimer? timer = null;
-        timer = time.CreateTimer(_ => { if (timer == end) Finish(); }, null, TimeSpan.FromSeconds((duration - position) / rate), Timeout.InfiniteTimeSpan);
+        timer = time.CreateTimer(_ => { if (timer == end) Finish(); }, null, delay, Timeout.InfiniteTimeSpan);
         end = timer;
     }
 
@@ -63,6 +67,11 @@ public sealed class SilentAudioOutput(double duration, TimeProvider time) : IAud
 
     private void Finish()
     {
+        if (Defect is { } reason)
+        {
+            Fail(reason);
+            return;
+        }
         Pause();
         position = duration;
         Ended?.Invoke();

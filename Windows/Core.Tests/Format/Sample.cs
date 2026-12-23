@@ -37,12 +37,12 @@ internal static class Sample
         return data;
     }
 
-    public static PackHeader Write(string file, string version = "1", IEnumerable<(string Path, byte[] Data)>? media = null)
+    public static PackHeader Write(string file, string version = "1", IEnumerable<(string Path, byte[] Data)>? media = null, byte[]? catalog = null)
     {
         using var writer = new PackWriter(file);
         foreach (var (path, data) in media ?? [("media/a.mp3", Media(1, 5000)), ("media/b.png", Media(2, 33))]) writer.Add(data, path, PackEntryKind.Audio);
         writer.BeginTail();
-        writer.Add(CoreJson.Write(Catalog), PackPath.Catalog, PackEntryKind.Json);
+        writer.Add(catalog ?? CoreJson.Write(Catalog), PackPath.Catalog, PackEntryKind.Json);
         var counts = new PackCounts { Listening = 0, Reading = 0, Writing = 0, Spelling = 0, Recall = 0, Questions = 0, Media = 0 };
         writer.Add(CoreJson.Write(new PackManifest { PackID = PackID, ContentVersion = version, SchemaVersion = 1, Title = "Test", CreatedAt = "", Counts = counts }), PackPath.Manifest, PackEntryKind.Json);
         return writer.Finish();

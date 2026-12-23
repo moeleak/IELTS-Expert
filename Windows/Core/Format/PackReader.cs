@@ -39,7 +39,8 @@ public sealed class PackReader : IDisposable
         }
     }
 
-    public static async Task<PackReader> OpenAsync(string file, CancellationToken cancellation = default) => await OpenAsync(new FilePackSource(file), cancellation).ConfigureAwait(false);
+    /// <remarks>Opening a file on a network drive that isn't connected takes a long time, so the calling thread doesn't do it.</remarks>
+    public static async Task<PackReader> OpenAsync(string file, CancellationToken cancellation = default) => await OpenAsync(await Task.Run(() => new FilePackSource(file), cancellation).ConfigureAwait(false), cancellation).ConfigureAwait(false);
 
     public PackEntry Entry(string path) => Index[path] ?? throw PackException.EntryNotFound(path);
 

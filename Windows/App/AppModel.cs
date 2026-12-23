@@ -29,6 +29,8 @@ public sealed partial class AppModel : IDisposable
         Settings = settings;
         Time = new InterfaceTime(queue);
         database = new RecordDatabase(paths.Records);
+        database.WriteFailed += message => RecordsFailed?.Invoke(message);
+        database.ReadFailed += message => RecordsFailed?.Invoke(message);
         var online = paths.PackFolder is { } folder ? new PackLibrary(folder, paths.Packs, BuildInfo.Version, fetcher) : null;
         Library = new LibraryModel(paths.BundledPack, online, settings);
         Updates = new UpdateModel(new UpdateConfiguration(BuildInfo.Version, AppPaths.Repository, paths.ReleaseEndpoint), Library.Online, fetcher, settings);
@@ -44,12 +46,8 @@ public sealed partial class AppModel : IDisposable
     public Navigator Navigator { get; } = new();
     public TimeProvider Time { get; }
 
-    /// <summary>Records could not be saved. The message is in the interface language.</summary>
-    public event Action<string>? WriteFailed
-    {
-        add => database.WriteFailed += value;
-        remove => database.WriteFailed -= value;
-    }
+    /// <summary>Records could not be saved or read. The message is in the interface language.</summary>
+    public event Action<string>? RecordsFailed;
 
     /// <summary>What the exercises of an open question pack use, including its records.</summary>
     public PracticeContext Context(LibraryContent content)

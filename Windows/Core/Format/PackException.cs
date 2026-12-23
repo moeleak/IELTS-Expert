@@ -19,6 +19,9 @@ public enum PackErrorKind
     Http,
     Network,
     AppUpdateRequired,
+
+    /// <summary>The computer can't play sound at all.</summary>
+    Audio,
 }
 
 /// <summary>An error of the pack library. Two errors are equal when they have the same kind and detail.</summary>
@@ -51,6 +54,7 @@ public sealed class PackException : Exception, IEquatable<PackException>
     public static PackException RemoteChanged() => new(PackErrorKind.RemoteChanged);
     public static PackException Http(int status) => new(PackErrorKind.Http, status: status);
     public static PackException Network(string reason, Exception? cause = null) => new(PackErrorKind.Network, reason, cause: cause);
+    public static PackException Audio(Exception cause) => new(PackErrorKind.Audio, cause.Message, cause: cause);
     public static PackException AppUpdateRequired(string version) => new(PackErrorKind.AppUpdateRequired, version);
 
     /// <summary>In the interface language.</summary>
@@ -68,6 +72,7 @@ public sealed class PackException : Exception, IEquatable<PackException>
         PackErrorKind.RemoteChanged => L.Error("The question pack on the server has changed. Check for updates again."),
         PackErrorKind.Http => L.Error("The question pack server returned an error (HTTP %@).", Status),
         PackErrorKind.Network => L.Error("The network connection failed: %@", L.Error(Detail)),
+        PackErrorKind.Audio => L.T("Can’t play the audio: %@", Detail),
         _ => L.Error("This question pack needs version %@ of the app or later.", Detail),
     };
 

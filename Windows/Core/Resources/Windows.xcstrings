@@ -11,6 +11,16 @@
         }
       }
     },
+    "Can’t read your records: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取记录：%@"
+          }
+        }
+      }
+    },
     "Can’t save your records: %@" : {
       "localizations" : {
         "zh-Hans" : {

@@ -193,6 +193,46 @@ public sealed class RecordStoreTests : IDisposable
         Assert.IsFalse(broken.Save(NewAttempt()));
         Assert.HasCount(1, errors);
     }
+
+    /// <summary>The question pack stays usable when a part of the file is damaged.</summary>
+    [TestMethod]
+    public void UnreadableRecordsAppearEmpty()
+    {
+        using var directory = new TemporaryDirectory();
+        using (var records = new RecordDatabase(directory["Records.sqlite"]))
+        {
+            var store = new RecordStore(records, "pack", time);
+            for (var count = 0; count < 500; count++) store.Save(NewAttempt());
+        }
+        using (var file = File.OpenWrite(directory["Records.sqlite"]))
+        {
+            // The first page has the structure. Everything else is overwritten.
+            file.Position = 4096;
+            file.Write(Enumerable.Repeat((byte)0xAB, (int)file.Length - 4096).ToArray());
+        }
+        using var damaged = new RecordDatabase(directory["Records.sqlite"]);
+        var errors = new List<string>();
+        damaged.ReadFailed += errors.Add;
+        var reading = new RecordStore(damaged, "pack", time);
+        Assert.IsEmpty(reading.Attempts());
+        Assert.IsNull(reading.UnfinishedPractice("u"));
+        Assert.AreEqual(0, reading.OpenMistakeCount());
+        Assert.HasCount(1, errors, "once is enough");
+    }
+
+    /// <summary>The window stands still while it waits, so it must not wait long.</summary>
+    [TestMethod]
+    public void LockedFileIsReportedSoon()
+    {
+        using var directory = new TemporaryDirectory();
+        using var records = new RecordDatabase(directory["Records.sqlite"]);
+        using var other = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={directory["Records.sqlite"]};Pooling=False");
+        other.Open();
+        using var transaction = other.BeginTransaction();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.IsFalse(new RecordStore(records, "pack", time).Save(NewAttempt()));
+        Assert.IsLessThan(5, watch.Elapsed.TotalSeconds);
+    }
 }
 
 [TestClass]

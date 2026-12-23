@@ -18,15 +18,21 @@ public sealed partial class ActivityView : UserControl, IDisposable
     private readonly AppModel model;
     private readonly PracticeContext context;
     private readonly CancellationTokenSource closing = new();
+    private readonly IDisposable lease;
     private IDisposable? screen;
 
     public ActivityView(AppModel model, PracticeContext context, Activity activity)
     {
+        Activity = activity;
+        // An update can replace the pack during the exercise.
+        lease = context.Content.Lease();
         this.model = model;
         this.context = context;
         if (Plan(activity) is var (paths, load)) LoadAsync(paths, load);
         else Content = new MessageView(Warning, L.T("Can’t Open"), L.T("This attempt no longer exists."), BackButton());
     }
+
+    public Activity Activity { get; }
 
     /// <summary>Leaving saves the exercise.</summary>
     public void Dispose()
@@ -34,6 +40,7 @@ public sealed partial class ActivityView : UserControl, IDisposable
         closing.Cancel();
         screen?.Dispose();
         screen = null;
+        lease.Dispose();
     }
 
     private Button BackButton() => Controls.Button(L.T("Back"), model.Navigator.Close, id: "close-activity");

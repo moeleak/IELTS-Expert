@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using IELTSExpert.Core.Format;
 using IELTSExpert.Core.Grading;
 using IELTSExpert.Core.Localization;
@@ -9,12 +10,13 @@ using IELTSExpert.Core.Storage;
 namespace IELTSExpert.Core.Practice;
 
 /// <summary>Connects the answers, audio and storage of a listening or reading exercise: timing, autosaving and submitting.</summary>
-public sealed class ExamRun : IDisposable
+public sealed partial class ExamRun : ObservableObject, IDisposable
 {
     private const double SaveInterval = 10;
 
     private readonly PracticeContext context;
     private readonly PracticeClock clock;
+    private readonly PersistentWrite submission;
     /// <summary>Null for a mistake that was opened for viewing only; it creates no record.</summary>
     private Attempt? attempt;
     private bool isStored;
@@ -32,6 +34,7 @@ public sealed class ExamRun : IDisposable
         Transcripts = transcripts;
         Audio = audio;
         clock = new PracticeClock(context.Time, Advance);
+        submission = new PersistentWrite(context.Time);
         session.PropertyChanged += OnSessionChanged;
         if (audio is null) return;
         audio.StopsAfterTrack = !IsLiveMock;
@@ -47,8 +50,10 @@ public sealed class ExamRun : IDisposable
     public string PackID => context.Content.PackID;
     public RecordStore Store => context.Store;
 
-    /// <summary>The clock runs. In the exam style, listening starts with a click on Play.</summary>
-    public bool HasStarted { get; private set; }
+    /// <summary>The clock runs. In the exam style, listening starts with a click on Play. A mock exam whose recording failed has to be started again, and then continues where it stopped.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AsksBeforeLeaving))]
+    public partial bool HasStarted { get; private set; }
     public bool IsLiveMock => Session.IsMock && !Session.IsReview;
 
     /// <summary>A single question opened from the mistakes list has no overall score.</summary>
@@ -216,7 +221,8 @@ public sealed class ExamRun : IDisposable
         if (attempt is not null)
         {
             attempt = Current(attempt) with { SubmittedAt = context.Time.GetUtcNow(), Correct = grade.Correct, Total = grade.Total };
-            isStored |= Store.Submit(attempt, units, grade);
+            var submitted = attempt;
+            submission.Run(() => Store.Submit(submitted, units, grade));
         }
         Session.Submit();
         Audio?.Select(Session.UnitIndex);
@@ -236,6 +242,7 @@ public sealed class ExamRun : IDisposable
     {
         if (isDisposed) return;
         Save();
+        submission.Dispose();
         isDisposed = true;
         clock.Dispose();
         Session.PropertyChanged -= OnSessionChanged;
@@ -271,7 +278,15 @@ public sealed class ExamRun : IDisposable
     /// <summary>The questions follow the recording of a mock exam.</summary>
     private void OnAudioChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(AudioPlayer.TrackIndex) && IsLiveMock && Audio?.CurrentUnit is { } unit) Session.ShowUnit(unit);
+        if (!IsLiveMock || Audio is null) return;
+        if (args.PropertyName == nameof(AudioPlayer.TrackIndex) && Audio.CurrentUnit is { } unit) Session.ShowUnit(unit);
+        // Without the clock, the time stays the same as the position in the recording. Nothing is lost when it goes on.
+        if (args.PropertyName == nameof(AudioPlayer.Error) && Audio.Error is not null && HasStarted && Session.Elapsed < Audio.TotalDuration)
+        {
+            clock.Dispose();
+            Save();
+            HasStarted = false;
+        }
     }
 
     // MARK: Review

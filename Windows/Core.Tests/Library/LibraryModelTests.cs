@@ -17,6 +17,30 @@ public sealed class LibraryModelTests : IDisposable
         public Task<byte[]> FetchAsync(Uri address, int limit, CancellationToken cancellation) => throw PackException.Network("offline");
     }
 
+    /// <summary>A slow connection: requests wait until the test lets them through.</summary>
+    private sealed class SlowFetcher(IHttpFetcher fetcher) : IHttpFetcher
+    {
+        private TaskCompletionSource? gate;
+
+        public void Hold() => gate = new TaskCompletionSource();
+
+        public void Release() => gate?.TrySetResult();
+
+        public void Break() => gate?.TrySetException(PackException.Network("timed out"));
+
+        public async Task<byte[]> FetchAsync(Uri address, long offset, int count, long? total, Action<int>? progress, CancellationToken cancellation)
+        {
+            if (gate is not null) await gate.Task.ConfigureAwait(false);
+            return await fetcher.FetchAsync(address, offset, count, total, progress, cancellation).ConfigureAwait(false);
+        }
+
+        public async Task<byte[]> FetchAsync(Uri address, int limit, CancellationToken cancellation)
+        {
+            if (gate is not null) await gate.Task.ConfigureAwait(false);
+            return await fetcher.FetchAsync(address, limit, cancellation).ConfigureAwait(false);
+        }
+    }
+
     private readonly TemporaryDirectory directory = new();
     private readonly HttpFetcher fetcher = new();
 
@@ -126,12 +150,12 @@ public sealed class LibraryModelTests : IDisposable
 
     // MARK: Online
 
-    private (RangeServer Server, LibraryModel Library) Serve(Func<string, long?>? freeSpace = null)
+    private (RangeServer Server, LibraryModel Library) Serve(Func<string, long?>? freeSpace = null, IHttpFetcher? connection = null)
     {
         Directory.CreateDirectory(directory["bucket"]);
         Publish("1");
         var server = new RangeServer(directory["bucket"]);
-        return (server, new LibraryModel(null, new PackLibrary(server.Base, directory["Packs"], "1.0.0", fetcher), Settings, freeSpace));
+        return (server, new LibraryModel(null, new PackLibrary(server.Base, directory["Packs"], "1.0.0", connection ?? fetcher), Settings, freeSpace));
     }
 
     private void Publish(string version)
@@ -188,6 +212,115 @@ public sealed class LibraryModelTests : IDisposable
         await library.ClearDownloadsAsync();
         Assert.AreEqual("2", library.OnlinePackVersion);
         Assert.IsEmpty(library.DownloadedUnits);
+    }
+
+    [OneThreadTest]
+    public async Task ExerciseGoesOnWhileTheOldVersionIsReplaced()
+    {
+        var (server, library) = Serve();
+        using var _ = server;
+        using var __ = library;
+        await library.OpenOnlinePackAsync();
+        var old = library.Content!;
+        var exercise = old.Lease();
+        Publish("2");
+        await library.InstallAsync(await library.Online!.LatestReleaseAsync());
+        Assert.AreEqual("2", library.OnlinePackVersion);
+        Assert.HasCount(2, (await old.Reader.ExamAsync("r1")).Questions.ToList());
+        exercise.Dispose();
+        exercise.Dispose();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => old.Reader.CatalogAsync());
+        Assert.HasCount(2, (await library.Content!.Reader.ExamAsync("r1")).Questions.ToList());
+    }
+
+    [OneThreadTest]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task FileOpenedDuringASlowConnectionStays(bool isWorking)
+    {
+        var connection = new SlowFetcher(fetcher);
+        var (server, library) = Serve(connection: connection);
+        using var _ = server;
+        using var __ = library;
+        connection.Hold();
+        var connecting = library.OpenOnlinePackAsync();
+        await library.OpenCustomPackAsync(Pack("mine.ieltspack"));
+        Assert.AreEqual("mine.ieltspack", library.Content?.PackID);
+        if (isWorking) connection.Release();
+        else connection.Break();
+        await connecting;
+        Assert.AreEqual(("mine.ieltspack", false, null), (library.Content?.PackID, library.UsesOnlinePack, library.Alert));
+        Assert.HasCount(2, (await library.Content!.Reader.ExamAsync("r1")).Questions.ToList());
+    }
+
+    [OneThreadTest]
+    public async Task ChoosingAFileCancelsAnUpdate()
+    {
+        var connection = new SlowFetcher(fetcher);
+        var (server, library) = Serve(connection: connection);
+        using var _ = server;
+        using var __ = library;
+        await library.OpenOnlinePackAsync();
+        Publish("2");
+        var release = await library.Online!.LatestReleaseAsync();
+        connection.Hold();
+        var installing = library.InstallAsync(release);
+        Assert.IsTrue(library.IsInstalling);
+        await library.OpenCustomPackAsync(Pack("mine.ieltspack"));
+        connection.Release();
+        await installing;
+        Assert.AreEqual(("mine.ieltspack", false), (library.Content?.PackID, library.IsInstalling));
+        await library.OpenOnlinePackAsync();
+        Assert.AreEqual("1", library.OnlinePackVersion);
+    }
+
+    [OneThreadTest]
+    public async Task FullDownloadGoesOnWithTheNewVersion()
+    {
+        var connection = new SlowFetcher(fetcher);
+        var (server, library) = Serve(connection: connection);
+        using var _ = server;
+        using var __ = library;
+        await library.OpenOnlinePackAsync();
+        Publish("2");
+        var release = await library.Online!.LatestReleaseAsync();
+        connection.Hold();
+        library.StartFullDownload();
+        var installing = library.InstallAsync(release);
+        library.StartFullDownload();
+        Assert.AreEqual("1", library.OnlinePackVersion);
+        connection.Release();
+        await installing;
+        Assert.IsInstanceOfType<FullDownload.Running>(library.FullDownload);
+        await WaitAsync(() => library.FullDownload is not FullDownload.Running);
+        Assert.IsInstanceOfType<FullDownload.Idle>(library.FullDownload);
+        Assert.AreEqual(("2", 0L), (library.OnlinePackVersion, library.MissingBytes));
+    }
+
+    [OneThreadTest]
+    public async Task ChangesOfTheSourceAreReported()
+    {
+        var (server, library) = Serve();
+        using var _ = server;
+        using var __ = library;
+        await library.OpenOnlinePackAsync();
+        (string?, bool, string?) seen = default;
+        library.PropertyChanged += (_, _) => seen = (library.CustomPack, library.UsesOnlinePack, library.OnlinePackVersion);
+        var file = Pack("mine.ieltspack");
+        await library.OpenCustomPackAsync(file);
+        Assert.AreEqual((file, false, null), seen);
+        await library.OpenOnlinePackAsync();
+        Assert.AreEqual((null, true, "1"), seen);
+    }
+
+    /// <summary>A file named on the command line is relative to the folder of the console.</summary>
+    [OneThreadTest]
+    public async Task ChosenFileIsFoundFromAnotherFolder()
+    {
+        var file = Pack("mine.ieltspack");
+        using var library = new LibraryModel(null, Online, Settings);
+        await library.OpenCustomPackAsync(Path.GetRelativePath(Environment.CurrentDirectory, file));
+        Assert.AreEqual(file, Settings.CustomPack);
     }
 
     [OneThreadTest]

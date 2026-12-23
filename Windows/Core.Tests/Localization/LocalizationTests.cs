@@ -16,9 +16,11 @@ public partial class LocalizationTests
     {
         Assert.AreEqual("1 question", L.T("%lld questions", 1));
         Assert.AreEqual("12 questions", L.T("%lld questions", 12));
+        Assert.AreEqual("1,234 questions", L.T("%lld questions", 1234L));
         Assert.AreEqual("Wrong once", L.T("Wrong %lld times", 1));
         L.Language = L.Chinese;
         Assert.AreEqual("1 题", L.T("%lld questions", 1));
+        Assert.AreEqual("1,234 题", L.T("%lld questions", 1234));
         Assert.AreEqual("高亮", L.T("Highlight"));
         Assert.AreEqual("题库包已损坏：文件头中的位置无效", L.Error("The question pack is damaged: %@", L.Error("an offset in the header is invalid")));
         Assert.AreEqual("Unknown 5", L.T("Unknown %lld", 5));

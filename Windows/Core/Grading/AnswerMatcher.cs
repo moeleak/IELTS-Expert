@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using IELTSExpert.Core.Text;
 
@@ -10,7 +9,7 @@ public static partial class AnswerMatcher
     public static string Normalize(string answer)
     {
         // Swift treats "é" as one character and as "e" with an accent alike, so choose one form before comparing.
-        var text = answer.Normalize(NormalizationForm.FormC).ToLowerInvariant()
+        var text = Characters.Composed(answer).ToLowerInvariant()
             .Replace('’', '\'').Replace('‘', '\'').Replace('“', '"').Replace('”', '"').Replace('–', '-').Replace('—', '-').Replace('‑', '-');
         text = ThousandsSeparator().Replace(text, "$1");
         return string.Join(' ', Characters.Words(text));

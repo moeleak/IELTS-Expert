@@ -21,6 +21,7 @@ public sealed partial class AudioPlayer : ObservableObject, IDisposable
     private readonly IReadOnlyList<IAudioOutput> outputs;
     private ITimer? ticker;
     private double rate = 1;
+    private bool isDisposed;
 
     public AudioPlayer(IReadOnlyList<AudioTrack> tracks, AudioOutputFactory create, TimeProvider? time = null)
     {
@@ -32,9 +33,10 @@ public sealed partial class AudioPlayer : ObservableObject, IDisposable
             foreach (var track in tracks)
             {
                 var format = AudioFormat.Read(track.Data) ?? throw PackException.Corrupted($"can’t parse {track.Path}");
-                var output = create(track.Data, format);
+                var output = Create(create, track.Data, format);
                 outputs.Add(output);
                 output.Ended += () => { if (output == Output && IsPlaying) FinishTrack(); };
+                // A track that isn't current reports its failure again when its turn comes.
                 output.Failed += reason => { if (output == Output) Fail(reason); };
             }
         }
@@ -47,6 +49,7 @@ public sealed partial class AudioPlayer : ObservableObject, IDisposable
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Duration), nameof(CurrentUnit))]
     public partial int TrackIndex { get; private set; }
 
     [ObservableProperty]
@@ -87,8 +90,10 @@ public sealed partial class AudioPlayer : ObservableObject, IDisposable
 
     public void Play()
     {
-        if (IsPlaying) return;
+        if (IsPlaying || isDisposed) return;
         if (CurrentTime >= Duration - 0.05) Seek(0);
+        // The output may have lost its position together with the sound.
+        else if (Error is not null) Seek(CurrentTime);
         Error = null;
         IsPlaying = true;
         ticker ??= time.CreateTimer(_ => Tick(), null, Interval, Interval);
@@ -97,6 +102,7 @@ public sealed partial class AudioPlayer : ObservableObject, IDisposable
 
     public void Pause()
     {
+        if (isDisposed) return;
         if (IsPlaying) CurrentTime = Math.Min(Output.Position, Duration);
         Stop();
     }
@@ -109,6 +115,7 @@ public sealed partial class AudioPlayer : ObservableObject, IDisposable
 
     public void Seek(double position)
     {
+        if (isDisposed) return;
         var target = Math.Clamp(position, 0, Duration);
         Output.Position = target;
         CurrentTime = target;
@@ -145,10 +152,18 @@ public sealed partial class AudioPlayer : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        isDisposed = true;
         ticker?.Dispose();
         ticker = null;
         IsPlaying = false;
         foreach (var output in outputs) output.Dispose();
+    }
+
+    private static IAudioOutput Create(AudioOutputFactory create, byte[] data, AudioFormat format)
+    {
+        try { return create(data, format); }
+        // Some editions of Windows have no media player.
+        catch (Exception error) when (error is not (PackException or OperationCanceledException)) { throw PackException.Audio(error); }
     }
 
     private void Stop()
@@ -196,6 +211,7 @@ public sealed partial class AudioPlayer : ObservableObject, IDisposable
 
     private void Fail(string reason)
     {
+        if (isDisposed) return;
         Stop();
         Error = reason;
     }

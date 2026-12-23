@@ -6,8 +6,12 @@ using IELTSExpert.Core.Source;
 namespace IELTSExpert.Core.Library;
 
 /// <summary>An open question pack and its catalog.</summary>
+/// <remarks>It closes when the library and all exercises are done with it. Used on the thread of the interface.</remarks>
 public sealed class LibraryContent : IDisposable
 {
+    private int leases;
+    private bool isReleased;
+
     private LibraryContent(PackReader reader, Catalog catalog)
     {
         Reader = reader;
@@ -46,5 +50,36 @@ public sealed class LibraryContent : IDisposable
 
     public async Task<AudioTrack> TrackAsync(string path, int? unitIndex = null, CancellationToken cancellation = default) => new(await Reader.DataAsync(path, cancellation).ConfigureAwait(false), path, unitIndex);
 
-    public void Dispose() => Reader.Dispose();
+    /// <summary>Keeps the pack open for an exercise, even when the library changes to another one in the meantime.</summary>
+    /// <returns>Dispose it at the end of the exercise.</returns>
+    public IDisposable Lease()
+    {
+        leases++;
+        return new Use(this);
+    }
+
+    /// <summary>The library doesn't need the pack any more.</summary>
+    public void Dispose()
+    {
+        isReleased = true;
+        CloseIfUnused();
+    }
+
+    private void CloseIfUnused()
+    {
+        if (isReleased && leases == 0) Reader.Dispose();
+    }
+
+    private sealed class Use(LibraryContent content) : IDisposable
+    {
+        private bool isDisposed;
+
+        public void Dispose()
+        {
+            if (isDisposed) return;
+            isDisposed = true;
+            content.leases--;
+            content.CloseIfUnused();
+        }
+    }
 }

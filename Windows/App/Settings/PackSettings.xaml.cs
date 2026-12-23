@@ -49,7 +49,9 @@ public sealed partial class PackSettings : UserControl
         UseButton.IsEnabled = ChooseButton.IsEnabled = !isBusy;
         BusyText.Visibility = Controls.Visible(isBusy);
 
-        Downloads.Visibility = Controls.Visible(library.UsesOnlinePack && library.Content is not null);
+        // A damaged download can only be removed here, so this is also visible when the pack can't be opened.
+        Downloads.Visibility = Controls.Visible(library.UsesOnlinePack);
+        DownloadRow.Visibility = Controls.Visible(library.Content is not null);
         DownloadRow.Description = library.IsStreaming ? Labels.FileSize(library.DownloadedBytes) : L.T("Everything, available offline");
         DownloadButton.Visibility = Controls.Visible(library.IsStreaming);
         var running = library.FullDownload as FullDownload.Running;
@@ -61,7 +63,8 @@ public sealed partial class PackSettings : UserControl
         Progress.Value = running?.Progress.Fraction ?? 0;
         FailureText.Text = paused?.Message ?? "";
         FailureText.Visibility = Controls.Visible(FailureText.Text.Length > 0);
-        ClearButton.IsEnabled = !isBusy;
+        DownloadButton.IsEnabled = !library.IsInstalling;
+        ClearButton.IsEnabled = !isBusy && !library.IsInstalling;
     }
 
     private async void UseOnlinePack(object sender, RoutedEventArgs args) => await model.Library.OpenOnlinePackAsync();

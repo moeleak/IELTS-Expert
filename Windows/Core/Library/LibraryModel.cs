@@ -43,6 +43,9 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
     private readonly string? bundled;
     private readonly AppSettings settings;
     private readonly Func<string, long?> freeSpace;
+    private CancellationTokenSource? opening;
+    /// <summary>The number of the last request to open a pack, and of the one that decides which pack is shown.</summary>
+    private int requests, current;
     private CancellationTokenSource? downloading;
     private Task downloadTask = Task.CompletedTask;
 
@@ -61,7 +64,7 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Content), nameof(IsStreaming))]
+    [NotifyPropertyChangedFor(nameof(Content), nameof(IsStreaming), nameof(OnlinePackVersion))]
     public partial LibraryPhase Phase { get; private set; } = new LibraryPhase.Opening();
 
     [ObservableProperty]
@@ -86,8 +89,17 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
     public PackLibrary? Online { get; }
 
     /// <summary>The file chosen by the user; null when using the online pack.</summary>
-    public string? CustomPack { get; private set; }
-    public bool UsesOnlinePack { get; private set; }
+    [ObservableProperty]
+    public partial string? CustomPack { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OnlinePackVersion))]
+    public partial bool UsesOnlinePack { get; private set; }
+
+    /// <summary>A new version of the online pack is being prepared. Downloads have to wait until it is open.</summary>
+    [ObservableProperty]
+    public partial bool IsInstalling { get; private set; }
+
     public bool CanChoosePack => bundled is null;
     public LibraryContent? Content => (Phase as LibraryPhase.Ready)?.Content;
 
@@ -101,20 +113,25 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
 
     public async Task OpenAsync()
     {
+        var cancellation = Begin(++requests);
         await PauseFullDownloadAsync();
+        if (cancellation.IsCancellationRequested) return;
         Close();
         try
         {
-            if (bundled is not null) await ShowAsync(await PackReader.OpenAsync(bundled));
+            if (bundled is not null) await ShowAsync(await PackReader.OpenAsync(bundled, cancellation), cancellation);
             else if (CustomPack is { } custom)
             {
-                if (File.Exists(custom)) await ShowAsync(await PackReader.OpenAsync(custom));
-                else Phase = new LibraryPhase.Failed(L.T("“%@” was moved or deleted, or its disk is not connected.", Path.GetFileName(custom)));
+                // The disk may be on a network that isn't connected, where this takes a long time.
+                if (await Task.Run(() => File.Exists(custom), cancellation)) await ShowAsync(await PackReader.OpenAsync(custom, cancellation), cancellation);
+                else if (!cancellation.IsCancellationRequested) Phase = new LibraryPhase.Failed(L.T("“%@” was moved or deleted, or its disk is not connected.", Path.GetFileName(custom)));
             }
-            else if (Online is not null && UsesOnlinePack) await ShowAsync(await Online.OpenAsync());
+            else if (Online is not null && UsesOnlinePack) await ShowAsync(await Online.OpenAsync(cancellation), cancellation);
             else Phase = new LibraryPhase.Choosing();
         }
-        catch (PackException error) { Phase = new LibraryPhase.Failed(error.Message); }
+        catch (OperationCanceledException) { }
+        catch (PackException error) when (!cancellation.IsCancellationRequested) { Phase = new LibraryPhase.Failed(error.Message); }
+        catch (PackException) { }
     }
 
     public async Task OpenCustomPackAsync(string file)
@@ -124,52 +141,88 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
             Alert = L.T("The offline edition always uses its built-in question pack.");
             return;
         }
-        PackReader? reader = null;
+        // A file given on the command line is relative to a folder that is another one at the next start.
+        file = Path.GetFullPath(file);
+        var request = ++requests;
+        LibraryContent content;
         try
         {
-            reader = await PackReader.OpenAsync(file);
-            // Its catalog may be damaged too, so read it before the pack in use is closed.
-            await reader.CatalogAsync();
-            await PauseFullDownloadAsync();
-            await ShowAsync(reader);
+            // This reads the catalog too, which may be damaged. The pack in use is not affected.
+            content = await LibraryContent.OpenAsync(await PackReader.OpenAsync(file));
         }
         catch (PackException error)
         {
-            reader?.Dispose();
-            // The pack in use is not affected.
-            Alert = L.T("Can’t open “%@”: %@", Path.GetFileName(file), error.Message);
+            if (request >= current) Alert = L.T("Can’t open “%@”: %@", Path.GetFileName(file), error.Message);
             return;
         }
-        CustomPack = file;
-        UsesOnlinePack = false;
-        settings.CustomPack = file;
-        settings.UsesOnlinePack = false;
+        // Another pack was chosen while this one was opening.
+        if (request < current)
+        {
+            content.Dispose();
+            return;
+        }
+        var cancellation = Begin(request);
+        await PauseFullDownloadAsync();
+        if (cancellation.IsCancellationRequested)
+        {
+            content.Dispose();
+            return;
+        }
+        CustomPack = settings.CustomPack = file;
+        UsesOnlinePack = settings.UsesOnlinePack = false;
+        Show(content);
     }
 
     public async Task OpenOnlinePackAsync()
     {
         if (Online is null) return;
-        CustomPack = null;
-        UsesOnlinePack = true;
-        settings.CustomPack = null;
-        settings.UsesOnlinePack = true;
+        CustomPack = settings.CustomPack = null;
+        UsesOnlinePack = settings.UsesOnlinePack = true;
         await OpenAsync();
     }
 
-    /// <summary>Changes to a new version of the online pack. The version in use stays open if this fails.</summary>
+    /// <summary>Changes to a new version of the online pack. The version in use stays open meanwhile, and also if this fails. Choosing another pack cancels it.</summary>
     /// <exception cref="PackException">The new version can't be installed.</exception>
     public async Task InstallAsync(PackRelease release)
     {
-        if (Online is null) return;
-        await PauseFullDownloadAsync();
-        await ShowAsync(await Online.InstallAsync(release));
-        // The files of the old version could not be deleted while they were open.
-        Online.RemoveUnused();
+        if (Online is null || IsInstalling) return;
+        var cancellation = Begin(++requests);
+        var wasDownloading = downloading is not null;
+        IsInstalling = true;
+        try
+        {
+            await PauseFullDownloadAsync();
+            await ShowAsync(await Online.InstallAsync(release, cancellation), cancellation);
+            // The files of the old version could not be deleted while they were open.
+            Online.RemoveUnused();
+        }
+        catch (OperationCanceledException) { }
+        catch (PackException) when (cancellation.IsCancellationRequested) { }
+        finally
+        {
+            IsInstalling = false;
+            if (wasDownloading) StartFullDownload();
+        }
     }
 
-    private async Task ShowAsync(PackReader reader)
+    /// <summary>Only the latest request may change the pack, so this cancels the one before.</summary>
+    private CancellationToken Begin(int request)
     {
-        var content = await LibraryContent.OpenAsync(reader);
+        current = request;
+        opening?.Cancel();
+        opening = new CancellationTokenSource();
+        return opening.Token;
+    }
+
+    private async Task ShowAsync(PackReader reader, CancellationToken cancellation)
+    {
+        var content = await LibraryContent.OpenAsync(reader, cancellation);
+        if (cancellation.IsCancellationRequested) content.Dispose();
+        else Show(content);
+    }
+
+    private void Show(LibraryContent content)
+    {
         var previous = Content;
         Phase = new LibraryPhase.Ready(content);
         previous?.Dispose();
@@ -198,7 +251,7 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
     /// <summary>Downloads the rest of the pack in the background.</summary>
     public void StartFullDownload()
     {
-        if (Content?.Remote is not { } remote || downloading is not null) return;
+        if (Content?.Remote is not { } remote || downloading is not null || IsInstalling) return;
         if (freeSpace(Online!.Directory) is { } free && free < MissingBytes + SpareSpace)
         {
             FullDownload = new FullDownload.Paused(L.T("Not enough disk space: %@ left to download, %@ available.", Labels.FileSize(MissingBytes), Labels.FileSize(free)));
@@ -214,8 +267,10 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
     /// <summary>Deletes everything that was downloaded and opens the online pack again.</summary>
     public async Task ClearDownloadsAsync()
     {
-        if (Online is null) return;
+        if (Online is null || IsInstalling) return;
+        var cancellation = Begin(++requests);
         await PauseFullDownloadAsync();
+        if (cancellation.IsCancellationRequested) return;
         Close();
         Online.Clear();
         await OpenAsync();
@@ -223,6 +278,7 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        opening?.Cancel();
         PauseFullDownload();
         Close();
     }

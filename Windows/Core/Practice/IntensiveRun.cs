@@ -28,7 +28,10 @@ public sealed partial class IntensiveRun : ObservableObject, IDisposable
     public int? Current
     {
         get => current;
-        private set => SetProperty(ref current, value ?? (Sentences.Count > 0 ? Sentences[0].Index : null));
+        private set
+        {
+            if (SetProperty(ref current, value ?? (Sentences.Count > 0 ? Sentences[0].Index : null))) OnPropertyChanged(nameof(CurrentSentence));
+        }
     }
 
     public TranscriptSentence? CurrentSentence => Sentences.FirstOrDefault(sentence => sentence.Index == Current);

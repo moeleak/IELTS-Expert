@@ -90,7 +90,7 @@ public sealed partial class SpellingRun(string title, IEnumerable<SpellingEntry>
             player.Play();
         }
         catch (OperationCanceledException) { }
-        catch (PackException error) when (!cancellation.IsCancellationRequested) { Report(error.Message); }
+        catch (PackException error) when (!cancellation.IsCancellationRequested) { Report(error.Kind == PackErrorKind.Audio ? error.Detail : error.Message); }
         catch (PackException) { }
     }
 

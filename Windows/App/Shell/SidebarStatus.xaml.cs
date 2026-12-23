@@ -14,7 +14,11 @@ public sealed partial class SidebarStatus : UserControl
     {
         library = model.Library;
         InitializeComponent();
-        this.Follow(library, name => { if (name is null or nameof(LibraryModel.FullDownload)) Show(library.FullDownload); });
+        this.Follow(library, name =>
+        {
+            if (name is null or nameof(LibraryModel.FullDownload)) Show(library.FullDownload);
+            if (name is null or nameof(LibraryModel.IsInstalling)) ContinueButton.IsEnabled = !library.IsInstalling;
+        });
     }
 
     private void Show(FullDownload download)

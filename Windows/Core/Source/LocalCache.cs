@@ -27,7 +27,8 @@ internal sealed class LocalCache : IDisposable
     public PackIndex Index { get; }
     public bool[] Present { get; }
 
-    /// <summary>Null when there is no usable cache.</summary>
+    /// <summary>Null when there is no cache, or a damaged one.</summary>
+    /// <exception cref="PackException">There is a cache, but it can't be read now. Downloading everything again would replace it.</exception>
     public static LocalCache? Open(string directory, string name)
     {
         var path = Path.Combine(directory, name);
@@ -35,8 +36,8 @@ internal sealed class LocalCache : IDisposable
         try
         {
             var isComplete = System.IO.File.Exists(path);
-            if (!isComplete && !System.IO.File.Exists(path + PartialSuffix)) return null;
-            file = isComplete ? new PackFile(path, FileMode.Open, FileAccess.Read) : new PackFile(path + PartialSuffix, FileMode.Open, FileAccess.ReadWrite);
+            if (!isComplete && !(System.IO.File.Exists(path + PartialSuffix) && System.IO.File.Exists(path + LedgerSuffix))) return null;
+            file = Files.Retry(() => isComplete ? new PackFile(path, FileMode.Open, FileAccess.Read) : new PackFile(path + PartialSuffix, FileMode.Open, FileAccess.ReadWrite));
             var header = PackHeader.Parse(file.Read(0, PackHeader.Size));
             if (file.Length != header.FileLength) throw PackException.Corrupted("the cache has the wrong length");
             var index = PackIndex.Parse(file.Read(header.IndexOffset, (int)header.IndexLength), header);
@@ -47,16 +48,17 @@ internal sealed class LocalCache : IDisposable
             }
             else
             {
-                ledger = new PackFile(path + LedgerSuffix, FileMode.Open, FileAccess.ReadWrite);
+                ledger = Files.Retry(() => new PackFile(path + LedgerSuffix, FileMode.Open, FileAccess.ReadWrite));
                 if (!ledger.Read(0, PackHeader.Size).AsSpan().SequenceEqual(header.Encode())) throw PackException.Corrupted("the cache doesn’t belong to this question pack");
                 present = [.. ledger.Read(PackHeader.Size, present.Length).Select(value => value == 1)];
             }
             return new LocalCache(file, ledger, header, index, present);
         }
-        catch (PackException)
+        catch (PackException error)
         {
             file?.Dispose();
             ledger?.Dispose();
+            if (error.Kind == PackErrorKind.IO) throw;
             return null;
         }
     }

@@ -1,3 +1,5 @@
+using IELTSExpert.Core.Format;
+using IELTSExpert.Core.Localization;
 using IELTSExpert.Core.Model;
 using IELTSExpert.Core.Practice;
 using IELTSExpert.Core.Settings;
@@ -155,6 +157,97 @@ public class ExamRunTests
     }
 
     [TestMethod]
+    public async Task MockExamContinuesAfterASoundError()
+    {
+        using var fixture = await PracticeFixture.CreateAsync();
+        using var run = await ExamRun.MockAsync(Subject.Listening, ["l1", "l2"], fixture.Context);
+        run.Play();
+        fixture.Time.Advance(10);
+        fixture.Outputs[1].Defect = "no device";
+        fixture.Outputs[1].Fail("no device");
+        Assert.IsTrue(run.IsWaiting(ExamAppearance.Computer), "the notice with Play appears again");
+        fixture.Time.Advance(300);
+        Assert.AreEqual(10, run.Session.Elapsed, "without sound no time passes");
+
+        run.Play();
+        fixture.Time.Advance(3);
+        Assert.AreEqual((false, 10.0, "no device"), (run.HasStarted, run.Session.Elapsed, run.Audio!.Error));
+        fixture.Outputs[1].Defect = null;
+        run.Play();
+        Assert.AreEqual((1, 6.0, true), (run.Audio.TrackIndex, run.Audio.CurrentTime, run.Audio.IsPlaying));
+        // 30 seconds of the recording are left, and then the full time to check the answers.
+        fixture.Time.Advance(30 + 119);
+        Assert.IsFalse(run.Session.IsReview);
+        fixture.Time.Advance(1);
+        Assert.IsTrue(run.Session.IsReview);
+    }
+
+    [TestMethod]
+    public async Task MissingSoundDeviceIsNoticedBeforeAMockExamStarts()
+    {
+        using var fixture = await PracticeFixture.CreateAsync();
+        using var run = await ExamRun.MockAsync(Subject.Listening, ["l1", "l2"], fixture.Context);
+        foreach (var output in fixture.Outputs) output.Defect = "no device";
+        foreach (var output in fixture.Outputs) output.Fail("no device");
+        run.Start();
+        fixture.Time.Advance(60);
+        Assert.AreEqual((false, false, 0.0), (run.HasStarted, run.IsListening, run.Session.Elapsed));
+    }
+
+    [TestMethod]
+    public async Task SubmissionIsSavedOnceThereIsRoom()
+    {
+        using var fixture = await PracticeFixture.CreateAsync();
+        var run = await ExamRun.PracticeAsync("r1", fixture.Context);
+        run.Start();
+        run.Session.Respond(1, "tea");
+        fixture.BlockWrites();
+        run.Submit();
+        Assert.IsTrue(run.ShowsScore);
+        fixture.Time.Advance(30);
+        Assert.IsFalse(fixture.Store.Attempts().Single().IsSubmitted);
+        fixture.AllowWrites();
+        fixture.Time.Advance(10);
+        Assert.IsTrue(fixture.Store.Attempts().Single().IsSubmitted);
+        fixture.Time.Advance(60);
+        Assert.AreEqual((2, 1), (fixture.Store.Mistakes().Single().Number, fixture.Store.Mistakes().Single().WrongCount));
+        run.Dispose();
+
+        // Leaving tries once more.
+        run = await ExamRun.PracticeAsync("r2", fixture.Context);
+        fixture.BlockWrites();
+        run.Submit();
+        fixture.AllowWrites();
+        run.Dispose();
+        Assert.IsTrue(fixture.Store.Attempts().All(attempt => attempt.IsSubmitted));
+        Assert.HasCount(2, fixture.Store.Attempts());
+    }
+
+    [TestMethod]
+    public async Task MockExamIsSavedAfterAFailedStart()
+    {
+        using var fixture = await PracticeFixture.CreateAsync();
+        using var run = await ExamRun.MockAsync(Subject.Reading, ["r1", "r2"], fixture.Context);
+        fixture.BlockWrites();
+        run.Start();
+        fixture.AllowWrites();
+        fixture.Time.Advance(10);
+        Assert.AreEqual(10, fixture.Store.Attempts().Single().Elapsed);
+    }
+
+    [TestMethod]
+    public async Task HalfAnEmojiIsJustAWrongAnswer()
+    {
+        using var fixture = await PracticeFixture.CreateAsync();
+        using var run = await ExamRun.PracticeAsync("r1", fixture.Context);
+        run.Start();
+        run.Session.Respond(1, "tea \uD83D");
+        run.Submit();
+        Assert.AreEqual(0, run.Session.Grade!.Correct);
+        Assert.HasCount(2, fixture.Store.Mistakes());
+    }
+
+    [TestMethod]
     public async Task InterruptedMockExamContinuesWhereItStopped()
     {
         using var fixture = await PracticeFixture.CreateAsync();
@@ -216,7 +309,7 @@ public class IntensiveRunTests
         fixture.Time.Advance(2.5);
         Assert.AreEqual("", log.Take());
         fixture.Time.Advance(1);
-        Assert.AreEqual((1, "Current"), (run.Current, log.Take()));
+        Assert.AreEqual((1, "Current CurrentSentence"), (run.Current, log.Take()));
         run.Audio.Seek(5.5);
         Assert.AreEqual(2, run.Current);
         run.Move(-1);
@@ -225,6 +318,21 @@ public class IntensiveRunTests
         run.Move(-1);
         Assert.AreEqual(0, run.Current);
         Assert.IsEmpty(fixture.Store.Attempts());
+    }
+
+    /// <summary>2002 ms are 2.002 s, and this times 1000 is a little less than 2002.</summary>
+    [TestMethod]
+    public void SentenceStartsExactlyAtItsTime()
+    {
+        var time = new ManualTime();
+        var player = new AudioPlayer([new AudioTrack(Make.Sound(10), "a", 0)], (_, format) => new SilentAudioOutput(format.Duration, time), time);
+        using var run = new IntensiveRun(Make.Unit("u"), Make.Transcript((0, 0, 900), (1, 1001, 1900), (2, 2002, 3000), (3, 3500, 4000)), player);
+        run.Play(run.Sentences[3]);
+        run.Move(-1);
+        Assert.AreEqual(2, run.Current);
+        run.Move(1);
+        Assert.AreEqual(3, run.Current);
+        Assert.AreEqual(1, SentenceTracker.WordAt(2.502, run.Sentences[2]));
     }
 
     [TestMethod]
@@ -337,6 +445,28 @@ public class WritingRunTests
     }
 
     [TestMethod]
+    public async Task FinishedVersionIsSavedOnceThereIsRoom()
+    {
+        using var fixture = await PracticeFixture.CreateAsync();
+        using var run = await OpenAsync(fixture, false, "w1");
+        var log = new ChangeLog(run);
+        run.Write("First", 0);
+        Assert.AreEqual("Texts CanSubmit Progress", log.Take());
+        Assert.IsTrue(run.CanSubmit);
+        fixture.BlockWrites();
+        run.Submit();
+        Assert.IsTrue(run.IsSubmitted && !run.IsSaved);
+        // The next draft doesn't replace the version that still waits.
+        run.StartNewDraft(keepsText: false);
+        fixture.AllowWrites();
+        log.Take();
+        fixture.Time.Advance(10);
+        Assert.IsTrue(run.IsSaved);
+        Assert.Contains("IsSaved", log.Take());
+        Assert.AreEqual(("First", true), (fixture.Store.Essays().Single().Text, fixture.Store.Essays().Single().IsSubmitted));
+    }
+
+    [TestMethod]
     public async Task NewDraftKeepsTheOldVersion()
     {
         using var fixture = await PracticeFixture.CreateAsync();
@@ -400,5 +530,18 @@ public class SpellingRunTests
         run.Dispose();
         await run.PlayAsync("media/word.mp3");
         Assert.HasCount(3, fixture.Outputs);
+    }
+
+    /// <summary>Some editions of Windows come without a media player.</summary>
+    [TestMethod]
+    public async Task MissingMediaPlayerIsReported()
+    {
+        using var fixture = await PracticeFixture.CreateAsync();
+        var context = fixture.Context with { Audio = (_, _) => throw new System.Runtime.InteropServices.COMException("Class not registered") };
+        using var run = await SpellingRun.OpenAsync("s1", context);
+        await run.PlayAsync("media/word.mp3");
+        Assert.AreEqual(L.T("Can’t play the audio: %@", "Class not registered"), run.AudioError);
+        var error = await Assert.ThrowsExactlyAsync<PackException>(() => IntensiveRun.OpenAsync("l1", context));
+        Assert.AreEqual(run.AudioError, error.Message);
     }
 }

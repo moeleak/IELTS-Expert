@@ -13,6 +13,7 @@ public sealed partial class WritingRun : ObservableObject, IDisposable
     private readonly PracticeContext context;
     private readonly Essay?[] essays;
     private readonly string[] texts;
+    private readonly PersistentWrite submission;
     private PracticeClock? clock;
     private ITimer? saveTimer;
     private bool isDiscarded;
@@ -21,6 +22,8 @@ public sealed partial class WritingRun : ObservableObject, IDisposable
     public WritingRun(IReadOnlyList<WritingTask> tasks, bool isMock, PracticeContext context)
     {
         this.context = context;
+        submission = new PersistentWrite(context.Time);
+        submission.Changed += () => OnPropertyChanged(nameof(IsSaved));
         Tasks = tasks;
         IsMock = isMock;
         Limit = (isMock ? MockPaper.Minutes : tasks[0].Minutes) * 60;
@@ -49,6 +52,9 @@ public sealed partial class WritingRun : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool IsSubmitted { get; private set; }
 
+    /// <summary>False while a finished version waits for a disk with free space.</summary>
+    public bool IsSaved => submission.IsDone;
+
     public IReadOnlyList<string> Texts => texts;
     public WritingTask Task => Tasks[Index];
     public string PackID => context.Content.PackID;
@@ -71,7 +77,7 @@ public sealed partial class WritingRun : ObservableObject, IDisposable
         texts[index] = text;
         saveTimer?.Dispose();
         saveTimer = context.Time.CreateTimer(_ => Save(), null, SaveDelay, Timeout.InfiniteTimeSpan);
-        OnPropertyChanged(nameof(Texts));
+        ReportTexts();
     }
 
     /// <summary>A task without any text leaves no record.</summary>
@@ -91,7 +97,8 @@ public sealed partial class WritingRun : ObservableObject, IDisposable
         clock?.Dispose();
         Update();
         for (var index = 0; index < essays.Length; index++) essays[index] = essays[index] is { } essay ? essay with { SubmittedAt = context.Time.GetUtcNow() } : null;
-        Store.Save([.. essays.OfType<Essay>()]);
+        Essay[] submitted = [.. essays.OfType<Essay>()];
+        submission.Run(() => Store.Save(submitted));
         IsSubmitted = true;
     }
 
@@ -103,7 +110,7 @@ public sealed partial class WritingRun : ObservableObject, IDisposable
         Elapsed = 0;
         IsSubmitted = false;
         StartClock();
-        OnPropertyChanged(nameof(Texts));
+        ReportTexts();
     }
 
     /// <summary>Leaves without keeping anything.</summary>
@@ -119,8 +126,16 @@ public sealed partial class WritingRun : ObservableObject, IDisposable
     {
         if (isDisposed) return;
         Save();
+        submission.Dispose();
         isDisposed = true;
         clock?.Dispose();
+    }
+
+    private void ReportTexts()
+    {
+        OnPropertyChanged(nameof(Texts));
+        OnPropertyChanged(nameof(CanSubmit));
+        OnPropertyChanged(nameof(Progress));
     }
 
     private void StartClock()

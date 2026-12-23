@@ -8,6 +8,8 @@ namespace IELTSExpert.Core.Storage;
 /// <summary>Reads and writes the records of one question pack.</summary>
 public sealed class RecordStore(RecordDatabase database, string packID, TimeProvider? time = null)
 {
+    private const string AnnotationsOfUnit = "SELECT * FROM annotations WHERE pack_id = $pack AND unit_id = $unit ORDER BY created_at, id";
+
     private readonly TimeProvider time = time ?? TimeProvider.System;
 
     public string PackID => packID;
@@ -23,9 +25,9 @@ public sealed class RecordStore(RecordDatabase database, string packID, TimeProv
     // MARK: Answering
 
     /// <summary>The latest first.</summary>
-    public IReadOnlyList<Attempt> Attempts() => database.Query("SELECT * FROM attempts WHERE pack_id = $pack ORDER BY updated_at DESC, id", ReadAttempt, ("$pack", packID));
+    public IReadOnlyList<Attempt> Attempts() => database.Read("SELECT * FROM attempts WHERE pack_id = $pack ORDER BY updated_at DESC, id", ReadAttempt, ("$pack", packID));
 
-    public Attempt? Attempt(Guid id) => database.Query("SELECT * FROM attempts WHERE pack_id = $pack AND id = $id", ReadAttempt, ("$pack", packID), ("$id", Text(id))).FirstOrDefault();
+    public Attempt? Attempt(Guid id) => database.Read("SELECT * FROM attempts WHERE pack_id = $pack AND id = $id", ReadAttempt, ("$pack", packID), ("$id", Text(id))).FirstOrDefault();
 
     /// <summary>The unsubmitted attempt of a practice.</summary>
     public Attempt? UnfinishedPractice(string unitID) => Attempts().FirstOrDefault(attempt => !attempt.IsMock && !attempt.IsSubmitted && attempt.UnitIDs is [var only] && only == unitID);
@@ -48,9 +50,9 @@ public sealed class RecordStore(RecordDatabase database, string packID, TimeProv
     // MARK: Mistakes
 
     /// <summary>The latest first.</summary>
-    public IReadOnlyList<Mistake> Mistakes() => database.Query("SELECT * FROM mistakes WHERE pack_id = $pack ORDER BY last_wrong_at DESC, id", ReadMistake, ("$pack", packID));
+    public IReadOnlyList<Mistake> Mistakes() => database.Read("SELECT * FROM mistakes WHERE pack_id = $pack ORDER BY last_wrong_at DESC, id", ReadMistake, ("$pack", packID));
 
-    public int OpenMistakeCount() => (int)database.Query("SELECT count(*) FROM mistakes WHERE pack_id = $pack AND mastered_at IS NULL", reader => reader.GetInt64(0), ("$pack", packID))[0];
+    public int OpenMistakeCount() => (int)database.Read("SELECT count(*) FROM mistakes WHERE pack_id = $pack AND mastered_at IS NULL", reader => reader.GetInt64(0), ("$pack", packID)).FirstOrDefault();
 
     public bool SetMastered(long mistakeID, bool isMastered) => database.Write(RecordKinds.Mistakes, () =>
         database.Execute("UPDATE mistakes SET mastered_at = $time WHERE id = $id", ("$id", mistakeID), ("$time", isMastered ? Now : null)));
@@ -58,8 +60,7 @@ public sealed class RecordStore(RecordDatabase database, string packID, TimeProv
     // MARK: Annotations
 
     /// <summary>In the order they were made.</summary>
-    public IReadOnlyList<Annotation> Annotations(string unitID) => database.Query(
-        "SELECT * FROM annotations WHERE pack_id = $pack AND unit_id = $unit ORDER BY created_at, id", ReadAnnotation, ("$pack", packID), ("$unit", unitID));
+    public IReadOnlyList<Annotation> Annotations(string unitID) => database.Read(AnnotationsOfUnit, ReadAnnotation, ("$pack", packID), ("$unit", unitID));
 
     /// <summary>Merges with overlapping highlights that have no note; those with a note stay separate.</summary>
     /// <returns>The id of the new annotation; null when it couldn't be saved.</returns>
@@ -69,7 +70,7 @@ public sealed class RecordStore(RecordDatabase database, string packID, TimeProv
         var isSaved = database.Write(RecordKinds.Annotations, () =>
         {
             var merged = range;
-            foreach (var annotation in Annotations(unitID).Where(item => item.Anchor == anchor && item.Note is null && !item.Range.Intersect(range).IsEmpty))
+            foreach (var annotation in database.Query(AnnotationsOfUnit, ReadAnnotation, ("$pack", packID), ("$unit", unitID)).Where(item => item.Anchor == anchor && item.Note is null && !item.Range.Intersect(range).IsEmpty))
             {
                 if (note is null) merged = merged.Union(annotation.Range);
                 database.Execute("DELETE FROM annotations WHERE id = $id", ("$id", annotation.Id));
@@ -90,7 +91,7 @@ public sealed class RecordStore(RecordDatabase database, string packID, TimeProv
     // MARK: Writing
 
     /// <summary>The latest first.</summary>
-    public IReadOnlyList<Essay> Essays() => database.Query("SELECT * FROM essays WHERE pack_id = $pack ORDER BY updated_at DESC, id", ReadEssay, ("$pack", packID));
+    public IReadOnlyList<Essay> Essays() => database.Read("SELECT * FROM essays WHERE pack_id = $pack ORDER BY updated_at DESC, id", ReadEssay, ("$pack", packID));
 
     public Essay? Draft(string unitID) => Essays().FirstOrDefault(essay => essay.UnitID == unitID && !essay.IsSubmitted && !essay.IsMock);
 
@@ -116,7 +117,7 @@ public sealed class RecordStore(RecordDatabase database, string packID, TimeProv
 
     // MARK: Spelling
 
-    public IReadOnlyList<SpellingRecord> Spelling() => database.Query(
+    public IReadOnlyList<SpellingRecord> Spelling() => database.Read(
         "SELECT unit_id, item_id, attempts, mistakes, is_mastered FROM spelling WHERE pack_id = $pack ORDER BY unit_id, item_id",
         reader => new SpellingRecord(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetBoolean(4)), ("$pack", packID));
 

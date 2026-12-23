@@ -38,13 +38,14 @@ public sealed class RecordDatabase : IDisposable
     ];
 
     private readonly SqliteConnection connection;
+    private bool hasReadFailed;
 
     /// <param name="path">The file, which is created together with its folder; ":memory:" for tests.</param>
     public RecordDatabase(string path)
     {
         if (path != ":memory:" && Path.GetDirectoryName(path) is { Length: > 0 } directory) Directory.CreateDirectory(directory);
-        // A pooled connection would keep the file open after Dispose.
-        connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = false }.ToString());
+        // A pooled connection would keep the file open after Dispose. The timeout is the time that the window stands still when another program locks the file.
+        connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = false, DefaultTimeout = 1 }.ToString());
         try
         {
             connection.Open();
@@ -65,6 +66,9 @@ public sealed class RecordDatabase : IDisposable
     /// <summary>Records could not be saved, for example because the disk is full. The message is in the interface language.</summary>
     public event Action<string>? WriteFailed;
 
+    /// <summary>Records could not be read, for example because a part of the file is damaged. Reported once. The message is in the interface language.</summary>
+    public event Action<string>? ReadFailed;
+
     public void Dispose() => connection.Dispose();
 
     /// <summary>Runs changes in one transaction. A failure must not interrupt an exam, so it is only reported.</summary>
@@ -83,6 +87,18 @@ public sealed class RecordDatabase : IDisposable
         }
         Changed?.Invoke(kinds);
         return true;
+    }
+
+    /// <summary>Reads outside of a transaction. Records that can't be read appear empty, so that the question pack stays usable.</summary>
+    internal List<T> Read<T>(string sql, Func<SqliteDataReader, T> read, params ReadOnlySpan<(string Name, object? Value)> parameters)
+    {
+        try { return Query(sql, read, parameters); }
+        catch (SqliteException error)
+        {
+            if (!hasReadFailed) ReadFailed?.Invoke(L.T("Can’t read your records: %@", error.Message));
+            hasReadFailed = true;
+            return [];
+        }
     }
 
     internal void Execute(string sql, params ReadOnlySpan<(string Name, object? Value)> parameters)

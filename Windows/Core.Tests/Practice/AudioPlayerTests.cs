@@ -151,6 +151,46 @@ public sealed class AudioPlayerTests : IDisposable
     }
 
     [TestMethod]
+    public void PlayingAgainAfterAFailureContinuesAtThePosition()
+    {
+        player.Select(1);
+        player.Seek(7);
+        outputs[2].Defect = "no device";
+        player.Play();
+        time.Advance(1);
+        Assert.AreEqual(("no device", "2 7.0 paused"), (player.Error, State));
+        player.Play();
+        time.Advance(1);
+        Assert.AreEqual(("no device", "2 7.0 paused"), (player.Error, State), "it failed again");
+        outputs[2].Defect = null;
+        outputs[2].Position = 0;
+        player.Play();
+        time.Advance(1);
+        Assert.AreEqual((null, "2 8.0 playing"), (player.Error, State));
+    }
+
+    [TestMethod]
+    public void FailureOfALaterTrackAppearsWhenItsTurnComes()
+    {
+        outputs[1].Defect = "no device";
+        outputs[1].Fail("no device");
+        player.Play();
+        time.Advance(3);
+        Assert.AreEqual((null, "0 3.0 playing"), (player.Error, State));
+        time.Advance(2);
+        Assert.AreEqual(("no device", "1 0.0 paused"), (player.Error, State));
+    }
+
+    [TestMethod]
+    public void AnotherTrackHasAnotherDuration()
+    {
+        var log = new ChangeLog(player);
+        player.Select(1);
+        Assert.AreEqual("TrackIndex Duration CurrentUnit", log.Take());
+        Assert.AreEqual((20.0, 1), (player.Duration, player.CurrentUnit));
+    }
+
+    [TestMethod]
     public void BrokenSoundIsRejectedAndNothingStaysOpen()
     {
         outputs.Clear();
@@ -165,7 +205,11 @@ public sealed class AudioPlayerTests : IDisposable
         player.Play();
         player.Dispose();
         time.Advance(60);
+        // The report was already on its way.
+        outputs[0].Fail("no device");
+        player.Play();
+        player.Seek(2);
         Assert.IsFalse(player.IsPlaying);
-        Assert.AreEqual(0, player.TrackIndex);
+        Assert.AreEqual((0, null), (player.TrackIndex, player.Error));
     }
 }

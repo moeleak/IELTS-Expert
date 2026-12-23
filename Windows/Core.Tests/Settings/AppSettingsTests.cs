@@ -43,6 +43,18 @@ public class AppSettingsTests
     }
 
     [TestMethod]
+    public void SettingsHeldByAnotherProgramAreNotReplaced()
+    {
+        if (!HeldFile.IsPossible) Assert.Inconclusive("needs a user without special rights");
+        using var directory = new TemporaryDirectory();
+        new AppSettings(directory["Settings.json"]).TextSize = 20;
+        AppSettings settings;
+        using (new HeldFile(directory["Settings.json"])) settings = new AppSettings(directory["Settings.json"]);
+        settings.WindowPlacement = "1,2,3,4";
+        Assert.AreEqual((20, null), (new AppSettings(directory["Settings.json"]).TextSize, new AppSettings(directory["Settings.json"]).WindowPlacement));
+    }
+
+    [TestMethod]
     public void SettingsOfANewerVersionAreKept()
     {
         using var directory = new TemporaryDirectory();
@@ -56,8 +68,9 @@ public class AppSettingsTests
     {
         using var directory = new TemporaryDirectory();
         Assert.IsNull(new AppPaths(new LaunchOptions([], true), directory.Path).BundledPack);
-        File.WriteAllText(directory[AppPaths.BundledPackName], "");
-        Assert.AreEqual(directory[AppPaths.BundledPackName], new AppPaths(new LaunchOptions([], true), directory.Path).BundledPack);
+        // The installer keeps the name of the download, which contains the version.
+        File.WriteAllText(directory["IELTS-Expert-2026.12.22.ieltspack"], "");
+        Assert.AreEqual(directory["IELTS-Expert-2026.12.22.ieltspack"], new AppPaths(new LaunchOptions([], true), directory.Path).BundledPack);
         var paths = new AppPaths(new LaunchOptions(["-SupportDirectory", directory.Path, "-PackBaseURL", "http://127.0.0.1:8000/"], true), directory.Path);
         Assert.AreEqual(directory["Settings.json"], paths.Settings);
         Assert.AreEqual("http://127.0.0.1:8000/", paths.PackFolder?.AbsoluteUri);

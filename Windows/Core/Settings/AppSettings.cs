@@ -24,7 +24,14 @@ public sealed class AppSettings : INotifyPropertyChanged
     public AppSettings(string? path = null)
     {
         this.path = path;
-        values = Load(path);
+        try { values = path is not null && JsonNode.Parse(Files.Retry(() => File.ReadAllBytes(path))) is JsonObject saved ? saved : []; }
+        catch (Exception error) when (error is JsonException || Files.IsMissing(error)) { values = []; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Another program holds the file. Saving now would replace all settings with the standard ones.
+            values = [];
+            this.path = null;
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -54,12 +61,6 @@ public sealed class AppSettings : INotifyPropertyChanged
         if (options["PackPath"] is { } pack) CustomPack = pack;
         if (Enum.TryParse(options["ExamAppearance"], ignoreCase: true, out ExamAppearance appearance)) ExamAppearance = appearance;
         if (options["UpdateChecks"] is not null) ChecksForUpdates = options.IsOn("UpdateChecks");
-    }
-
-    private static JsonObject Load(string? path)
-    {
-        try { return path is not null && JsonNode.Parse(File.ReadAllBytes(path)) is JsonObject saved ? saved : []; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return []; }
     }
 
     private T? Value<T>(string name) => values[name] is JsonValue value && value.TryGetValue(out T? result) ? result : default;
