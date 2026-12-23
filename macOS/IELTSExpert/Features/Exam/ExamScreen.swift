@@ -39,10 +39,8 @@ struct ExamScreen: View {
         .onChange(of: session.flagged) { run.save() }
         .onChange(of: session.unitIndex) { if session.isReview { run.audio?.select(unit: session.unitIndex) } }
         .onChange(of: run.audio?.trackIndex) { if run.isLiveMock, let unit = run.audio?.currentUnit { session.show(unit: unit) } }
-        .onDisappear {
-            run.audio?.pause()
-            run.save()
-        }
+        .onDisappear { run.close() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in run.close() }
         .sheet(isPresented: $isConfirmingLeave) {
             ConfirmationSheet.leaving(message: String(localized: "Save it to continue from this point later in History."), confirmTitle: String(localized: "Save and Leave"), onConfirm: navigator.close) {
                 run.discard()
@@ -130,12 +128,13 @@ private struct NativeExamView: View {
             if !session.isMock, run.showsScore {
                 ToolbarItem {
                     Button("Retake", systemImage: "arrow.counterclockwise") {
-                        // The last attempt is submitted, so closing and reopening starts a new one.
+                        // This attempt is submitted, so practising again starts a new one. Close it first, because it may have been opened in the same way.
                         navigator.close()
                         let id = session.unit.id
                         Task { navigator.open(.practice(unitID: id)) }
                     }
                     .help("Retake")
+                    .accessibilityIdentifier("retake")
                 }
             }
             ToolbarItem { Button("Explanation", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("Show or hide explanations") }

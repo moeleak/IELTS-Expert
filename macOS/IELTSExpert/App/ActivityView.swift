@@ -14,6 +14,10 @@ struct ActivityView: View {
 
     var body: some View {
         switch activity {
+        case .exercise(let id):
+            LoadingView(paths: library.paths(forExam: id)) {
+                try await ExamRun.exercise(unitID: id, content: content, store: store)
+            } content: { ExamScreen(run: $0) }
         case .practice(let id):
             LoadingView(paths: library.paths(forExam: id)) {
                 try await ExamRun.practice(unitID: id, content: content, store: store)

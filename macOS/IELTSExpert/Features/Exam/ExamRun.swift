@@ -48,6 +48,18 @@ final class ExamRun {
 
     // MARK: Creation
 
+    /// Continues the unfinished attempt of a unit. Without one, reviews the last submitted attempt, or starts the first one.
+    static func exercise(unitID: String, content: LibraryContent, store: RecordStore) async throws -> ExamRun {
+        let unfinished = store.unfinishedPractice(unitID: unitID)
+        // The first version left records without answers, and so does an app that is killed. They must not hide the review.
+        if unfinished?.isEmpty ?? true, let submitted = store.submittedPractice(unitID: unitID) {
+            if let unfinished { store.delete(unfinished) }
+            return try await resume(submitted, content: content, store: store)
+        }
+        return try await practice(unitID: unitID, content: content, store: store)
+    }
+
+    /// Continues the unfinished attempt of a unit, or starts a new one.
     static func practice(unitID: String, content: LibraryContent, store: RecordStore) async throws -> ExamRun {
         if let unfinished = store.unfinishedPractice(unitID: unitID) { return try await resume(unfinished, content: content, store: store) }
         let unit = try await content.reader.exam(unitID)
@@ -130,10 +142,20 @@ final class ExamRun {
     func save(force: Bool = false) {
         guard let attempt, !session.isReview, !isDiscarded else { return }
         secondsSinceSave = 0
-        guard isStored || force || !session.responses.isEmpty || !session.flagged.isEmpty else { return }
+        guard isStored || force || !isEmpty else { return }
         write(to: attempt)
         store.save()
     }
+
+    /// Saves and stops when the screen or the app closes.
+    func close() {
+        audio?.pause()
+        save()
+        // The last answer was removed again. The empty record would hide the review of the attempt before it.
+        if isStored, !isDiscarded, !session.isReview, !session.isMock, isEmpty { discard() }
+    }
+
+    private var isEmpty: Bool { session.responses.isEmpty && session.flagged.isEmpty }
 
     func submit() {
         guard !session.isReview else { return }

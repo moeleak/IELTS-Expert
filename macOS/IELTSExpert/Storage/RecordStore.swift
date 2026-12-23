@@ -30,9 +30,19 @@ struct RecordStore {
     /// The unsubmitted attempt of a practice.
     func unfinishedPractice(unitID: String) -> Attempt? {
         let packID = packID
-        let descriptor = FetchDescriptor<Attempt>(
-            predicate: #Predicate { $0.packID == packID && !$0.isMock && $0.submittedAt == nil }, sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
-        return ((try? context.fetch(descriptor)) ?? []).first { $0.unitIDs == [unitID] }
+        return practice(unitID, in: FetchDescriptor(
+            predicate: #Predicate { $0.packID == packID && !$0.isMock && $0.submittedAt == nil }, sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]))
+    }
+
+    /// The last practice that was submitted.
+    func submittedPractice(unitID: String) -> Attempt? {
+        let packID = packID
+        return practice(unitID, in: FetchDescriptor(
+            predicate: #Predicate { $0.packID == packID && !$0.isMock && $0.submittedAt != nil }, sortBy: [SortDescriptor(\.submittedAt, order: .reverse)]))
+    }
+
+    private func practice(_ unitID: String, in descriptor: FetchDescriptor<Attempt>) -> Attempt? {
+        ((try? context.fetch(descriptor)) ?? []).first { $0.unitIDs == [unitID] }
     }
 
     func submit(_ attempt: Attempt, units: [ExamUnit], grade: UnitGrade) {

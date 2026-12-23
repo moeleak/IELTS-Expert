@@ -70,7 +70,7 @@ struct LibraryView: View {
             if let id = ids.first {
                 Button("Open") { open(id) }
                 if section == .listening { Button("Intensive Listening") { navigator.open(.intensive(unitID: id)) } }
-                if section == .intensive { Button("Practise") { navigator.open(.practice(unitID: id)) } }
+                if section == .intensive { Button("Practise") { navigator.open(.exercise(unitID: id)) } }
             }
         } primaryAction: { ids in
             if let id = ids.first { open(id) }
@@ -123,7 +123,7 @@ struct LibraryView: View {
         case .intensive: navigator.open(.intensive(unitID: id))
         case .spelling: navigator.open(.spelling(unitID: id))
         case .recall: navigator.open(.recall(unitID: id))
-        default: navigator.open(.practice(unitID: id))
+        default: navigator.open(.exercise(unitID: id))
         }
     }
 

@@ -38,6 +38,8 @@ nonisolated enum SidebarSection: String, Hashable, CaseIterable {
 
 /// A task that fills the window. The sidebar and update notices are hidden while it runs.
 nonisolated enum Activity: Hashable {
+    /// Continues an unfinished attempt. Without one, reviews the last submitted attempt, or starts the first one.
+    case exercise(unitID: String)
     /// Continues an unfinished attempt, or starts a new one.
     case practice(unitID: String)
     /// Continues or reviews a particular attempt.

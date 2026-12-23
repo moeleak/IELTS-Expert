@@ -44,6 +44,8 @@ final class Attempt {
         set { responsesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
     }
 
+    var isEmpty: Bool { responses.isEmpty && flagged.isEmpty }
+
     var band: Double? { submittedAt == nil ? nil : BandScale.estimate(subject, correct: correct, total: total) }
 }
 

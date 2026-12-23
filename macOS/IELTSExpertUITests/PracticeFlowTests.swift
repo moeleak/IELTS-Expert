@@ -62,6 +62,7 @@ final class PracticeFlowTests: XCTestCase {
     }
 
     /// Completes a unit made of choices and blanks with one deliberate mistake, then checks the score, finds the evidence, and verifies that the record survives a restart.
+    /// Opened again, it is a review until it is done again.
     private func answerAndReview(_ subject: Subject, section: String, evidence: String) throws {
         let unit = try unit(subject) { unit in
             unit.groups.allSatisfy { [.completion, .judgement, .singleChoice].contains($0.kind) } && unit.questions.allSatisfy { $0.evidence != nil }
@@ -99,6 +100,30 @@ final class PracticeFlowTests: XCTestCase {
         element(section).click()
         search(unit.title)
         XCTAssert(window.staticTexts["\(total - 1)/\(total)"].waitForExistence(timeout: 5))
+
+        func reopen() { open(unit, in: section) }
+        func retake() {
+            element("retake").click()
+            XCTAssert(element("submit").waitForExistence(timeout: 20))
+            XCTAssertEqual(element("number-\(wrong)").value as? String, "Unanswered")
+            XCTAssertFalse(element("score").exists)
+        }
+        reopen()
+        XCTAssert(element("score").waitForExistence(timeout: 5))
+        XCTAssertEqual(element("number-\(wrong)").value as? String, "Incorrect")
+        capture("reopened-\(subject.rawValue)")
+        // Without an answer, a new attempt leaves nothing. With one it is continued.
+        retake()
+        element("close-activity").click()
+        reopen()
+        XCTAssert(element("score").waitForExistence(timeout: 5))
+        retake()
+        let group = try XCTUnwrap(unit.groups.last)
+        try answer(XCTUnwrap(group.questions.last), in: group, wrongly: false)
+        element("close-activity").click()
+        reopen()
+        XCTAssert(element("submit").waitForExistence(timeout: 5))
+        XCTAssertEqual(element("number-\(wrong)").value as? String, "Answered")
     }
 
     /// The title column absorbs the sidebar width so the other columns stay in place.
