@@ -437,6 +437,8 @@ async fn a_file_opened_during_a_slow_connection_stays() {
 async fn choosing_a_file_cancels_an_update() {
     let online = Online::new();
     online.model().open_online_pack().await;
+    let state = online.model.state();
+    assert_eq!(state.online_pack_version.as_deref(), Some("1"), "{state:?}");
     let release = online.publish("2").await;
     online.connection.hold();
     let installing = tokio::spawn(online.model().install(release.clone()));
@@ -450,8 +452,8 @@ async fn choosing_a_file_cancels_an_update() {
     assert_eq!(pack_id(&online.model).as_deref(), Some("mine.ieltspack"));
     assert!(!online.model.state().is_installing);
     online.model().open_online_pack().await;
-    let version = online.model.state().online_pack_version;
-    assert_eq!(version.as_deref(), Some("1"));
+    let state = online.model.state();
+    assert_eq!(state.online_pack_version.as_deref(), Some("1"), "{state:?}");
 }
 
 #[tokio::test]
