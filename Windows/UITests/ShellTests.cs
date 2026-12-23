@@ -199,6 +199,35 @@ public class ShellTests
         File.WriteAllText(Path.Combine(bucket, "latest.json"), $$"""{"packID":"ielts-expert.sample","version":"{{version}}","file":"sample-{{version}}.ieltspack","size":{{new FileInfo(Pack).Length}},"minimumAppVersion":"{{minimumAppVersion}}"}""");
     }
 
+    /// <summary>Over a slow connection, the text of a task is there before its picture.</summary>
+    [TestMethod]
+    [DataRow("native")]
+    [DataRow("computer")]
+    public async Task PicturesAreLoadedBesideTheText(string appearance)
+    {
+        var bucket = Directory.CreateDirectory(Path.Combine(support, "bucket")).FullName;
+        Publish(bucket, "1.0");
+        using var server = new RangeServer(bucket);
+        using var app = new AppDriver(TestContext, Options("-Language", "en", "-ExamAppearance", appearance, "-PackBaseURL", server.Base.ToString()));
+        app.Click("pack-online");
+        app.Click("sidebar-writing");
+        var task = app.Find("unit-sample-w1").BoundingRectangle.Center();
+        await server.FailAsync("slow");
+        app.DoubleClick(task);
+        app.Find("prompt");
+        var ring = app.Find("image-loading").BoundingRectangle;
+        app.Screenshot($"{appearance}-loading");
+        Assert.AreEqual(ring.Width, ring.Height, "The ring is round");
+        Assert.AreEqual(app.Find("prompt/0").BoundingRectangle.Center().X, ring.Center().X, 24, "The ring is in the middle of the text");
+        app.Find("question-image");
+        app.Screenshot($"{appearance}-loaded");
+        // The picture of a writing task is large enough.
+        app.Click("question-image");
+        Thread.Sleep(500);
+        Assert.IsFalse(app.Has("zoom"));
+        Assert.IsFalse(app.Has("image-loading"));
+    }
+
     [TestMethod]
     public void OnlinePackIsDownloadedBitByBitAndCompletely()
     {

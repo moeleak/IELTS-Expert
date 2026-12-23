@@ -1,3 +1,4 @@
+using System.Drawing;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 
@@ -42,8 +43,8 @@ public class TextTests
     {
         using var app = OpenText(0);
         app.Drag(app.Words("text-1", "expected").End(), app.Words("text-1", "nobody").Start());
-        app.Find("annotate-note");
-        app.Screenshot("above");
+        Assert.IsGreaterThanOrEqualTo(app.Words("text-1", "nobody").Bottom, app.Find("annotate-note").BoundingRectangle.Top, "The popover is below the text");
+        app.Screenshot("backwards");
         app.Click("annotate-note");
         app.WaitForText("page-log", text => text.StartsWith("note ", StringComparison.Ordinal) && text.Contains("“nobody had expected”", StringComparison.Ordinal));
         // A click on the note opens it in the panel of the exam style.
@@ -88,6 +89,23 @@ public class TextTests
         Assert.IsLessThan(before.Y, after.Y);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.WaitUntilGone("annotate-note");
+    }
+
+    /// <summary>The control for text fills the whole width, but only its words have the cursor for text.</summary>
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(2)]
+    public void OnlyWordsHaveTheCursorForText(int style)
+    {
+        using var app = OpenText(style);
+        var last = app.Words("page-option", "selected");
+        Assert.AreEqual("IBeam", app.CursorAt(last.Center()));
+        // An option can be clicked everywhere.
+        Assert.AreEqual("Hand", app.CursorAt(new Point(last.Right + 50, last.Center().Y)));
+        Assert.AreEqual("IBeam", app.CursorAt(app.Words("text-0", "library").Center()));
+        Assert.AreEqual("IBeam", app.CursorAt(app.Words("text-0", "opened").Center()));
+        var text = app.Find("text-0").BoundingRectangle;
+        Assert.AreEqual("Arrow", app.CursorAt(new Point(text.Left - 6, text.Center().Y)));
     }
 
     [TestMethod]

@@ -151,7 +151,7 @@ public class ModuleTests
     {
         using var app = Start(Native, theme, language);
         Open(app, "spelling", "sample-s1");
-        app.Find("spelling-field");
+        app.WaitForFocus("spelling-field");
         app.Screenshot("question");
         // Enter checks, and Enter goes on. The cursor is always in the field.
         void Type(string word)

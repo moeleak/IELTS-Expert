@@ -390,6 +390,11 @@ public class PracticeTests
         var unit = Unit(Subject.Reading, unit => unit.Passage?.Paragraphs.Count > 2);
         using var app = Start(Native);
         Open(app, unit);
+        // The title fills the whole width, but there is nothing to select after its words.
+        var title = app.Find("title").BoundingRectangle;
+        Assert.AreEqual("IBeam", app.CursorAt(app.Words("title", Words(app, "title", 0)).Center()));
+        Assert.AreEqual("Arrow", app.CursorAt(new Point(title.Right - 10, title.Center().Y)));
+
         SelectText(app, ReadingOrder.Paragraph(0), 0);
         app.Click("annotate-note");
         app.Find("note-field");
@@ -399,10 +404,32 @@ public class PracticeTests
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
         app.WaitUntilGone("note-field");
         Assert.IsFalse(app.Has("PrimaryButton"));
+        // The flyout still takes clicks while it fades out.
+        Thread.Sleep(300);
         var place = app.Words(ReadingOrder.Paragraph(0), Words(app, ReadingOrder.Paragraph(0), 0));
         // A click on it opens the note again.
         app.Click(place.Center());
         app.WaitUntil(() => app.Value("note-field") == "two lines");
+        Assert.IsGreaterThanOrEqualTo(place.Bottom, app.Find("note-field").BoundingRectangle.Top);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
+        app.WaitUntilGone("note-field");
+
+        // Everything is below the text, also at the end of the page, which makes room for it.
+        var last = ReadingOrder.Paragraph(unit.Passage!.Paragraphs.Count - 1);
+        app.Window.Patterns.Transform.Pattern.Resize(1000, 640);
+        Thread.Sleep(500);
+        app.Find(last).Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
+        AppDriver.Move(app.Find("passage").BoundingRectangle.Center());
+        Mouse.Scroll(-20);
+        Thread.Sleep(500);
+        app.Screenshot("end");
+        var words = SelectText(app, last, 0);
+        Assert.IsGreaterThanOrEqualTo(app.Words(last, words).Bottom, app.Find("annotate-note").BoundingRectangle.Top);
+        app.Click("annotate-note");
+        var field = app.Find("note-field").BoundingRectangle;
+        app.Screenshot("note-at-the-end");
+        Assert.IsGreaterThanOrEqualTo(app.Words(last, words).Bottom, field.Top);
+        app.AssertInside("note-save");
     }
 
     // MARK: Exam style
@@ -492,8 +519,12 @@ public class PracticeTests
         app.WaitUntilGone("start-audio");
         app.WaitUntil(() => app.Find("play-pause").Name == "Pause");
         app.Screenshot("playing");
-        // The controls have to be useful in the narrow header, too.
-        Assert.IsGreaterThan(120, app.Find("audio-position").BoundingRectangle.Width);
+        // The slider has all of the room in the header, and is still useful when there is little.
+        var width = app.Find("audio-position").BoundingRectangle.Width;
+        Assert.IsGreaterThan(300, width);
+        app.Window.Patterns.Transform.Pattern.Resize(1580, 820);
+        app.WaitUntil(() => Math.Abs(app.Find("audio-position").BoundingRectangle.Width - width - 300) <= 4);
+        app.Screenshot("wide");
         app.Window.Patterns.Transform.Pattern.Resize(900, 700);
         app.AssertInside("exam-notes");
         Thread.Sleep(300);

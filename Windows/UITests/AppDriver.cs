@@ -79,7 +79,7 @@ public sealed class AppDriver : IDisposable
         if (context.CurrentTestOutcome is not UnitTestOutcome.Passed)
         {
             Screenshot("failure");
-            if (!app.HasExited) File.WriteAllText(Path.Combine(Screenshots, $"{context.TestName}-elements.txt"), $"In front: {Foreground()}\nFocus: {Focused}\n{Describe(Window)}");
+            if (!app.HasExited) File.WriteAllText(Path.Combine(Screenshots, $"{context.TestName}-elements.txt"), $"In front: {Foreground()}\nFocus: {FocusedElement()}\n{Describe(Window)}");
         }
         if (!app.HasExited) app.Kill();
         app.Dispose();
@@ -128,6 +128,13 @@ public sealed class AppDriver : IDisposable
             try { return automation.FocusedElement() is { } element ? element.Properties.AutomationId.ValueOrDefault ?? element.Properties.Name.ValueOrDefault ?? "" : ""; }
             catch (COMException) { return ""; }
         }
+    }
+
+    /// <summary>Also tells which element without an identifier it is.</summary>
+    private string FocusedElement()
+    {
+        try { return automation.FocusedElement() is { } element ? $"{element.Properties.ControlType.ValueOrDefault} {element.Properties.ClassName.ValueOrDefault} id={element.Properties.AutomationId.ValueOrDefault} name={element.Properties.Name.ValueOrDefault}" : "nothing"; }
+        catch (System.Runtime.InteropServices.COMException error) { return error.Message; }
     }
 
     public void WaitForFocus(string id) => Wait(() => Focused == id ? id : null, () => $"“{Focused}” has the keyboard instead of {id}");
@@ -260,7 +267,7 @@ public sealed class AppDriver : IDisposable
     }
 
     /// <summary>Moves the pointer like a real mouse. An app in the middle of a click doesn't notice when only the position of the cursor is set.</summary>
-    private static void Move(Point point)
+    public static void Move(Point point)
     {
         var screen = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
         var move = new MOUSEINPUT
@@ -312,6 +319,42 @@ public sealed class AppDriver : IDisposable
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern nint GetForegroundWindow();
+
+    private const int Arrow = 32512, IBeam = 32513, Hand = 32649;
+
+    /// <summary>What the pointer looks like at a place: Arrow, IBeam, Hand, or the number of another cursor.</summary>
+    public string CursorAt(Point point)
+    {
+        Move(point);
+        // The app has to see the pointer and draw it.
+        Thread.Sleep(150);
+        var info = new CursorInfo { Size = Marshal.SizeOf<CursorInfo>() };
+        if (!GetCursorInfo(ref info)) throw new System.ComponentModel.Win32Exception();
+        foreach (var (name, id) in new[] { (nameof(Arrow), Arrow), (nameof(IBeam), IBeam), (nameof(Hand), Hand) })
+        {
+            if (info.Cursor == LoadCursor(0, id)) return name;
+        }
+        return $"{info.Cursor}";
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorInfo
+    {
+        public int Size;
+        public int Flags;
+        public nint Cursor;
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorInfo(ref CursorInfo info);
+
+    [DllImport("user32.dll", EntryPoint = "LoadCursorW")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint LoadCursor(nint module, nint name);
 
     private static string Describe(AutomationElement root)
     {
