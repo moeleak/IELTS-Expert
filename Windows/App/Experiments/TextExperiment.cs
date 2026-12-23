@@ -20,7 +20,7 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
     private const int Copies = 100;
     private static readonly string[] Options = ["a printing press", "two reading rooms", "the old town hall", "a garden behind the building"];
 
-    private readonly TextBlock status = Status("experiment-status"), log = Status("experiment-log");
+    private readonly TextBlock status = Status("experiment-status"), log = Status("experiment-log"), trace = Status("experiment-trace");
     private readonly ContentControl body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, IsTabStop = false };
     private readonly Dictionary<string, List<AnnotationMark>> marks = [];
     private readonly Dictionary<string, AnnotatedText> texts = [];
@@ -37,7 +37,7 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
         var scroll = new Button { Content = "Scroll through the text" };
         AutomationProperties.SetAutomationId(scroll, "experiment-scroll");
         scroll.Click += async (_, _) => await MeasureScrollingAsync();
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { styles, scroll, status } };
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { styles, scroll, status, trace } };
         var grid = new Grid { Padding = new Thickness(16), RowSpacing = 8, RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto }, new() } };
         Grid.SetRow(log, 1);
         Grid.SetRow(body, 2);
@@ -78,6 +78,7 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
             var anchor = $"text-{copy}";
             var text = new AnnotatedText(content, look, anchor, number => number % 2 == 1 ? Blank(number, look) : Gap(number, look, drag)) { Annotations = this, Identifier = anchor };
             texts[anchor] = text;
+            if (copy == 0) Trace(text);
             column.Children.Add(text);
         }
         viewer = new ScrollViewer { Content = column, IsTabStop = false };
@@ -110,6 +111,16 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
         CompositionTarget.Rendering += Finish;
     }
 
+    /// <summary>Records which events reach the text.</summary>
+    private void Trace(UIElement text)
+    {
+        trace.Text = "";
+        void Add(string name, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs args) => trace.Text += $"{name} {args.OriginalSource?.GetType().Name ?? "null"}{(args.Handled ? " handled" : "")}; ";
+        text.AddHandler(PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) => Add("pressed", args)), true);
+        text.AddHandler(PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) => Add("released", args)), true);
+        text.AddHandler(PointerCaptureLostEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) => Add("lost", args)), true);
+    }
+
     private FrameworkElement Blank(int number, TextLook look)
     {
         if (look.Theme is not null)
@@ -120,7 +131,8 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
             blank.Submitted += () => log.Text = $"submitted {number}: {blank.Text}";
             return blank;
         }
-        var field = new TextBox { Width = 150, PlaceholderText = $"{number}", TextAlignment = TextAlignment.Center, Margin = look.InlineMargin(32), IsSpellCheckEnabled = false };
+        var field = new TextBox { Width = 150, PlaceholderText = $"{number}", TextAlignment = TextAlignment.Center, IsSpellCheckEnabled = false };
+        look.PutInLine(field, 32);
         field.GotFocus += (_, _) => log.Text = $"focus {number}";
         AutomationProperties.SetAutomationId(field, $"blank-{number}");
         AutomationProperties.SetName(field, $"Question {number}");
@@ -129,12 +141,12 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
 
     private FrameworkElement Gap(int number, TextLook look, OptionDrag drag)
     {
-        var height = Math.Round(26 * look.Size / 16);
         var label = new TextBlock { FontFamily = look.Font, FontSize = look.Size, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var frame = new Microsoft.UI.Xaml.Shapes.Rectangle { RadiusX = 5, RadiusY = 5, StrokeThickness = 1 };
         if (theme is not null) label.Foreground = theme[color => color.Text];
-        var gap = new Grid { Children = { frame, label }, MinWidth = 130, Height = height, Margin = look.InlineMargin(height), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-        var place = new ContentControl { Content = gap, IsTabStop = false };
+        var gap = new Grid { Children = { frame, label }, MinWidth = 130, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        var place = new ContentControl { Content = gap, IsTabStop = false, VerticalContentAlignment = VerticalAlignment.Stretch };
+        look.PutInLine(place, Math.Round(26 * look.Size / 16));
         AutomationProperties.SetAutomationId(place, $"slot-{number}");
         AutomationProperties.SetName(place, $"Question {number}");
         void Update(bool isTargeted)

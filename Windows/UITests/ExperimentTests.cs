@@ -28,6 +28,7 @@ public class ExperimentTests
     {
         using var app = OpenText(style);
         app.Drag(app.Words("text-0", "library").Start(), app.Words("text-0", "lent").End());
+        TestContext.WriteLine(app.Text("experiment-trace"));
         app.Find("annotate-note");
         app.Screenshot($"popover-{style}");
         app.Click("annotate-highlight");

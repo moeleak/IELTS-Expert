@@ -21,7 +21,6 @@ public sealed partial class ExamBlank : UserControl
     public ExamBlank(int number, TextLook look)
     {
         theme = look.Theme ?? throw new ArgumentException("The exam style needs its colours", nameof(look));
-        var height = Math.Round(24 * theme.Scale);
         input = new TextBox
         {
             Style = (Style)Application.Current.Resources["ExamTextBoxStyle"],
@@ -48,8 +47,7 @@ public sealed partial class ExamBlank : UserControl
         AutomationProperties.SetName(input, L.T("Question %lld", number));
         IsTabStop = false;
         Width = 140 * theme.Scale;
-        Height = height;
-        Margin = look.InlineMargin(height);
+        look.PutInLine(this, Math.Round(24 * theme.Scale));
         Content = new Grid { Children = { input, this.number } };
 
         input.TextChanged += (_, _) =>

@@ -40,7 +40,7 @@ public sealed partial class AnnotatedText : UserControl
     /// <param name="content">The text.</param>
     /// <param name="look">Font and colours.</param>
     /// <param name="anchor">Where annotations of this text are stored.</param>
-    /// <param name="blank">Creates the control for the blank with a number.</param>
+    /// <param name="blank">Creates the control for the blank with a number. Place it with <see cref="TextLook.PutInLine"/>.</param>
     public AnnotatedText(TextContent content, TextLook look, string anchor = "", Func<int, FrameworkElement>? blank = null)
     {
         Source = content;
@@ -48,19 +48,29 @@ public sealed partial class AnnotatedText : UserControl
         this.anchor = anchor;
         IsTabStop = false;
         var paragraph = new Paragraph { FontFamily = look.Font, FontSize = look.Size, TextAlignment = look.IsCentered ? TextAlignment.Center : TextAlignment.Start };
-        paragraph.LineHeight = look.Line.Height + look.LineSpacing;
-        paragraph.LineStackingStrategy = LineStackingStrategy.MaxHeight;
+        var tallest = look.Line.Height;
+        InlineUIContainer Blank(int number)
+        {
+            var child = blank?.Invoke(number) ?? new TextBlock { Text = "____" };
+            if (child.Height > tallest) tallest = child.Height;
+            return new InlineUIContainer { Child = child };
+        }
         foreach (var part in content.Parts)
         {
             Inline inline = part.Inline switch
             {
                 Core.Model.Inline.Text text => Run(text),
-                Core.Model.Inline.Blank { Number: var number } => new InlineUIContainer { Child = blank?.Invoke(number) ?? new TextBlock { Text = "____" } },
+                Core.Model.Inline.Blank { Number: var number } => Blank(number),
                 _ => new LineBreak(),
             };
             elements.Add(inline);
             paragraph.Inlines.Add(inline);
         }
+        // With the other strategies, a line comes too close to a blank above it.
+        paragraph.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        paragraph.LineHeight = tallest + look.LineSpacing;
+        // The extra room is above every line, but there should be none above the first one.
+        block.Margin = new Thickness(0, -look.LineSpacing, 0, 0);
         block.Blocks.Add(paragraph);
         Content = block;
         ApplyColors();
@@ -69,7 +79,12 @@ public sealed partial class AnnotatedText : UserControl
         // The control marks these events as handled.
         block.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPressed), true);
         block.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnReleased), true);
-        block.PointerCaptureLost += (_, _) => pressed = null;
+        // The control gives up the pointer just before it reports that the button was released.
+        block.PointerCaptureLost += (_, _) =>
+        {
+            var lost = pressed;
+            DispatcherQueue.TryEnqueue(() => { if (pressed == lost) pressed = null; });
+        };
         // Each piece of text has its own selection. Clear it when the focus moves away, so that only one is visible at a time.
         block.LostFocus += (_, _) => { if (block.ContextFlyout?.IsOpen != true) ClearSelection(); };
         ActualThemeChanged += (_, _) => { ApplyColors(); Paint(); };
@@ -158,7 +173,7 @@ public sealed partial class AnnotatedText : UserControl
     private void OnPressed(object sender, PointerRoutedEventArgs args)
     {
         // Blanks are inside the control and send their events through it.
-        if (!ReferenceEquals(args.OriginalSource, block) || !args.GetCurrentPoint(block).Properties.IsLeftButtonPressed) return;
+        if (args.OriginalSource is not (null or RichTextBlock) || !args.GetCurrentPoint(block).Properties.IsLeftButtonPressed) return;
         pressed = args.GetCurrentPoint(block).Position;
         selectionBefore = Selection;
     }

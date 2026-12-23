@@ -32,13 +32,13 @@ public sealed record TextLook(ExamTheme? Theme, double Size, bool IsBold = false
     }
 
     /// <summary>
-    /// The margin that puts the text of a control on the baseline of the text around it. The control has a fixed height and centres its text.
-    /// Without a margin its bottom edge would be on the baseline.
+    /// Gives a control between the words a fixed height and puts its text, which has to be centred, on the baseline of the text around it.
+    /// Without the margin its bottom edge would be on the baseline.
     /// </summary>
-    public Thickness InlineMargin(double height)
+    public void PutInLine(FrameworkElement control, double height)
     {
         var (line, baseline) = Line;
-        var padding = (height - line) / 2;
-        return new Thickness(0, padding + LineSpacing, 0, -(padding + line - baseline));
+        control.Height = height;
+        control.Margin = new Thickness(0, 0, 0, -((height - line) / 2 + line - baseline));
     }
 }
