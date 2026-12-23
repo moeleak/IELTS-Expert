@@ -87,7 +87,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 # The Swift test runner passes on a signal mask that blocks SIGTERM; without unblocking it the server could not be stopped.
-signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})
+# Windows has no signal masks.
+if hasattr(signal, "pthread_sigmask"):
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM})
 
 
 def exit_with_parent(parent=os.getppid()):

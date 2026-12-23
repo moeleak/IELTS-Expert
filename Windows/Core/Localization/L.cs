@@ -25,7 +25,7 @@ public static class L
     public static string T(string key, params object?[] arguments) => Format(Windows.Find(key, Language, arguments) ?? App.Find(key, Language, arguments) ?? key, arguments);
 
     /// <summary>A message of the core library.</summary>
-    public static string Error(string key, params object?[] arguments) => Format(Errors.Find(key, Language, arguments) ?? key, arguments);
+    public static string Error(string key, params object?[] arguments) => Format(Windows.Find(key, Language, arguments) ?? Errors.Find(key, Language, arguments) ?? key, arguments);
 
     /// <summary>Chooses the interface language for a language of Windows, such as zh-CN.</summary>
     public static string ClosestLanguage(IEnumerable<string> preferred)

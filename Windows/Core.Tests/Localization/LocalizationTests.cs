@@ -45,7 +45,7 @@ public partial class LocalizationTests
     [TestMethod]
     public void EveryTextInTheCodeIsTranslated()
     {
-        StringCatalog[] app = [StringCatalog.Load("Localizable.xcstrings"), StringCatalog.Load("Windows.xcstrings")], errors = [StringCatalog.Load("PackError.xcstrings")];
+        StringCatalog[] app = [StringCatalog.Load("Localizable.xcstrings"), StringCatalog.Load("Windows.xcstrings")], errors = [StringCatalog.Load("PackError.xcstrings"), StringCatalog.Load("Windows.xcstrings")];
         var problems = new List<string>();
         foreach (var folder in new[] { "App", "Core" })
         {
@@ -57,7 +57,7 @@ public partial class LocalizationTests
                     // "///" lines show examples.
                     if (match.Groups["comment"].Success) continue;
                     var key = match.Groups["key"].Value.Replace("\\\"", "\"", StringComparison.Ordinal);
-                    var catalogs = match.Groups["kind"].Value == "Error" ? errors : app;
+                    var catalogs = match.Groups["kind"].Value is "Error" or "Corrupted" or "Network" ? errors : app;
                     var catalog = catalogs.FirstOrDefault(catalog => catalog.Has(key, L.Chinese));
                     if (catalog is null) problems.Add($"{Path.GetFileName(file)}: no translation of “{key}”");
                     else if (!Placeholders(key).SequenceEqual(Placeholders(catalog.Find(key, L.Chinese, [])!))) problems.Add($"{Path.GetFileName(file)}: other placeholders in the translation of “{key}”");
@@ -69,7 +69,7 @@ public partial class LocalizationTests
 
     private static IEnumerable<string> Placeholders(string text) => PlaceholderPattern().Matches(text).Select(match => match.Value);
 
-    [GeneratedRegex(@"(?<comment>///[^\n]*)?(?:\bL\.(?<kind>T|Error)\(\s*""(?<key>(?:[^""\\]|\\.)*)""|\{\w+:T '?(?<key>[^}']*)'?\})")]
+    [GeneratedRegex(@"(?<comment>///[^\n]*)?(?:\b(?:L\.(?<kind>T|Error)|PackException\.(?<kind>Corrupted|Network))\(\s*""(?<key>(?:[^""\\]|\\.)*)""|\{\w+:T '?(?<key>[^}']*)'?\})")]
     private static partial Regex TextInCode();
 
     [GeneratedRegex("%lld|%@")]
