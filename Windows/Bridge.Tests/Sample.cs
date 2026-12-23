@@ -39,6 +39,9 @@ internal sealed class Sample : IDisposable
     /// <summary>While this is set, no sound can be created for this reason.</summary>
     public string? AudioDefect { get; set; }
 
+    /// <summary>Called on a thread of the library before a sound is created.</summary>
+    public Action? CreatingOutput { get; set; }
+
     public static async Task<Sample> OpenAsync()
     {
         var sample = new Sample();
@@ -67,6 +70,7 @@ internal sealed class Sample : IDisposable
 
     private SilentAudioOutput CreateOutput(byte[] data, AudioFormat format)
     {
+        CreatingOutput?.Invoke();
         if (AudioDefect is { } reason) throw new InvalidOperationException(reason);
         var output = new SilentAudioOutput(format.Duration, Time);
         lock (Outputs) Outputs.Add(output);

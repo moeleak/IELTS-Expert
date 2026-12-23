@@ -332,7 +332,11 @@ public class ExamRunTests
         await cancellation.CancelAsync();
         await Assert.ThrowsAsync<OperationCanceledException>(() => sample.Context.ExerciseAsync("sample-l1", cancellation.Token));
         using var late = new CancellationTokenSource();
+        using var gate = new ManualResetEventSlim();
+        sample.CreatingOutput = gate.Wait;
         var opening = sample.Context.ExerciseAsync("sample-l1", late.Token);
+        Assert.IsFalse(opening.IsCompleted);
+        gate.Set();
         // It is open by now, but this thread was too busy to hear about it.
         Thread.Sleep(200);
         await late.CancelAsync();

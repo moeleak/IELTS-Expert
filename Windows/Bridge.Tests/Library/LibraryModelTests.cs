@@ -38,9 +38,10 @@ public sealed class LibraryModelTests : IDisposable
         return Configuration(server.Base.AbsoluteUri);
     }
 
+    /// <summary>Windows needs two seconds to find out that a server isn't there, and the library tries several times.</summary>
     private static async Task WaitAsync(Func<bool> condition)
     {
-        for (var attempt = 0; attempt < 500 && !condition(); attempt++) await Task.Delay(20);
+        for (var attempt = 0; attempt < 6000 && !condition(); attempt++) await Task.Delay(20);
         Assert.IsTrue(condition());
     }
 
