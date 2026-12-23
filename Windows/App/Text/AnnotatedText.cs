@@ -2,6 +2,7 @@ using IELTSExpert.Core.Localization;
 using IELTSExpert.Core.Text;
 using IELTSExpert.Shared;
 using Microsoft.UI;
+using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -39,7 +40,7 @@ public sealed partial class AnnotatedText : UserControl
     private Point? pressed;
     private TextSpan selectionBefore;
     private IClosable? popover;
-    private bool? showsTextCursor;
+    private InputCursor? cursor;
 
     /// <param name="content">The text.</param>
     /// <param name="look">Font and colours.</param>
@@ -242,18 +243,16 @@ public sealed partial class AnnotatedText : UserControl
     /// <summary>The control has the cursor for text everywhere, also in the empty space after a line.</summary>
     private void ShowCursor(object sender, PointerRoutedEventArgs args)
     {
-        // Blanks have their own.
-        if (args.OriginalSource is not (null or RichTextBlock)) return;
-        var pointer = args.GetCurrentPoint(block);
-        // Selecting goes on outside of the text.
-        ShowCursor(isText: pressed is not null || IsText(pointer.Position));
+        // Controls inside the text that don't have a cursor of their own show this one, too. Selecting goes on outside of the text.
+        ShowCursor(isText: pressed is not null || (args.OriginalSource is null or RichTextBlock && IsText(args.GetCurrentPoint(block).Position)));
     }
 
     private void ShowCursor(bool isText)
     {
-        if (isText == showsTextCursor) return;
-        showsTextCursor = isText;
-        block.ShowCursor(isText ? Cursors.Text : Clicked is null ? Cursors.Arrow : Cursors.Hand);
+        var next = isText ? Cursors.Text : Clicked is null ? Cursors.Arrow : Cursors.Hand;
+        if (ReferenceEquals(next, cursor)) return;
+        cursor = next;
+        block.ShowCursor(next);
     }
 
     /// <summary>Whether there is a letter at a point. The room between two lines belongs to both.</summary>
