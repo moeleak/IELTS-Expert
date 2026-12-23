@@ -39,8 +39,6 @@ public sealed partial class AnnotatedText : UserControl
     private Point? pressed;
     private TextSpan selectionBefore;
     private IClosable? popover;
-    /// <summary>Counts the popovers, because one can be replaced before it is shown.</summary>
-    private int popovers;
     private bool? showsTextCursor;
 
     /// <param name="content">The text.</param>
@@ -359,7 +357,7 @@ public sealed partial class AnnotatedText : UserControl
         List<AnnotationAction> actions =
         [
             // In the exam style notes are written in the panel on the right.
-            new(AnnotationActionKind.Note, isEnglish ? "Note" : L.T("Note"), () => { if (isEnglish) AddNote(""); else EditAsync("", selection, line, AddNote, null); }),
+            new(AnnotationActionKind.Note, isEnglish ? "Note" : L.T("Note"), () => { if (isEnglish) AddNote(""); else Edit("", selection, line, AddNote, null); }),
             new(AnnotationActionKind.Highlight, isEnglish ? "Highlight" : L.T("Highlight"), () => AddNote(null)),
         ];
         // A click on option text chooses the answer, so existing annotations are deleted from here.
@@ -371,7 +369,7 @@ public sealed partial class AnnotatedText : UserControl
                 foreach (var mark in touched) Annotations?.Delete(mark.Id);
             }));
         }
-        PresentAsync(actions, line);
+        Present(actions, line);
     }
 
     private void ShowActions(AnnotationMark mark, Point point)
@@ -387,32 +385,22 @@ public sealed partial class AnnotatedText : UserControl
             popover?.Close();
             Annotations?.Delete(mark.Id);
         }
-        void EditNote() => EditAsync(mark.Note ?? "", mark.Range, line, note => { popover?.Close(); Annotations?.Update(mark.Id, note); }, Delete);
+        void EditNote() => Edit(mark.Note ?? "", mark.Range, line, note => { popover?.Close(); Annotations?.Update(mark.Id, note); }, Delete);
         var delete = new AnnotationAction(AnnotationActionKind.Delete, DeleteTitle([mark]), Delete);
-        if (look.Theme is not null) PresentAsync([delete], line);
+        if (look.Theme is not null) Present([delete], line);
         else if (mark.Note is not null) EditNote();
-        else PresentAsync([new(AnnotationActionKind.Note, L.T("Note"), EditNote), delete], line);
+        else Present([new(AnnotationActionKind.Note, L.T("Note"), EditNote), delete], line);
     }
 
-    /// <summary>Popovers are always below the text.</summary>
-    /// <returns>False when something else happened meanwhile.</returns>
-    private async Task<bool> MakeRoomAsync(Rect line, double height)
+    private void Present(IReadOnlyList<AnnotationAction> actions, Rect line)
     {
         popover?.Close();
-        var number = ++popovers;
-        await Scrolling.MakeRoomBelowAsync(block, line, height);
-        return number == popovers && IsLoaded;
-    }
-
-    private async void PresentAsync(IReadOnlyList<AnnotationAction> actions, Rect line)
-    {
-        if (!await MakeRoomAsync(line, look.Theme is null ? AnnotationFlyout.Room : Exam.Computer.ExamPopover.Room)) return;
         popover = look.Theme is { } theme ? new Exam.Computer.ExamPopover(actions, theme, block, line) : new AnnotationFlyout(actions, block, line);
     }
 
-    private async void EditAsync(string note, TextSpan range, Rect line, Action<string?> save, Action? delete)
+    private void Edit(string note, TextSpan range, Rect line, Action<string?> save, Action? delete)
     {
-        if (!await MakeRoomAsync(line, NoteFlyout.Room)) return;
+        popover?.Close();
         pending = range;
         Paint();
         var editor = new NoteFlyout(note, block, line, save, delete);

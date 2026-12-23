@@ -11,9 +11,6 @@ namespace IELTSExpert.Text;
 /// <summary>The actions for a selection in the native appearance; the exam style uses ExamPopover.</summary>
 internal sealed class AnnotationFlyout : IClosable
 {
-    /// <summary>The height that it needs below the text.</summary>
-    public const double Room = 64;
-
     private readonly Flyout flyout;
 
     public AnnotationFlyout(IReadOnlyList<AnnotationAction> actions, FrameworkElement text, Rect line)
@@ -38,7 +35,8 @@ internal sealed class AnnotationFlyout : IClosable
             button.Click += (_, _) => action.Perform();
             row.Children.Add(button);
         }
-        flyout = new Flyout { Content = row, FlyoutPresenterStyle = Presenter(new Thickness(4)) };
+        // It is below the text also at the bottom of the window, and reaches out of it there.
+        flyout = new Flyout { Content = row, FlyoutPresenterStyle = Presenter(new Thickness(4)), ShouldConstrainToRootBounds = false };
         AutomationProperties.SetAutomationId(row, "annotation-popover");
         AutomationProperties.SetName(row, L.T("Note"));
         flyout.ShowAt(text, Options(line, FlyoutShowMode.Transient));
@@ -50,7 +48,7 @@ internal sealed class AnnotationFlyout : IClosable
     {
         Placement = FlyoutPlacementMode.Bottom,
         Position = new Point(line.X, line.Bottom),
-        // It never covers the line.
+        // It never covers the line. Only at the bottom of the screen, it goes above it.
         ExclusionRect = line,
         ShowMode = mode,
     };
@@ -77,9 +75,6 @@ internal sealed class AnnotationFlyout : IClosable
 /// <summary>The panel for writing a note in the native appearance.</summary>
 internal sealed class NoteFlyout : IClosable
 {
-    /// <summary>The height that it needs below the text.</summary>
-    public const double Room = 248;
-
     private readonly Flyout flyout;
 
     public NoteFlyout(string note, FrameworkElement text, Rect line, Action<string?> save, Action? delete)
@@ -113,6 +108,7 @@ internal sealed class NoteFlyout : IClosable
         {
             Content = new StackPanel { Spacing = 10, Children = { new TextBlock { Text = L.T("Note"), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] }, field, buttons } },
             FlyoutPresenterStyle = AnnotationFlyout.Presenter(new Thickness(14)),
+            ShouldConstrainToRootBounds = false,
         };
         flyout.Opened += (_, _) => field.Focus(FocusState.Programmatic);
         flyout.Closed += (_, _) => Closed?.Invoke();

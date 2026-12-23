@@ -1,4 +1,5 @@
 using IELTSExpert.Text;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -22,8 +23,6 @@ internal sealed class ExamPopover : IClosable
 {
     /// <summary>Between the line of text and the box; the arrow is inside this space.</summary>
     private const double Gap = 8;
-    /// <summary>The height that it needs below the text.</summary>
-    public const double Room = 88;
     private const double Arrow = 5.5;
 
     private readonly Popup popup;
@@ -52,7 +51,7 @@ internal sealed class ExamPopover : IClosable
         box = new Grid { Children = { new Canvas { Children = { outline } }, row }, RequestedTheme = theme.ElementTheme };
         AutomationProperties.SetAutomationId(box, "annotation-popover");
         AutomationProperties.SetName(box, "Annotations");
-        popup = new Popup { Child = box, XamlRoot = text.XamlRoot, IsLightDismissEnabled = false, ShouldConstrainToRootBounds = true };
+        popup = new Popup { Child = box, XamlRoot = text.XamlRoot, IsLightDismissEnabled = false, ShouldConstrainToRootBounds = false };
 
         closeOnPress = (_, _) => Close();
         closeOnEscape = (_, args) =>
@@ -103,12 +102,22 @@ internal sealed class ExamPopover : IClosable
         var size = box.DesiredSize;
         var middle = target.X + target.Width / 2;
         var x = Math.Round(Math.Max(4, Math.Min(middle - size.Width / 2, windowSize.Width - 4 - size.Width)));
-        var place = new Point(x, Math.Round(target.Bottom + Gap));
+        // At the bottom of the window it reaches out of it, but not out of the screen.
+        var y = target.Bottom + Gap;
+        var place = new Point(x, Math.Round(y - Math.Max(0, y + size.Height - ScreenBottom(target))));
         if (place == shown) return;
         shown = place;
         popup.HorizontalOffset = place.X;
         popup.VerticalOffset = place.Y;
         outline.Data = Outline(size, Math.Clamp(middle - x, Arrow + 4, size.Width - Arrow - 4));
+    }
+
+    /// <summary>Where the screen ends above the taskbar, in the coordinates of the window.</summary>
+    private double ScreenBottom(Rect target)
+    {
+        var corner = text.XamlRoot.CoordinateConverter.ConvertLocalToScreen(new Point(target.X, target.Bottom));
+        var area = DisplayArea.GetFromPoint(corner, DisplayAreaFallback.Nearest).WorkArea;
+        return target.Bottom + (area.Y + area.Height - corner.Y) / text.XamlRoot.RasterizationScale;
     }
 
     /// <summary>A rounded frame with an arrow at the top.</summary>

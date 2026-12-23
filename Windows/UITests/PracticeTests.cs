@@ -414,7 +414,7 @@ public class PracticeTests
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.WaitUntilGone("note-field");
 
-        // Everything is below the text, also at the end of the page, which makes room for it.
+        // Everything is below the text, also at the end of the page, where it reaches out of the window. The page doesn't move for it.
         var last = ReadingOrder.Paragraph(unit.Passage!.Paragraphs.Count - 1);
         app.Window.Patterns.Transform.Pattern.Resize(1000, 640);
         Thread.Sleep(500);
@@ -423,13 +423,14 @@ public class PracticeTests
         Mouse.Scroll(-20);
         Thread.Sleep(500);
         app.Screenshot("end");
+        var line = app.Find(last).BoundingRectangle;
         var words = SelectText(app, last, 0);
         Assert.IsGreaterThanOrEqualTo(app.Words(last, words).Bottom, app.Find("annotate-note").BoundingRectangle.Top);
         app.Click("annotate-note");
         var field = app.Find("note-field").BoundingRectangle;
         app.Screenshot("note-at-the-end");
         Assert.IsGreaterThanOrEqualTo(app.Words(last, words).Bottom, field.Top);
-        app.AssertInside("note-save");
+        Assert.AreEqual(line, app.Find(last).BoundingRectangle);
     }
 
     // MARK: Exam style
