@@ -27,6 +27,7 @@
                 <ToggleSwitch
                     x:Name="UpdateSwitch"
                     MinWidth="0"
+                    Margin="0,0,-12,0"
                     AutomationProperties.AutomationId="check-automatically"
                     OffContent=""
                     OnContent=""

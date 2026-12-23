@@ -601,6 +601,42 @@ public class PracticeTests
         Assert.IsTrue(app.IsSelected(other));
     }
 
+    // MARK: High contrast
+
+    /// <summary>Answered, current, right and wrong have to look different without colours. The pictures show it.</summary>
+    [TestMethod]
+    public void StatesAreVisibleInHighContrast()
+    {
+        var unit = Unit(Subject.Listening, unit => unit.Groups.All(group => group.Kind is QuestionKind.Completion or QuestionKind.Judgement or QuestionKind.SingleChoice) && unit.Questions.All(question => question.EvidenceRange is not null));
+        using var contrast = new HighContrast();
+        using var app = Start(Native, theme: "Default");
+        app.Screenshot("library");
+        Open(app, unit);
+        foreach (var group in unit.Groups)
+        {
+            var question = group.Questions[0];
+            app.Click($"number-{question.Number}");
+            Thread.Sleep(300);
+            Answer(app, Native, question, group, isWrong: group == unit.Groups[^1]);
+            app.WaitForStatus($"number-{question.Number}", "Answered");
+        }
+        app.Click("flag");
+        app.Screenshot("answers");
+        app.Click("submit");
+        app.Screenshot("dialog");
+        app.Click("PrimaryButton");
+        app.Find("score");
+        app.Click($"number-{unit.Groups[^1].Questions[0].Number}");
+        app.Click("locate");
+        Thread.Sleep(600);
+        app.Screenshot("review");
+        Close(app);
+        app.Click("settings");
+        app.Click("settings-appearance");
+        Thread.Sleep(400);
+        app.Screenshot("settings");
+    }
+
     // MARK: Images and sizes
 
     [TestMethod]

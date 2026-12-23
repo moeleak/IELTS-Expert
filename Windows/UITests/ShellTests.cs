@@ -41,7 +41,8 @@ public class ShellTests
         foreach (var section in new[] { "listening", "reading", "writing", "intensive", "spelling", "recall", "mock", "history", "mistakes" })
         {
             app.Click($"sidebar-{section}");
-            Thread.Sleep(400);
+            // Pages slide in.
+            Thread.Sleep(900);
             app.Screenshot($"{language}-{section}");
         }
     }
@@ -297,7 +298,8 @@ public class ShellTests
         Assert.AreEqual(app.Find("Minimize").BoundingRectangle.Left, app.Find("settings").BoundingRectangle.Right, 12);
         app.Click("settings");
         app.Click("settings-appearance");
-        Assert.IsTrue(app.IsSelected("appearance-computer"));
+        Assert.IsTrue(app.IsSelected("appearance-native"));
+        app.Click("appearance-computer");
         app.Find("exam-contrast").AsComboBox().Select("White on Black");
         app.Find("exam-text-size").AsComboBox().Select("Large");
         Thread.Sleep(400);
