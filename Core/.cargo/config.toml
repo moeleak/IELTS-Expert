@@ -1,3 +1,7 @@
 # All products go to build/, like those of both apps.
 [build]
 target-dir = "../build/cargo"
+
+# The Windows app has everything it needs in its own folder, so the library must not ask for the Visual C++ runtime.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
