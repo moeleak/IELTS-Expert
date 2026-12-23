@@ -85,7 +85,7 @@ nonisolated final class SystemProxies: ProxyResolver {
             if error == nil { result.proxies = proxies }
             result.isFinished = true
             CFRunLoopStop(CFRunLoopGetCurrent())
-        }, &context).takeRetainedValue()
+        }, &context)
 
         let mode = CFRunLoopMode("IELTSExpert.ProxyScript" as CFString)
         CFRunLoopAddSource(CFRunLoopGetCurrent(), source, mode)
