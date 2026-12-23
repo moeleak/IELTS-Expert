@@ -157,7 +157,7 @@ fn visit(folder: &Path, use_file: &mut impl FnMut(&str, &str)) {
 /// The string literals that follow the start of a translated text, with what starts it.
 fn texts_in(code: &str) -> Vec<(&'static str, String)> {
     let mut texts = Vec::new();
-    for start in ["error_text!(", "text!(", "Corrupted(", "Network("] {
+    for start in ["error_text!(", "text!(", "Corrupted(", "corrupted(", "Network("] {
         for (index, _) in code.match_indices(start) {
             let line = code[..index].rsplit('\n').next().unwrap_or_default();
             let is_comment = line.trim_start().starts_with("//");

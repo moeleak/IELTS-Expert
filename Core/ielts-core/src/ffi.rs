@@ -60,6 +60,18 @@ impl Cancellation {
     }
 }
 
+/// Does slow work, such as reading a file or checking a long text, without holding up other asynchronous calls.
+pub(crate) async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, PackError> + Send + 'static,
+) -> Result<T, PackError> {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(result) => result,
+        Err(error) if error.is_cancelled() => Err(PackError::Cancelled),
+        // A panic must not reach the apps.
+        Err(error) => Err(PackError::Io(error.to_string())),
+    }
+}
+
 /// Locks a mutex even if another thread panicked while it held it. The state of an exercise is still better than none.
 #[allow(dead_code)]
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

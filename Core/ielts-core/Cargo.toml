@@ -10,6 +10,8 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib", "staticlib"]
 
 [dependencies]
+async-trait = "0.1"
+crc32fast = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
@@ -17,6 +19,12 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"
 tokio-util = "0.7"
 uniffi = { workspace = true, features = ["tokio"] }
 uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl"] }
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true
