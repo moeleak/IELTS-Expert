@@ -21,6 +21,19 @@ public static partial class ExamLayout
         return group.Questions.Select(question => new QuestionMarker([question.Number]));
     }
 
+    /// <summary>The number under which a question is found on the page: the numbers of a multiple-choice question share one place.</summary>
+    public static int? PlaceOf(this ExamUnit unit, int number) => unit.Markers().FirstOrDefault(marker => marker.Numbers.Contains(number))?.Id;
+
+    /// <summary>The label and text of an option. The label is shown only once when it is all there is.</summary>
+    public static string FullTitle(this Option option) => option.ExamTitle(showsLetter: true);
+
+    /// <summary>The exam usually shows only the text of an option.</summary>
+    public static string ExamTitle(this Option option, bool showsLetter)
+    {
+        if (option.Text.Length == 0 || option.Text == option.Label) return option.Label;
+        return showsLetter ? $"{option.Label}  {option.Text}" : option.Text;
+    }
+
     /// <summary>The exam doesn't show option letters unless the question asks for a letter.</summary>
     public static bool ShowsOptionLetters(this QuestionGroup group)
     {

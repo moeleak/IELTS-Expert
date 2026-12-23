@@ -33,10 +33,13 @@ internal sealed class RangeServer : IDisposable
 
     public Task FailAsync(string mode, int count = 1_000_000) => fetcher.FetchAsync(new Uri(Base, string.Create(CultureInfo.InvariantCulture, $"__fault?mode={mode}&count={count}")), 100, CancellationToken.None);
 
-    /// <summary>The file requests received since the last call.</summary>
-    public async Task<int> RequestsAsync()
+    /// <summary>The number of file requests received since the last call.</summary>
+    public async Task<int> RequestsAsync() => (await RangesAsync()).Count;
+
+    /// <summary>The ranges of the file requests received since the last call, such as "bytes=0-63".</summary>
+    public async Task<IReadOnlyList<string?>> RangesAsync()
     {
         using var log = JsonDocument.Parse(await fetcher.FetchAsync(new Uri(Base, "__log"), 1 << 20, CancellationToken.None));
-        return log.RootElement.GetArrayLength();
+        return [.. log.RootElement.EnumerateArray().Select(request => request[1].GetString())];
     }
 }

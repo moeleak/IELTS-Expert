@@ -130,8 +130,10 @@ public class RemoteTests
         await fixture.Server.FailAsync("none");
         await fixture.Server.RequestsAsync();
         using (var source = await fixture.OpenAsync()) await source.DownloadAllAsync(cancellation: TestContext.CancellationToken);
-        // Only fetches 1 and 3; reopening doesn't request the header again
-        Assert.AreEqual(2, await fixture.Server.RequestsAsync());
+        // Only fetches 1 and 3; reopening doesn't request the header again. The server may notice only now that a cancelled download had asked for one of them.
+        var ranges = (await fixture.Server.RangesAsync()).Distinct().ToList();
+        Assert.HasCount(2, ranges);
+        foreach (var range in ranges) Assert.IsTrue(range!["bytes=".Length..].Split('-') is [var first, var last] && long.Parse(last, CultureInfo.InvariantCulture) - long.Parse(first, CultureInfo.InvariantCulture) + 1 == 5 << 20, range);
         CollectionAssert.AreEqual(await File.ReadAllBytesAsync(fixture.Bucket("pack-1.ieltspack"), TestContext.CancellationToken), await File.ReadAllBytesAsync(fixture.Cache("pack-1.ieltspack"), TestContext.CancellationToken));
     }
 

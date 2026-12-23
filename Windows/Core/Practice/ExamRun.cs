@@ -55,6 +55,33 @@ public sealed class ExamRun : IDisposable
     public bool ShowsScore => attempt is not null && Session.IsReview;
     public double? Band => Session.Grade is { } grade ? BandScale.Estimate(Session.Subject, grade.Correct, grade.Total) : null;
 
+    /// <summary>A mock exam that has begun can be saved or discarded; everything else closes at once.</summary>
+    public bool AsksBeforeLeaving => IsLiveMock && HasStarted;
+
+    /// <summary>A mistake and a mock exam can't be done again from their review.</summary>
+    public bool CanRetake => ShowsScore && !Session.IsMock;
+
+    /// <summary>The recording of a mock exam is playing. The exam style then shows this instead of the time.</summary>
+    public bool IsListening => IsLiveMock && Audio is { IsPlaying: true };
+
+    /// <summary>The player that buttons and shortcuts may use: none while the notice waits for Play, nor in a mock exam.</summary>
+    public AudioPlayer? ControllableAudio(ExamAppearance appearance) => IsWaiting(appearance) || IsLiveMock ? null : Audio;
+
+    /// <summary>What the recording of a mock exam is doing, in the native appearance.</summary>
+    public string RecordingStatus => !IsListening ? L.T("The recording has ended. Check your answers.")
+        : Audio?.CurrentUnit is { } unit ? L.T("Playing Part %lld", unit + 1) : L.T("Playing the instructions");
+
+    /// <summary>Progress, or the result in a review.</summary>
+    public string Summary
+    {
+        get
+        {
+            if (!Session.IsReview) return L.T("%@ %lld, %lld / %lld answered", Session.Subject.PartName, Session.Unit.Part, Session.AnsweredCount, Session.Numbers.Count);
+            if (!ShowsScore || Session.Grade is not { } grade) return L.T("Explanations");
+            return L.T("%lld / %lld correct", grade.Correct, grade.Total) + (Band is { } band ? L.T(", estimated band %@", Labels.Band(band)) : "");
+        }
+    }
+
     // MARK: Creation
 
     /// <summary>Continues the unfinished attempt of a unit, or starts a new one.</summary>
@@ -171,7 +198,8 @@ public sealed class ExamRun : IDisposable
     {
         if (attempt is null || Session.IsReview || isDiscarded) return;
         secondsSinceSave = 0;
-        if (!isStored && !isForced && Session.Responses.Count == 0 && Session.Flagged.Count == 0) return;
+        var isEmpty = Session.Responses.Count == 0 && Session.Flagged.Count == 0;
+        if (!isStored && !isForced && isEmpty && !(Session.IsMock && HasStarted)) return;
         attempt = Current(attempt);
         isStored |= Store.Save(attempt);
     }

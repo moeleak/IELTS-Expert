@@ -8,6 +8,15 @@ namespace IELTSExpert.Core.Practice;
 /// <param name="Source">The original question when dragged out of a filled gap.</param>
 public sealed record OptionPayload(string GroupID, string Label, int? Source = null);
 
+public enum OptionMark
+{
+    None,
+    /// <summary>A right answer, chosen or not.</summary>
+    Correct,
+    /// <summary>Chosen, but not right.</summary>
+    Wrong,
+}
+
 /// <summary>Scrolls to and focuses a question. The serial number allows the same question to be requested again.</summary>
 public readonly record struct FocusRequest(int? Number, int Serial);
 
@@ -131,6 +140,31 @@ public sealed class ExamSession : INotifyPropertyChanged
         return true;
     }
 
+    /// <summary>A click on a gap: puts the picked option down, or picks up the one in the gap to move it elsewhere.</summary>
+    public void TapGap(int number, QuestionGroup group, bool isReusable) => Edit(() =>
+    {
+        if (picked is { } payload && Place(payload, number, group, isReusable)) return;
+        SetPicked(IsAnswered(number) ? new OptionPayload(group.Id, Response(number), number) : null);
+        SetCurrent(number);
+    });
+
+    /// <summary>A click on an option in the list: picks it, or puts it back.</summary>
+    public void TapOption(string label, QuestionGroup group) => Edit(() => SetPicked(IsPicked(label, group) ? null : new OptionPayload(group.Id, label)));
+
+    public bool IsPicked(string label, QuestionGroup group) => picked?.GroupID == group.Id && picked.Label == label;
+
+    /// <summary>Dragging an option from a gap back to the list clears the gap.</summary>
+    public bool CanReturn(OptionPayload payload, QuestionGroup group) => !IsReview && payload.GroupID == group.Id && payload.Source is not null;
+
+    public void Return(OptionPayload payload, QuestionGroup group)
+    {
+        if (CanReturn(payload, group) && payload.Source is { } source) Respond(source, null);
+    }
+
+    /// <summary>Single choice, true/false and maps.</summary>
+    /// <param name="canClear">The native appearance removes an answer with a second click; in the exam style nothing happens.</param>
+    public void Choose(int number, string label, bool canClear) => Respond(number, canClear && Response(number) == label ? null : label);
+
     public IReadOnlySet<string> ChosenLabels(QuestionGroup group) => group.Questions.Select(question => Response(question.Number)).Where(label => label.Length > 0).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Multiple choice: clears a chosen option; does nothing once the maximum is chosen.</summary>
@@ -139,6 +173,22 @@ public sealed class ExamSession : INotifyPropertyChanged
         if (group.Questions.FirstOrDefault(question => Response(question.Number) == label) is { } chosen) Respond(chosen.Number, null);
         else if (group.Questions.FirstOrDefault(question => !IsAnswered(question.Number)) is { } empty) Respond(empty.Number, label);
     });
+
+    /// <summary>Multiple choice: once the maximum is chosen, the other options can't be used.</summary>
+    public bool CanToggle(string label, QuestionGroup group)
+    {
+        var chosen = ChosenLabels(group);
+        return !IsReview && (chosen.Contains(label) || chosen.Count < group.Questions.Count);
+    }
+
+    /// <summary>How an option is shown in a review. The answers of a multiple-choice question count in any order, so they belong to all of its numbers.</summary>
+    public OptionMark Mark(string label, Question question, QuestionGroup group)
+    {
+        if (!IsReview) return OptionMark.None;
+        var isMultiple = group.Body is QuestionBody.MultiChoice;
+        if (isMultiple ? group.Questions.Any(other => other.Answers.Contains(label)) : question.Answers.Contains(label)) return OptionMark.Correct;
+        return (isMultiple ? ChosenLabels(group).Contains(label) : Response(question.Number) == label) ? OptionMark.Wrong : OptionMark.None;
+    }
 
     public void ToggleFlag(int number) => Edit(() =>
     {
