@@ -16,7 +16,7 @@ use crate::model::{
     QuestionBody, QuestionGroup, Subject, json,
 };
 
-pub use app::{FixedSpace, MemoryPreferences, until};
+pub use app::{FixedSpace, MemoryPreferences, Settings, until};
 pub use bucket::Bucket;
 pub use practice_pack::{sound, write_practice_pack};
 pub use range_server::{Fault, RangeServer};

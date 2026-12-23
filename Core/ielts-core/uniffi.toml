@@ -41,6 +41,7 @@ AnswerOption = "Option"
 LibraryModel = "CoreLibraryModel"
 RecordDatabase = "CoreRecordDatabase"
 RecordStore = "CoreRecordStore"
+UpdateModel = "CoreUpdateModel"
 
 [bindings.swift.rename]
 # In Rust this would hide the Option of the standard library.
@@ -48,3 +49,4 @@ AnswerOption = "Option"
 LibraryModel = "CoreLibraryModel"
 RecordDatabase = "CoreRecordDatabase"
 RecordStore = "CoreRecordStore"
+UpdateModel = "CoreUpdateModel"
