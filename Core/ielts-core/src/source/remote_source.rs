@@ -422,12 +422,19 @@ impl Cache {
 
     /// Gives the file its final name once everything is there. It stays open and readable. With concurrent downloads several tasks can get here.
     fn finish(&self) -> Result<(), PackError> {
-        let mut files = lock(&self.files);
-        let files = files.as_mut().ok_or(PackError::Cancelled)?;
+        let content = self.content()?;
         let partial = partial_path(&self.path);
         let is_complete = lock(&self.present).iter().all(|present| *present);
+        if !is_complete || !partial.is_file() {
+            return Ok(());
+        }
+        // Nobody looks for missing parts of a complete pack, so a power failure must not leave any.
+        content.save();
+
+        let mut files = lock(&self.files);
+        let files = files.as_mut().ok_or(PackError::Cancelled)?;
         // The files at these paths may be new ones: this pack was deleted while it was open, and is downloaded again.
-        if is_complete && partial.is_file() && is_ledger_complete(&self.path)? {
+        if partial.is_file() && is_ledger_complete(&self.path)? {
             files::replace(&partial, &self.path)?;
             files.ledger = None;
             files::try_delete(&ledger_path(&self.path));

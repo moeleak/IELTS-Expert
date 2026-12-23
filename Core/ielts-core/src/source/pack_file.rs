@@ -26,6 +26,11 @@ impl PackFile {
         self.0.set_len(length)
     }
 
+    /// Waits until everything is on the disk. Some file systems can't do that, but the file works there as well.
+    pub fn save(&self) {
+        let _ = self.0.sync_all();
+    }
+
     pub fn read(&self, offset: u64, count: usize) -> Result<Vec<u8>, PackError> {
         let mut data = Vec::new();
         data.try_reserve_exact(count).map_err(io::Error::from)?;
