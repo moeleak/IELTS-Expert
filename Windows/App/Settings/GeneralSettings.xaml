@@ -47,6 +47,7 @@
                         IsTextSelectionEnabled="True" />
                     <Button
                         x:Name="CheckButton"
+                        AllowFocusWhenDisabled="True"
                         AutomationProperties.AutomationId="check-updates"
                         Click="CheckAsync"
                         Content="{ui:Localized Text='Check for Updates'}" />

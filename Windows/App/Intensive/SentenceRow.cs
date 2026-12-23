@@ -89,7 +89,7 @@ internal sealed partial class SentenceRow : UserControl
         if (next == mode && textSize == size) return;
         var isSameField = next == Mode.Field && mode == Mode.Field;
         // Something that was typed or read has to give the focus to something else.
-        var hadFocus = place.XamlRoot is { } root && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is DependencyObject focused && IsInside(focused);
+        var hadFocus = place.ContainsFocus();
         (mode, size) = (next, textSize);
         var line = Math.Max(SmallestLine, Math.Ceiling(new TextLook(Theme: null, size).Line.Height));
         time.Height = line;
@@ -119,12 +119,6 @@ internal sealed partial class SentenceRow : UserControl
         var dashes = new TextBlock { Text = "— — —", FontSize = size, Style = Styles.Find("TertiaryTextStyle") };
         AutomationProperties.SetAccessibilityView(dashes, AccessibilityView.Raw);
         return new TapText(dashes, () => run.Play(Sentence));
-    }
-
-    private bool IsInside(DependencyObject? element)
-    {
-        while (element is not null && element != place) element = VisualTreeHelper.GetParent(element);
-        return element is not null;
     }
 
     /// <summary>A place that can be clicked over its whole width.</summary>

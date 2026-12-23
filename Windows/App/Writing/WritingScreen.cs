@@ -11,6 +11,13 @@ using Windows.System;
 
 namespace IELTSExpert.Writing;
 
+/// <summary>One of the two appearances.</summary>
+internal interface IEssayScreen : IDisposable
+{
+    /// <summary>Puts the cursor into the essay.</summary>
+    void TakeFocus();
+}
+
 /// <summary>A writing practice or mock exam. Writing uses the exam or native appearance according to the settings; a finished essay is always native.</summary>
 internal sealed partial class WritingScreen : UserControl, IDisposable
 {
@@ -44,7 +51,7 @@ internal sealed partial class WritingScreen : UserControl, IDisposable
         settings.PropertyChanged -= OnSettingsChanged;
         run.PropertyChanged -= OnRunChanged;
         // First the screen, because a note may still be waiting to be saved.
-        (Content as IDisposable)?.Dispose();
+        (Content as IEssayScreen)?.Dispose();
         run.Dispose();
     }
 
@@ -55,14 +62,17 @@ internal sealed partial class WritingScreen : UserControl, IDisposable
 
     private void OnRunChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(WritingRun.IsSubmitted)) ShowAppearance();
+        if (args.PropertyName != nameof(WritingRun.IsSubmitted)) return;
+        ShowAppearance();
+        // The button for another version has disappeared, and the text is not there yet.
+        if (!run.IsSubmitted) DispatcherQueue.TryEnqueue(() => (Content as IEssayScreen)?.TakeFocus());
     }
 
     private void ShowAppearance()
     {
         var isComputer = settings.ExamAppearance == ExamAppearance.Computer && !run.IsSubmitted;
         if (isComputer ? Content is ComputerWriting : Content is NativeWriting) return;
-        (Content as IDisposable)?.Dispose();
+        (Content as IEssayScreen)?.Dispose();
         Content = isComputer ? new ComputerWriting(run, reader, settings, LeaveAsync) : new NativeWriting(run, reader, settings, LeaveAsync);
     }
 

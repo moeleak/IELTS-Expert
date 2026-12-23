@@ -45,7 +45,7 @@ internal sealed partial class RecallScreen : UserControl, IDisposable
         header.Show(covers, new TextSizeButton(settings));
 
         foreach (var section in document.Sections) column.Children.Add(Section(section));
-        var page = new Grid { Style = Styles.Find("PaneStyle"), Children = { Scrolling.Page(column, "recall", document.Title) } };
+        var page = new Grid { Style = Styles.Find("PaneStyle"), Children = { Scrolling.Page(column, "recall", document.Title, isText: true) } };
         Grid.SetRow(page, 1);
         Content = new Grid { RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Children = { header, page } };
         ShowSize();
@@ -126,6 +126,8 @@ internal sealed partial class RecallLine : UserControl
             AutomationProperties.SetAccessibilityView(text, value ? AccessibilityView.Raw : AccessibilityView.Content);
             if (cover is not null)
             {
+                // Otherwise the next cover would get it, and nobody would hear the text.
+                if (cover.FocusState != FocusState.Unfocused) text.Focus(FocusState.Programmatic);
                 grid.Children.Remove(cover);
                 cover = null;
                 return;

@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 
 namespace IELTSExpert.Shared;
 
@@ -27,9 +26,6 @@ internal static class Observing
             model.PropertyChanged -= Changed;
         };
     }
-
-    /// <summary>Gives a new control the keyboard. WinUI looks for another control by itself when the last one disappears, so this waits until the change is complete.</summary>
-    public static void FocusWhenLoaded(this Control control) => control.Loaded += (_, _) => control.DispatcherQueue.TryEnqueue(() => control.Focus(FocusState.Programmatic));
 
     /// <summary>Does something with a view as soon as it is on the screen and has its size.</summary>
     public static void WhenReady(this FrameworkElement view, Action perform)

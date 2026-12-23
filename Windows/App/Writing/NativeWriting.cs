@@ -16,7 +16,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 namespace IELTSExpert.Writing;
 
 /// <summary>Writing with the controls of Windows, also used for every finished essay.</summary>
-internal sealed partial class NativeWriting : UserControl, IDisposable
+internal sealed partial class NativeWriting : UserControl, IEssayScreen
 {
     private const double SmallestPane = 320, SplitterWidth = 10;
 
@@ -92,6 +92,8 @@ internal sealed partial class NativeWriting : UserControl, IDisposable
         if (await WritingDialogs.ConfirmSubmitAsync(run, this)) run.Submit();
         isConfirming = false;
     }
+
+    public void TakeFocus() => essay.TakeCursor();
 
     // MARK: Layout
 
@@ -176,7 +178,7 @@ internal sealed partial class NativeWriting : UserControl, IDisposable
         var advice = new TextBlock { Text = L.T("Spend about %lld minutes and write at least %lld words", task.Minutes, task.MinimumWords), FontSize = settings.TextSize, TextWrapping = TextWrapping.Wrap, Style = Styles.Find("SecondaryTextStyle") };
         var column = new StackPanel { Spacing = 14, Padding = new Thickness(24), Children = { advice } };
         column.AddTask(task, reader, annotations, theme: null, settings.TextSize);
-        page = Scrolling.Page(column, "prompt", L.T("Task"));
+        page = Scrolling.Page(column, "prompt", L.T("Task"), isText: true);
         page.Restore(position);
         prompt.Children.Clear();
         prompt.Children.Add(page);

@@ -14,7 +14,7 @@ using Microsoft.UI.Xaml.Controls;
 namespace IELTSExpert.Exam.Computer;
 
 /// <summary>The exam-style screen for writing.</summary>
-internal sealed partial class ComputerWriting : ComputerShell
+internal sealed partial class ComputerWriting : ComputerShell, IEssayScreen
 {
     private readonly WritingRun run;
     private readonly PackReader reader;
@@ -46,6 +46,8 @@ internal sealed partial class ComputerWriting : ComputerShell
         base.Dispose();
     }
 
+    public void TakeFocus() => essay?.TakeCursor();
+
     protected override bool CanStep(int offset) => run.Index + offset >= 0 && run.Index + offset < run.Tasks.Count;
     protected override void Step(int offset) => run.Index += offset;
     protected override void Submit() => run.Submit();
@@ -76,7 +78,7 @@ internal sealed partial class ComputerWriting : ComputerShell
         var task = run.Task;
         var column = new StackPanel { Spacing = 24, Padding = new Thickness(16, 24, 32, 24) };
         column.AddTask(task, reader, annotations, Theme, Theme.Points);
-        prompt = Scrolling.Page(column, "prompt", $"Part {task.Task}");
+        prompt = Scrolling.Page(column, "prompt", $"Part {task.Task}", isText: true);
         prompt.Restore(position);
         split = new ExamSplit(Theme, prompt, Editor(run.Index), fraction);
         Grid.SetRow(split, 1);

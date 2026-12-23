@@ -11,7 +11,6 @@ using IELTSExpert.Text;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Windows.System;
 
@@ -143,8 +142,6 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
             column.Children.Add(feedback);
             column.Children.Add(failure);
             AutomationProperties.SetAutomationId(failure, "spelling-audio-failure");
-            // The result changes below the field that keeps the focus.
-            AutomationProperties.SetLiveSetting(feedback, AutomationLiveSetting.Polite);
             Content = column;
             ShowFeedback();
             ShowError(run.AudioError);
@@ -154,6 +151,8 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
         {
             var isCorrect = run.Drill.Feedback;
             line.Style = Styles.Find(isCorrect switch { null => "AccentLineStyle", true => "CorrectLineStyle", false => "WrongLineStyle" });
+            // The field, so that Enter goes on, also when one of these buttons was pressed with the keyboard.
+            if (feedback.ContainsFocus()) field.Focus(FocusState.Programmatic);
             feedback.Children.Clear();
             if (isCorrect is null)
             {
@@ -166,12 +165,13 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
                 });
                 return;
             }
-            var title = isCorrect == true ? Text($"✓  {L.T("Correct")}", "CorrectTextStyle") : Text(string.Join(" / ", item.Answers), "CorrectTextStyle");
+            var answer = isCorrect == true ? L.T("Correct") : string.Join(" / ", item.Answers);
+            var title = Text(isCorrect == true ? $"✓  {answer}" : answer, "CorrectTextStyle");
             title.FontSize = isCorrect == true ? 18 : 22;
             title.FontWeight = FontWeights.SemiBold;
             title.IsTextSelectionEnabled = isCorrect == false;
             AutomationProperties.SetAutomationId(title, "spelling-result");
-            if (isCorrect == true) AutomationProperties.SetName(title, L.T("Correct"));
+            AutomationProperties.SetName(title, answer);
             feedback.Children.Add(title);
             if (item.Meaning is { } meaning) feedback.Children.Add(Text(meaning, "SecondaryTextStyle"));
             if (isCorrect == false)
@@ -183,13 +183,14 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
             var next = Button(L.T("Continue"), Confirm, isProminent: true, "continue-spelling");
             next.HorizontalAlignment = HorizontalAlignment.Center;
             feedback.Children.Add(next);
-            FrameworkElementAutomationPeer.FromElement(feedback)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            field.Announce(answer);
         }
 
         public void ShowError(string? error)
         {
             failure.Text = error ?? "";
             failure.Visibility = Controls.Visible(error is not null);
+            if (error is not null && IsLoaded) field.Announce(error);
         }
 
         private void Confirm()

@@ -93,6 +93,7 @@ public class ModuleTests
 
         app.Click("revise-essay");
         app.WaitUntil(() => !app.Has("essay-saved"));
+        app.WaitForFocus("essay");
         Assert.AreEqual(Sentence, app.Value("essay"));
         app.Click("close-activity");
         app.Click("sidebar-history");
@@ -183,8 +184,13 @@ public class ModuleTests
 
         // A word whose answer was shown comes up again after the others.
         Open(app, "spelling", "sample-s1");
-        app.Click("show-answer");
+        // The cursor returns to the field when a button was used with the keyboard.
+        app.WaitForFocus("spelling-field");
+        Keyboard.Type(VirtualKeyShort.TAB);
+        app.WaitForFocus("show-answer");
+        Keyboard.Type(VirtualKeyShort.SPACE);
         app.WaitForText("spelling-result", "cellar");
+        app.WaitForFocus("spelling-field");
         app.Click("continue-spelling");
         foreach (var word in new[] { "ticket", "guide", "cellar" })
         {
@@ -214,6 +220,12 @@ public class ModuleTests
         app.Click("cover-Chinese");
         app.WaitUntil(() => app.FindAll("reveal").Count == 2);
         app.WaitUntil(() => app.HasText("Keepers recorded the weather by hand."));
+        // The next cover doesn't take the focus from the text.
+        app.FindAll("reveal")[0].Focus();
+        app.WaitForFocus("reveal");
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        app.WaitUntil(() => app.FindAll("reveal").Count == 1);
+        app.WaitUntil(() => app.Focused != "reveal");
         app.Click("cover-None");
         app.WaitUntilGone("reveal");
     }
@@ -321,6 +333,10 @@ public class ModuleTests
         app.Find("unit-choices");
         Thread.Sleep(400);
         app.Screenshot("choices");
+        // Nothing was searched, so this doesn't choose anything.
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        Thread.Sleep(300);
+        Assert.IsTrue(app.Has("unit-choices"));
         Keyboard.Type("no such title");
         app.WaitUntil(() => app.Find("unit-choices").FindAllChildren(factory => factory.ByControlType(FlaUI.Core.Definitions.ControlType.ListItem)).Length == 0);
         app.Find("unit-search").Patterns.Value.Pattern.SetValue("");

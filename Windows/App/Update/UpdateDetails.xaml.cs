@@ -4,6 +4,7 @@ using IELTSExpert.Core.Localization;
 using IELTSExpert.Core.Update;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.System;
 
@@ -42,6 +43,7 @@ public sealed partial class UpdateDetails : UserControl
         {
             AppTitle.Text = $"IELTS Expert {app.Version}";
             Notes.Text = ReleaseNotes.Plain(app.Notes);
+            AutomationProperties.SetName(NotesScroller, AppTitle.Text);
             NotesScroller.Visibility = Controls.Visible(Notes.Text.Length > 0);
         }
         if (pack is not null)
@@ -88,6 +90,7 @@ public sealed partial class UpdateDetails : UserControl
         {
             Failure.Text = error.Message;
             Failure.Visibility = Visibility.Visible;
+            PackButton.Announce(error.Message);
         }
     }
 }

@@ -240,6 +240,7 @@ public class ShellTests
         app.Click("settings");
         app.Click("check-updates");
         app.WaitUntil(() => app.HasText("You’re Up to Date"));
+        app.WaitForFocus("check-updates");
         app.Screenshot("none");
 
         Publish(bucket, "1.1", minimumAppVersion: "99.0.0");
@@ -320,8 +321,10 @@ public class ShellTests
     public void AppearanceIsChosenInTheSettings()
     {
         using var app = OpenSample();
-        // The button is next to those of the window.
-        Assert.AreEqual(app.Find("Minimize").BoundingRectangle.Left, app.Find("settings").BoundingRectangle.Right, 12);
+        // The settings are at the bottom of the sidebar.
+        var (settings, last, window) = (app.Find("settings").BoundingRectangle, app.Find("sidebar-mistakes").BoundingRectangle, app.Window.BoundingRectangle);
+        Assert.AreEqual(last.Left, settings.Left, 2);
+        Assert.AreEqual(window.Bottom, settings.Bottom, 24);
         app.Click("settings");
         app.Click("settings-appearance");
         Assert.IsTrue(app.IsSelected("appearance-native"));
@@ -347,6 +350,8 @@ public class ShellTests
         app.DoubleClick(app.Find("unit-sample-r1").BoundingRectangle.Center());
         app.Find("flag");
         Assert.IsFalse(app.Has("exam-options"));
+        // An exercise has no sidebar, so the button is next to those of the window.
+        Assert.AreEqual(app.Find("Minimize").BoundingRectangle.Left, app.Find("settings").BoundingRectangle.Right, 12);
         app.Screenshot("exercise");
     }
 

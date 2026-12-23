@@ -14,6 +14,7 @@ internal sealed partial class EssayVersions : UserControl, IDisposable
 {
     private readonly RecordStore store;
     private readonly string unitID;
+    private List<Essay>? shown;
 
     public EssayVersions(RecordStore store, string unitID)
     {
@@ -34,6 +35,9 @@ internal sealed partial class EssayVersions : UserControl, IDisposable
     private void Show()
     {
         var essays = store.Essays().Where(essay => essay.UnitID == unitID && essay.IsSubmitted).ToList();
+        // The draft is saved all the time, and isn't here.
+        if (shown is not null && shown.SequenceEqual(essays)) return;
+        shown = essays;
         if (essays.Count == 0)
         {
             Content = new MessageView("\uE8A5", L.T("No Previous Versions"), L.T("Versions are saved here when you click Done."));

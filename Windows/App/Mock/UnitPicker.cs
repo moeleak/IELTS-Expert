@@ -48,7 +48,8 @@ internal sealed partial class UnitPicker : UserControl
         search.KeyDown += (_, args) =>
         {
             if (args.Key == VirtualKey.Down) list.Focus(FocusState.Keyboard);
-            else if (args.Key == VirtualKey.Enter && list.Items is [ListViewItem { Tag: string id }, ..]) Choose(id);
+            // Without a search, the first one is any unit.
+            else if (args.Key == VirtualKey.Enter && search.Text.Trim().Length > 0 && list.Items is [ListViewItem { Tag: string id }, ..]) Choose(id);
             else return;
             args.Handled = true;
         };

@@ -47,7 +47,7 @@ internal static class PassagePane
             // Only for a new request, not when the same evidence is shown in another text size.
             if (name is not null && evidence is not null && contents.ParagraphOf(evidence.First, evidence.Last) is { } target) paragraphs[target].WhenReady(() => paragraphs[target].StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true }));
         });
-        return Scrolling.Page(column, "passage", passage.Title);
+        return Scrolling.Page(column, "passage", passage.Title, isText: true);
     }
 
     private static TextBlock Letter(QuestionContext context, string letter)

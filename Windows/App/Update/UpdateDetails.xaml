@@ -14,6 +14,7 @@
             <ScrollViewer
                 x:Name="NotesScroller"
                 MaxHeight="220"
+                IsTabStop="True"
                 Padding="0,0,12,0">
                 <TextBlock
                     x:Name="Notes"
@@ -80,6 +81,7 @@
                     IsActive="False" />
                 <Button
                     x:Name="PackButton"
+                    AllowFocusWhenDisabled="True"
                     AutomationProperties.AutomationId="update-pack"
                     Click="InstallAsync"
                     Content="{ui:Localized Text='Update Pack'}" />

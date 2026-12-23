@@ -9,9 +9,10 @@ internal static class Scrolling
 {
     /// <summary>A page that scrolls up and down.</summary>
     /// <param name="name">Containers without a name are missing for assistive apps.</param>
-    public static ScrollViewer Page(UIElement content, string id, string name)
+    /// <param name="isText">There may be nothing in it that the Tab key can reach, so the page itself takes the keys that scroll.</param>
+    public static ScrollViewer Page(UIElement content, string id, string name, bool isText = false)
     {
-        var viewer = new ScrollViewer { Content = Middle(content), HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = false };
+        var viewer = new ScrollViewer { Content = Middle(content), HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = isText };
         AutomationProperties.SetAutomationId(viewer, id);
         AutomationProperties.SetName(viewer, name);
         return viewer;

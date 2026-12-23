@@ -18,6 +18,8 @@ public sealed partial class GeneralSettings : UserControl
 
     private readonly AppModel model;
     private readonly bool isReady;
+    /// <summary>What the text below the version says; null when it says nothing about updates.</summary>
+    private bool? hasFoundUpdate;
 
     public GeneralSettings(AppModel model)
     {
@@ -60,16 +62,24 @@ public sealed partial class GeneralSettings : UserControl
         var isBusy = model.Navigator.Activity is not null;
         CheckRing.IsActive = updates.IsChecking;
         CheckButton.IsEnabled = !updates.IsChecking && !isBusy;
-        UpdateCard.Visibility = Controls.Visible(!isBusy && (updates.AppUpdate is not null || updates.PackUpdate is not null));
+        UpdateCard.Visibility = Controls.Visible(!isBusy && HasUpdate);
+        // An update was skipped or installed, or the automatic check has found one.
+        if (updates.IsChecking || hasFoundUpdate is not { } found || found == HasUpdate) return;
+        hasFoundUpdate = null;
+        VersionRow.Description = "";
     }
+
+    private bool HasUpdate => model.Updates.AppUpdate is not null || model.Updates.PackUpdate is not null;
 
     private async void CheckAsync(object sender, RoutedEventArgs args)
     {
+        hasFoundUpdate = null;
         VersionRow.Description = "";
-        var updates = model.Updates;
         // What was found is shown below, also when one of the two checks failed.
-        VersionRow.Description = await updates.CheckManuallyAsync(() => model.Library.OnlinePackVersion)
-            ?? (updates.AppUpdate is null && updates.PackUpdate is null ? L.T("You’re Up to Date") : L.T("An Update Is Available"));
+        var failure = await model.Updates.CheckManuallyAsync(() => model.Library.OnlinePackVersion);
+        if (failure is null) hasFoundUpdate = HasUpdate;
+        VersionRow.Description = failure ?? (HasUpdate ? L.T("An Update Is Available") : L.T("You’re Up to Date"));
+        CheckButton.Announce(VersionRow.Description);
     }
 
     private void Restart(object sender, RoutedEventArgs args) => App.Current.Relaunch();

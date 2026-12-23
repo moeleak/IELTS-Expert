@@ -39,6 +39,13 @@ public sealed partial class AnswerBox : TextBox
     /// <summary>The width of a blank between the words. It becomes smaller when a table cell has less room, instead of being cut off.</summary>
     public double IdealWidth { get; init; } = double.NaN;
 
+    /// <summary>Puts the cursor behind the text.</summary>
+    public void TakeCursor() => this.WhenReady(() =>
+    {
+        Focus(FocusState.Programmatic);
+        SelectionStart = Text.Length;
+    });
+
     /// <summary>Remembers the cursor. The result puts it into this field again, or into the one that has replaced it.</summary>
     public Action<AnswerBox> RememberCursor()
     {

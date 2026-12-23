@@ -27,11 +27,7 @@ internal sealed partial class DictationField : UserControl
             check();
         }
         box.Submitted += Check;
-        box.Loaded += (_, _) =>
-        {
-            box.Focus(FocusState.Programmatic);
-            box.SelectionStart = box.Text.Length;
-        };
+        box.TakeCursor();
         var button = Controls.Button(L.T("Check"), Check, id: "dictation-check");
         button.VerticalAlignment = VerticalAlignment.Top;
         Grid.SetColumn(button, 1);
