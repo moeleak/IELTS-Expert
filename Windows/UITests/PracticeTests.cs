@@ -155,6 +155,11 @@ public class PracticeTests
                 var sentence = $"sentence-{questions[^1].EvidenceRange!.Value.First}";
                 app.WaitForStatus(sentence, "Quote");
                 Assert.MatchesRegex(@"^\d+:\d\d ", app.Find(sentence).Name, "Each sentence shows when it starts");
+                // The arrow keys go from the current sentence to the others.
+                app.Find("sentence-0").Focus();
+                app.WaitForFocus("sentence-0");
+                Keyboard.Type(VirtualKeyShort.DOWN);
+                app.WaitForFocus("sentence-1");
             }
             Thread.Sleep(600);
             app.Screenshot($"{subject}-evidence");

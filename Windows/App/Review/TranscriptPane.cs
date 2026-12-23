@@ -40,6 +40,10 @@ internal static class TranscriptPane
             rows[sentence.Index] = row;
             column.Children.Add(row);
         }
+        // The Tab key would need a long time for all sentences.
+        var arrows = new ArrowRow(column);
+        void ShowStop() => arrows.Show([.. rows.Values], playing is { } index ? rows.GetValueOrDefault(index) : null);
+        ShowStop();
         context.Follow(name =>
         {
             if (name is not (null or nameof(ExamSession.Evidence))) return;
@@ -58,6 +62,7 @@ internal static class TranscriptPane
                 var previous = playing;
                 playing = current;
                 foreach (var index in new[] { previous, current }) if (index is { } changed && rows.ContainsKey(changed)) Show(changed);
+                ShowStop();
             }
             tracker.Changed += Follow;
             Follow(tracker.Current);
