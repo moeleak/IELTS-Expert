@@ -110,7 +110,7 @@ public class PracticeTests
 
     // MARK: From the answer to the review
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     [DataRow(Subject.Reading, "passage")]
     [DataRow(Subject.Listening, "transcript")]
     public void AnswersAreGradedAndExplained(Subject subject, string evidence)
@@ -181,7 +181,7 @@ public class PracticeTests
         again.WaitUntil(() => again.Text($"unit-{unit.Id}").EndsWith($"{total - 1}/{total}", StringComparison.Ordinal));
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     [DataRow(Computer, "Light", "en")]
     [DataRow(Native, "Light", "en")]
     [DataRow(Native, "Dark", "zh-Hans")]
@@ -226,14 +226,93 @@ public class PracticeTests
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
         app.Click("PrimaryButton");
         app.Find("score");
+        // Opened again, a submitted exercise is still a review.
+        Close(app);
+        Open(app, unit);
+        app.Find("score");
+        app.Screenshot("review");
         app.Click("retake");
         app.WaitForStatus($"number-{number}", "Unanswered");
         Assert.IsFalse(app.Has("score"));
+        // A retake without answers leaves nothing. One with answers is continued.
+        Close(app);
+        Open(app, unit);
+        app.Click("retake");
+        app.WaitForStatus($"number-{number}", "Unanswered");
+        Answer(app, Native, group.Questions[0], group);
+        Close(app);
+        Open(app, unit);
+        app.WaitForStatus($"number-{number}", "Answered");
+        Assert.IsFalse(app.Has("score"));
+    }
+
+    [TestMethod]
+    public void SpacePlaysTheRecordingInAReview()
+    {
+        var (unit, group) = Example(QuestionKind.Completion);
+        using var app = Start(Native);
+        Open(app, unit);
+        void IsPlaying(bool expected) => app.WaitUntil(() => app.Find("play-pause").Name == (expected ? "Pause" : "Play"));
+        void Space(bool leadsToPlaying)
+        {
+            Keyboard.Type(VirtualKeyShort.SPACE);
+            IsPlaying(leadsToPlaying);
+        }
+
+        // An answer can contain spaces.
+        app.ClickInto($"blank-{group.Questions[0].Number}");
+        Keyboard.Type("a b");
+        app.WaitUntil(() => app.Value($"blank-{group.Questions[0].Number}") == "a b");
+        IsPlaying(false);
+
+        // Submitted with the keyboard, which then belongs to any other control.
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
+        app.Find("PrimaryButton");
+        Thread.Sleep(500);
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        app.Find("score");
+        Thread.Sleep(500);
+        Space(leadsToPlaying: true);
+        Space(leadsToPlaying: false);
+        Assert.IsTrue(app.Has("score"));
+
+        // Buttons that were clicked don't take the key.
+        app.Click("play-pause");
+        IsPlaying(true);
+        Space(leadsToPlaying: false);
+        app.Click("toggle-explanations");
+        app.WaitUntilGone("explanations");
+        Space(leadsToPlaying: true);
+        Assert.IsFalse(app.Has("explanations"));
+        Space(leadsToPlaying: false);
+        var sentences = Sentences[unit.Id].Select(sentence => $"sentence-{sentence.Index}").ToList();
+        app.Click(sentences[0]);
+        IsPlaying(true);
+        Space(leadsToPlaying: false);
+
+        // From one sentence to the next with the keyboard: Enter plays it, and Space is for the recording.
+        app.Find(sentences[0]).Focus();
+        Keyboard.Type(VirtualKeyShort.DOWN);
+        app.WaitForFocus(sentences[1]);
+        Space(leadsToPlaying: true);
+        Space(leadsToPlaying: false);
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        IsPlaying(true);
+        Space(leadsToPlaying: false);
+
+        // Someone who goes to a button with the Tab key still presses it with Space.
+        app.Find("toggle-explanations").Focus();
+        Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB);
+        Keyboard.Type(VirtualKeyShort.TAB);
+        app.WaitForFocus("toggle-explanations");
+        Keyboard.Type(VirtualKeyShort.SPACE);
+        app.Find("explanations");
+        IsPlaying(false);
     }
 
     // MARK: Matching
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     [DataRow(Computer)]
     [DataRow(Native)]
     public void OptionsMoveBetweenGapsAndBack(string appearance)
@@ -441,32 +520,48 @@ public class PracticeTests
 
     // MARK: Exam style
 
-    /// <summary>Notes, contrast and the submission page; submitting leads to the native review.</summary>
-    [TestMethod]
-    [DataRow(Computer, QuestionKind.SingleChoice)]
-    [DataRow(Computer, QuestionKind.Judgement)]
-    [DataRow(Native, QuestionKind.Judgement)]
-    public void PointerIsSteady(string appearance, QuestionKind kind)
+    /// <summary>The pointer never changes by itself, and not in the middle of something that can be clicked.</summary>
+    [TestMethod, TestCategory("Scaled")]
+    [DataRow(Computer)]
+    [DataRow(Native)]
+    public void PointerIsSteady(string appearance)
     {
-        var (unit, _) = Example(kind);
+        var (unit, group) = Example(QuestionKind.Judgement);
+        var trace = Path.Combine(support, "pointer.txt");
+        Environment.SetEnvironmentVariable("POINTER_TRACE", trace);
         using var app = Start(appearance);
+        Environment.SetEnvironmentVariable("POINTER_TRACE", null);
         Open(app, unit);
-        var name = $"{appearance}-{kind}";
-        var window = app.Window.BoundingRectangle;
-        app.Screenshot(name);
-        var log = new System.Text.StringBuilder(app.Sweep(Rectangle.FromLTRB(window.Left + 12, window.Top + 8, window.Right - 12, window.Bottom - 8), step: 9, row: 18));
-        // At rest, while the clock goes on, and while the wheel moves the page below the pointer.
-        foreach (var share in new[] { 0.2, 0.4, 0.6, 0.8 })
+        var log = new System.Text.StringBuilder();
+        var failures = new List<string>();
+        // At rest, while the clock goes on.
+        void Rest(string name, Point place, string expected)
         {
-            var point = new Point(window.Left + (int)(window.Width * share), window.Top + window.Height / 2);
-            log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{point} {app.CursorAt(point)}, at rest: {app.Cursors(TimeSpan.FromSeconds(1.5))}");
-            Mouse.Scroll(-1);
-            log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  while scrolling: {app.Cursors(TimeSpan.FromSeconds(1))}, after the next movement: {app.CursorAt(point with { X = point.X + 1 })}");
+            var first = app.CursorAt(place);
+            var seen = AppDriver.Cursors(TimeSpan.FromSeconds(3.2));
+            var text = $"{name} at {place}: {first}, then {string.Join(", ", seen.Select(entry => $"{entry.Time:HH:mm:ss.fff} {entry.Name}"))}";
+            log.AppendLine(text);
+            if (first != expected || seen.Count != 1) failures.Add(text);
         }
-        app.Record(name, log.ToString());
+        var word = unit.Passage!.Paragraphs[0].Sentences[0].Text.Split(' ')[0];
+        Rest("passage", app.Words(ReadingOrder.Paragraph(0), word).Center(), "IBeam");
+        var option = app.Place($"option-{group.Questions[0].Number}-{AnswerOption(group)}");
+        Rest("option", option.Center(), "Arrow");
+        Rest("beside the text", new Point(app.Place("passage").Right - 14, app.Place("passage").Bottom - 20), "Arrow");
+        // The pointer passes the mark, the letters and the room beside them.
+        option.Inflate(-3, -3);
+        var row = app.Sweep(option, step: 5, row: option.Height);
+        log.AppendLine(row);
+        if (!row.EndsWith($": {option.Left} Arrow{Environment.NewLine}", StringComparison.Ordinal)) failures.Add($"option: {row}");
+        if (File.Exists(trace)) log.AppendLine(File.ReadAllText(trace));
+        app.Record(appearance, log.ToString());
+        Assert.IsEmpty(failures, string.Join('\n', failures));
     }
 
-    [TestMethod]
+    private static string AnswerOption(QuestionGroup group) => group.Questions[0].Answers[0];
+
+    /// <summary>Notes, contrast and the submission page; submitting leads to the native review.</summary>
+    [TestMethod, TestCategory("Scaled")]
     public void ExamStyleUntilSubmission()
     {
         var unit = Unit(Subject.Reading, unit => unit.Groups.Any(group => group.Kind == QuestionKind.Judgement));
@@ -575,7 +670,7 @@ public class PracticeTests
     }
 
     /// <summary>Choosing Note must put the cursor into the new note, wherever the other notes are and whether or not the panel is open.</summary>
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     public void NewNotesTakeTheCursor()
     {
         var unit = Unit(Subject.Reading, unit => unit.Passage?.Paragraphs.Count > 2);

@@ -36,7 +36,7 @@ public class IntensiveTests
         return app;
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     public void SentencesArePlayedAndRepeated()
     {
         using var app = Open();
@@ -146,7 +146,7 @@ public class IntensiveTests
         Assert.IsTrue(app.Find("loop").IsEnabled);
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     public void ScreenFitsASmallWindowAndLargeText()
     {
         using var app = Open();

@@ -31,7 +31,7 @@ public class ShellTests
 
     private static double Y(AppDriver app, string id) => app.Find(id).BoundingRectangle.Y;
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     [DataRow("en", "Light", "Listening")]
     [DataRow("zh-Hans", "Dark", "听力")]
     public void EverySectionOpensInBothThemesAndLanguages(string language, string theme, string listening)
@@ -161,7 +161,7 @@ public class ShellTests
         using (var app = OpenSample()) app.WaitUntil(() => app.Find("units").BoundingRectangle.X < app.Window.BoundingRectangle.X + 150);
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     public void WindowKeepsItsPlaceAndFillsTheScreen()
     {
         Rectangle place;
@@ -388,7 +388,7 @@ public class ShellTests
     }
 
     /// <summary>The settings of the exam style, and an exercise in the other one.</summary>
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     public void AppearanceIsChosenInTheSettings()
     {
         using var app = OpenSample();
@@ -421,9 +421,24 @@ public class ShellTests
         app.DoubleClick(app.Find("unit-sample-r1").BoundingRectangle.Center());
         app.Find("flag");
         Assert.IsFalse(app.Has("exam-options"));
-        // An exercise has no sidebar, so the button is next to those of the window.
-        Assert.AreEqual(app.Find("Minimize").BoundingRectangle.Left, app.Find("settings").BoundingRectangle.Right, 12);
+        // An exercise has no sidebar, so the button is next to those of the window, at every display scale and also after the full screen. A click must not move the window instead.
+        void OpensSettings()
+        {
+            Assert.AreEqual(app.Find("Minimize").BoundingRectangle.Left, app.Place("settings").Right, 12);
+            app.Click("settings");
+            app.Find("settings-appearance");
+            Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.F4);
+            app.WaitUntilGone("settings-appearance");
+        }
+        OpensSettings();
         app.Screenshot("exercise");
+        Keyboard.Type(VirtualKeyShort.F11);
+        Thread.Sleep(1000);
+        app.Screenshot("full-screen");
+        Keyboard.Type(VirtualKeyShort.F11);
+        Thread.Sleep(1000);
+        OpensSettings();
+        app.Screenshot("window-again");
     }
 
     [TestMethod]

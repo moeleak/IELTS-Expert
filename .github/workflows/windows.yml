@@ -130,6 +130,10 @@ jobs:
           # Everything else, so that no test is forgotten.
           - group: shell
             filter: FullyQualifiedName!~PracticeTests&FullyQualifiedName!~ModuleTests&FullyQualifiedName!~IntensiveTests
+          # Most laptops show everything larger.
+          - group: scaled
+            filter: TestCategory=Scaled
+            scale: 150
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -152,6 +156,7 @@ jobs:
           APP_PATH: ${{ github.workspace }}\build\app\IELTSExpert.exe
           PACK_PATH: ${{ github.workspace }}\build\sample\sample.ieltspack
           SCREENSHOTS: ${{ github.workspace }}\build\screenshots
+          DISPLAY_SCALE: ${{ matrix.scale }}
       - name: Show crashes
         if: failure()
         run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2 } -MaxEvents 10 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message

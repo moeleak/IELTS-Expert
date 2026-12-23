@@ -42,7 +42,7 @@ public class ModuleTests
 
     // MARK: Writing
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     [DataRow("Light", "en", "8 / 150 words")]
     [DataRow("Dark", "zh-Hans", "8 / 150 词")]
     public void EssaysAreKeptAsVersions(string theme, string language, string words)
@@ -112,7 +112,7 @@ public class ModuleTests
         return text;
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     public void ExamStyleWritingCoversTheEssay()
     {
         using var app = Start(Computer);
@@ -232,7 +232,7 @@ public class ModuleTests
 
     // MARK: Mock exams
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     [DataRow(Native, "Light", "en")]
     [DataRow(Native, "Dark", "zh-Hans")]
     [DataRow(Computer, "Light", "en")]

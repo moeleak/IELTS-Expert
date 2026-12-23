@@ -38,7 +38,7 @@ public class TextTests
         app.Screenshot($"highlight-{style}");
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     public void SelectionBackwardsAndInTheSecondLine()
     {
         using var app = OpenText(0);
@@ -76,7 +76,7 @@ public class TextTests
         app.WaitUntilGone("annotate-note");
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     public void PopoverFollowsTheTextAndClosesWithEscape()
     {
         using var app = OpenText(0);
@@ -92,18 +92,21 @@ public class TextTests
     }
 
     /// <summary>The control for text fills the whole width, but only its words have the cursor for text.</summary>
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     [DataRow(0)]
     [DataRow(2)]
     public void OnlyWordsHaveTheCursorForText(int style)
     {
         using var app = OpenText(style);
         var last = app.Words("page-option", "selected");
-        Assert.AreEqual("IBeam", app.CursorAt(last.Center()));
-        // An option can be clicked everywhere.
-        Assert.AreEqual("Hand", app.CursorAt(new Point(last.Right + 50, last.Center().Y)));
+        // An option can be clicked everywhere, so the pointer is the same everywhere.
+        Assert.AreEqual("Arrow", app.CursorAt(last.Center()));
+        Assert.AreEqual("Arrow", app.CursorAt(new Point(last.Right + 50, last.Center().Y)));
         Assert.AreEqual("IBeam", app.CursorAt(app.Words("text-0", "library").Center()));
         Assert.AreEqual("IBeam", app.CursorAt(app.Words("text-0", "opened").Center()));
+        // Just above a gap there is still room of the same line, but no letter.
+        var slot = app.Place("slot-2");
+        Assert.AreEqual("Arrow", app.CursorAt(new Point(slot.X + slot.Width / 2, slot.Top - 3)));
         // The last word of the first part is on a short line.
         var (text, end) = (app.Find("text-0").BoundingRectangle, app.Words("text-0", "Sundays"));
         var empty = new Point(end.Right + 50, end.Center().Y);
@@ -158,7 +161,7 @@ public class TextTests
         app.WaitForText("page-log", "clicked 2");
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Scaled")]
     public void NotesAreWrittenInAFlyout()
     {
         using var app = OpenText(2);

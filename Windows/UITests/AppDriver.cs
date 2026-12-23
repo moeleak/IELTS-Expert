@@ -365,17 +365,17 @@ public sealed class AppDriver : IDisposable
         return text.ToString();
     }
 
-    /// <summary>Every pointer that the app shows during some time, in their order.</summary>
-    public string Cursors(TimeSpan duration)
+    /// <summary>Every pointer that the app shows during some time, with the time at which it appeared.</summary>
+    public static IReadOnlyList<(DateTime Time, string Name)> Cursors(TimeSpan duration)
     {
-        var (watch, seen) = (Stopwatch.StartNew(), new List<string>());
+        var (watch, seen) = (Stopwatch.StartNew(), new List<(DateTime Time, string Name)>());
         while (watch.Elapsed < duration)
         {
             var cursor = CurrentCursor();
-            if (seen.Count == 0 || seen[^1] != cursor) seen.Add(cursor);
-            Thread.Sleep(5);
+            if (seen.Count == 0 || seen[^1].Name != cursor) seen.Add((DateTime.UtcNow, cursor));
+            Thread.Sleep(2);
         }
-        return string.Join(" ", seen);
+        return seen;
     }
 
     public void Record(string name, string text)
