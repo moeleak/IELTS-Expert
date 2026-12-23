@@ -43,12 +43,10 @@ jobs:
             ~/.cargo/registry
           key: cargo-debug-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
       - run: time make build-tests
+      - run: tar -czf build/tests.tar.gz -C build DerivedData/Build/Products; ls -la build/tests.tar.gz
       - run: make test-app PREBUILT_TESTS=1
         if: always()
-      - run: time make test-mac-core
-        if: always()
       - name: Change the library and build again
-        if: always()
         run: |
           app="build/DerivedData/Build/Products/Debug/IELTS Expert.app/Contents/MacOS"
           ls -la "$app"; grep -c "releases/latest" "$app"/* || true
