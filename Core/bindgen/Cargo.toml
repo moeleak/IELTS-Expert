@@ -1,0 +1,14 @@
+[package]
+name = "bindgen"
+description = "Writes the Swift and C# side of the core library"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+uniffi = { workspace = true, features = ["cli"] }
+# Both generators have to use the same version of toml. After "cargo update", run: cargo update toml@1 --precise <the 0.9 version in Cargo.lock>
+uniffi-bindgen-cs = { git = "https://github.com/NordSecurity/uniffi-bindgen-cs", tag = "v0.12.1+v0.32.2" }
+
+[lints]
+workspace = true

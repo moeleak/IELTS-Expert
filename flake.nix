@@ -28,6 +28,11 @@
               pkgs.gh
               pkgs.gnumake
               pkgs.python3
+              # For the core library that both apps use.
+              pkgs.cargo
+              pkgs.clippy
+              pkgs.rustc
+              pkgs.rustfmt
             ];
 
             shellHook = lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''

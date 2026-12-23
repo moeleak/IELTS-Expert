@@ -1,0 +1,35 @@
+# How the core looks in Swift and in C#.
+#
+# Objects that hold state are called Core… there, because each app has a small class of the original name that tells its interface about changes.
+
+[bindings.swift]
+module_name = "IELTSCore"
+ffi_module_name = "IELTSCoreFFI"
+generate_case_iterable_conformance = true
+# PackError+Message.swift gives the errors their description.
+omit_localized_error_conformance = true
+
+[bindings.swift.custom_types.Num]
+type_name = "Int"
+lift = "Int({})"
+lower = "Int64({})"
+
+[bindings.swift.custom_types.Uuid]
+type_name = "UUID"
+lift = "UUID(uuidString: {})!"
+lower = "{}.uuidString"
+
+[bindings.csharp]
+namespace = "IELTSExpert.Core"
+access_modifier = "public"
+global_methods_class_name = "CoreMethods"
+
+[bindings.csharp.custom_types.Num]
+type_name = "int"
+into_custom = "checked((int){})"
+from_custom = "(long){}"
+
+[bindings.csharp.custom_types.Uuid]
+type_name = "System.Guid"
+into_custom = "System.Guid.Parse({})"
+from_custom = "{}.ToString()"

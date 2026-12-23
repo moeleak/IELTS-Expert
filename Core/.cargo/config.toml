@@ -1,0 +1,3 @@
+# All products go to build/, like those of both apps.
+[build]
+target-dir = "../build/cargo"
