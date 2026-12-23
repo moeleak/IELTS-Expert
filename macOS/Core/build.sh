@@ -65,3 +65,10 @@ if [[ ! -f $swift || ! -f $products/IELTSCoreFFI.h || ! $products/bindings/IELTS
   replace "$products/bindings/IELTSCore.swift" "$swift"
   replace "$products/bindings/IELTSCoreFFI.h" "$products/IELTSCoreFFI.h"
 fi
+
+# SwiftPM doesn't notice a new static library. With this file the tests of the package change too, so they are linked again.
+stamp=$products/bindings/Library.swift
+if [[ ! -f $stamp || ! $stamp -nt $library ]]; then
+  echo "let libraryChecksum = \"$(cksum < "$library")\"" > "$stamp"
+  replace "$stamp" "$package/Tests/IELTSCoreTests/Generated/Library.swift"
+fi
