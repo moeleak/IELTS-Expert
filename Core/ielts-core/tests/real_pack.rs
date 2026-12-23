@@ -10,8 +10,10 @@ use ielts_core::PackError;
 use ielts_core::format::{PackEntryKind, PackReader, PackWriter, path};
 use ielts_core::grading::grade;
 use ielts_core::model::{
-    Catalog, ExamUnit, PackManifest, RecallDocument, SpellingSet, Transcript, WritingTask, json,
+    Catalog, ExamUnit, PackManifest, RecallDocument, SpellingSet, Subject, Transcript, WritingTask,
+    json,
 };
+use ielts_core::practice::AudioFormat;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -90,6 +92,38 @@ async fn accepted_answers_get_full_marks() {
     }
     println!("{questions} questions");
     assert_eq!(reader.manifest().counts.questions, questions);
+}
+
+#[tokio::test]
+#[ignore = "needs a real question pack"]
+async fn every_sound_has_a_duration() {
+    let reader = open().await;
+    let mut durations = HashMap::new();
+    for entry in reader.index().entries() {
+        if entry.kind == PackEntryKind::Audio {
+            let data = reader.data(&entry.path).await.unwrap();
+            let format = AudioFormat::read(&data);
+            let duration = format.map_or(0.0, |format| format.duration);
+            assert!(duration > 0.1, "{}", entry.path);
+            durations.insert(entry.path.as_str(), duration);
+        }
+    }
+    // The transcript ends with the recording.
+    for exam in reader.catalog().await.unwrap().exams {
+        if exam.subject != Subject::Listening {
+            continue;
+        }
+        let audio = reader.exam(&exam.id).await.unwrap().audio.unwrap();
+        let transcript = reader.transcript(&exam.id).await.unwrap();
+        let end = transcript.sentences().map(|sentence| sentence.end).max();
+        let (end, duration) = (end.unwrap() as f64 / 1000.0, durations[audio.as_str()]);
+        assert!(
+            duration > end - 1.0,
+            "{} ends at {end}, but the sound at {duration}",
+            exam.id
+        );
+    }
+    println!("{} sounds", durations.len());
 }
 
 /// This needs as much space in the temporary folder as the pack.
