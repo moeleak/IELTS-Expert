@@ -4,7 +4,7 @@ use crate::Num;
 use crate::model::Inline;
 
 /// Stands for a blank in the text.
-pub const BLANK_CHARACTER: char = '\u{FFFC}';
+const BLANK_CHARACTER: char = '\u{FFFC}';
 
 /// A piece of annotatable text: the joined string and its parts.
 /// Each blank takes one character, so annotation ranges don't change when questions are answered.
@@ -51,20 +51,9 @@ impl TextContent {
         content
     }
 
-    pub fn length(&self) -> Num {
-        self.parts.last().map_or(0, |part| part.span.end())
-    }
-
-    pub fn blanks(&self) -> Vec<Num> {
-        let numbers = self.parts.iter().filter_map(|part| match part.inline {
-            Inline::Blank { number } => Some(number),
-            _ => None,
-        });
-        numbers.collect()
-    }
-
     fn visible(&self, range: TextSpan) -> TextSpan {
-        range.intersect(TextSpan::new(0, self.length()))
+        let end = self.parts.last().map_or(0, |part| part.span.end());
+        range.intersect(TextSpan::new(0, end))
     }
 
     fn blanks_before(&self, offset: Num) -> Num {
@@ -142,7 +131,6 @@ mod tests {
             spans,
             expected.map(|(start, length)| TextSpan::new(start, length))
         );
-        assert_eq!((content.length(), content.blanks()), (7, vec![1]));
     }
 
     #[test]

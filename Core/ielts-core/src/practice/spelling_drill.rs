@@ -35,10 +35,6 @@ impl SpellingDrill {
         self.total as Num
     }
 
-    pub fn queue(&self) -> impl Iterator<Item = &SpellingEntry> {
-        self.queue.iter()
-    }
-
     pub fn current(&self) -> Option<&SpellingEntry> {
         self.queue.front()
     }
@@ -119,6 +115,6 @@ mod tests {
         let mut drill = drill(&["one", "two"]);
         drill.advance();
         assert_eq!(drill.current().unwrap().item.answers, ["one"]);
-        assert_eq!(drill.queue().count(), 2);
+        assert_eq!(drill.finished_count(), 0);
     }
 }

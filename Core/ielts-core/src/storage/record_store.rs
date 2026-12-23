@@ -268,7 +268,7 @@ impl RecordStore {
 }
 
 impl RecordStore {
-    pub fn with_clock(
+    pub(crate) fn with_clock(
         database: Arc<RecordDatabase>,
         pack_id: String,
         clock: Arc<dyn Clock>,

@@ -274,7 +274,7 @@ impl PracticeContext {
 }
 
 impl PracticeContext {
-    pub fn with_clock(
+    pub(crate) fn with_clock(
         content: Arc<LibraryContent>,
         store: Arc<RecordStore>,
         clock: Arc<dyn Clock>,

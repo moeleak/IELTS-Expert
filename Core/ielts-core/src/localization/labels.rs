@@ -95,8 +95,8 @@ pub fn band_text(band: f64) -> String {
 }
 
 /// How a system writes the size of a file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
-pub enum FileSizeStyle {
+#[derive(Clone, Copy)]
+enum FileSizeStyle {
     /// As the Finder shows it: a kB is 1000 bytes.
     Decimal,
     /// As the Explorer shows it: a KB is 1024 bytes.
@@ -114,7 +114,7 @@ pub fn file_size(bytes: i64) -> String {
     file_size_in(bytes, style)
 }
 
-pub fn file_size_in(bytes: i64, style: FileSizeStyle) -> String {
+fn file_size_in(bytes: i64, style: FileSizeStyle) -> String {
     let bytes = bytes.max(0);
     match style {
         FileSizeStyle::Decimal => decimal_size(bytes),

@@ -227,6 +227,7 @@ fn pack_errors_have_a_chinese_text() {
         Network("the connection was interrupted".into()),
         AppUpdateRequired("9.0".into()),
         Audio("a".into()),
+        AttemptNotFound,
     ];
     let is_chinese =
         |text: &str| text.contains(|character| ('\u{4e00}'..'\u{9fff}').contains(&character));

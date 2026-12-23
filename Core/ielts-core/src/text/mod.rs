@@ -15,6 +15,6 @@ pub use paragraph_content::{ParagraphContent, SentenceSpan, paragraph_content, p
 pub use passage_layout::HeadingGap;
 pub use reading_order::{ReadingOrder, paragraph_anchor};
 pub use table_layout::{CellHeight, CellPlacement, TablePlacement, distribute_widths, row_heights};
-pub use text_content::{BLANK_CHARACTER, TextContent, TextPart, text_content};
+pub use text_content::{TextContent, TextPart, text_content};
 pub use text_span::TextSpan;
 pub use word_counter::count_words;
