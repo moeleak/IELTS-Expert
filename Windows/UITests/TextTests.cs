@@ -166,7 +166,9 @@ public class TextTests
         app.Click("annotate-note");
         app.Find("note-field");
         Thread.Sleep(300);
+        // The flyout has a window of its own.
         Assert.AreEqual("IBeam", app.CursorAt(app.Find("note-field").BoundingRectangle.Center()));
+        Assert.AreEqual("Arrow", app.CursorAt(app.Find("note-save").BoundingRectangle.Center()));
         Keyboard.Type("when?");
         app.Screenshot("note");
         app.Click("note-save");
