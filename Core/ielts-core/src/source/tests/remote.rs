@@ -277,6 +277,53 @@ async fn a_held_cache_is_not_missing() {
     }
 }
 
+/// Later versions of the format may use what is reserved today.
+#[tokio::test]
+async fn a_newer_header_stays_as_it_is() {
+    let bucket = Bucket::new();
+    bucket.publish("1", &sounds());
+    let original = bucket.file("pack-1.ieltspack");
+    let mut pack = fs::read(&original).unwrap();
+    pack[10] = 9;
+    pack[56..60].copy_from_slice(b"new!");
+    let checksum = crc32fast::hash(&pack[..60]);
+    pack[60..64].copy_from_slice(&checksum.to_le_bytes());
+    fs::write(&original, pack).unwrap();
+
+    let source = bucket.open("1").await;
+    source.prepare(&["media/03.mp3"], &no_report).await.unwrap();
+    drop(source);
+    let source = bucket.open("1").await;
+    assert!(source.is_available(&["media/03.mp3"]));
+    source.download_all(&no_report).await.unwrap();
+    assert!(is_same_as_original(&bucket));
+}
+
+/// An exercise may still read from a pack that was deleted and is downloaded again.
+#[tokio::test]
+async fn a_deleted_cache_does_not_complete_the_new_one() {
+    let bucket = Bucket::new();
+    let sounds = sounds();
+    bucket.publish("1", &sounds);
+    let old = open(&bucket).await;
+    let (last, others) = sounds.split_last().unwrap();
+    let others: Vec<_> = others.iter().map(|(path, _)| path).collect();
+    remote(&old).prepare(&others, &no_report).await.unwrap();
+    for file in bucket.downloaded_files() {
+        fs::remove_file(bucket.downloads().join(file)).unwrap();
+    }
+
+    let new = open(&bucket).await;
+    assert_eq!(old.data(&last.0).await.unwrap(), last.1);
+    assert_eq!(remote(&old).missing_bytes(), 0);
+    assert_eq!(
+        bucket.downloaded_files(),
+        ["pack-1.ieltspack.have", "pack-1.ieltspack.partial"]
+    );
+    remote(&new).download_all(&no_report).await.unwrap();
+    assert!(is_same_as_original(&bucket));
+}
+
 /// Two exercises may need the same sound, and the full download too.
 #[tokio::test]
 async fn several_downloads_of_the_same_entries_get_along() {

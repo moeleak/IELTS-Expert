@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use tokio_util::sync::CancellationToken;
 
-use super::local_cache::{LocalCache, ledger_path, partial_path};
+use super::local_cache::{LocalCache, is_ledger_complete, ledger_path, partial_path};
 use super::{HttpFetching, PackFile, PackSource, files};
 use crate::PackError;
 use crate::ffi::{blocking, lock};
@@ -241,7 +241,7 @@ async fn download_tail(
         // The header was checked, so the index is at the end of the tail.
         let start = (header.index_offset - header.tail_offset) as usize;
         let index = PackIndex::parse(&tail[start..], &header)?;
-        LocalCache::create(&path, header, index, &tail)
+        LocalCache::create(&path, &head, header, index, &tail)
     })
     .await
 }
@@ -445,7 +445,8 @@ impl Cache {
         let files = files.as_mut().ok_or(PackError::Cancelled)?;
         let partial = partial_path(&self.path);
         let is_complete = lock(&self.present).iter().all(|present| *present);
-        if is_complete && partial.is_file() {
+        // The files at these paths may be new ones: this pack was deleted while it was open, and is downloaded again.
+        if is_complete && partial.is_file() && is_ledger_complete(&self.path)? {
             files::replace(&partial, &self.path)?;
             files.ledger = None;
             files::try_delete(&ledger_path(&self.path));

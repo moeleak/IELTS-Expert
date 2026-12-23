@@ -1,4 +1,5 @@
 use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use super::{PackFile, files};
@@ -29,6 +30,16 @@ pub(super) fn ledger_path(path: &Path) -> PathBuf {
     path.with_added_extension("have")
 }
 
+/// Whether everything is written, according to the ledger at this path. Finds nothing when there is no ledger.
+pub(super) fn is_ledger_complete(path: &Path) -> io::Result<bool> {
+    match files::retry(|| fs::read(ledger_path(path))) {
+        Ok(ledger) => Ok(ledger.len() > PackHeader::SIZE
+            && ledger[PackHeader::SIZE..].iter().all(|mark| *mark == 1)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 impl LocalCache {
     /// Finds nothing when there is no cache, or a damaged one. An error means that there is one, but it can't be read now: downloading everything again would replace it.
     pub fn open(directory: &Path, name: &str) -> Result<Option<Self>, PackError> {
@@ -47,9 +58,10 @@ impl LocalCache {
         }
     }
 
-    /// Reserves the room for a new pack, of which only its header and tail are there.
+    /// Reserves the room for a new pack, of which only its header and tail are there. `head` is the header as it came from the server.
     pub fn create(
         path: &Path,
+        head: &[u8],
         header: PackHeader,
         index: PackIndex,
         tail: &[u8],
@@ -59,19 +71,18 @@ impl LocalCache {
         }
         let mut options = File::options();
         options.read(true).write(true).create(true).truncate(true);
-        let head = header.encode();
         let file = PackFile::open(&partial_path(path), &options)?;
         file.reserve(header.file_length)?;
-        file.write(&head, 0)?;
+        file.write(head, 0)?;
         file.write(tail, header.tail_offset)?;
 
         let entries = index.entries().iter();
         let present: Vec<_> = entries
             .map(|entry| entry.offset >= header.tail_offset)
             .collect();
-        let marks = present.iter().copied().map(u8::from);
+        let marks: Vec<_> = present.iter().copied().map(u8::from).collect();
         let ledger = PackFile::open(&ledger_path(path), &options)?;
-        ledger.write(&head.into_iter().chain(marks).collect::<Vec<_>>(), 0)?;
+        ledger.write(&[head, &marks].concat(), 0)?;
         Ok(Self {
             file,
             ledger: Some(ledger),
@@ -99,7 +110,7 @@ impl LocalCache {
         let file = open(&partial_path(path), &options)?;
         let (header, index) = read_index(&file)?;
         let ledger = open(&ledger_path(path), &options)?;
-        if ledger.read(0, PackHeader::SIZE)? != header.encode() {
+        if ledger.read(0, PackHeader::SIZE)? != file.read(0, PackHeader::SIZE)? {
             return Err(PackError::Corrupted(
                 "the cache doesn’t belong to this question pack".into(),
             ));
