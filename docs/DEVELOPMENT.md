@@ -3,13 +3,18 @@
 ## 目录
 
 ```
-data/    原始题库，只读，不进仓库
-Pack/    .ieltspack 格式、解析器和打包工具（见 Pack/FORMAT.md）
-App/     macOS App，以及两个平台共用的版本号和翻译
-Windows/ Windows App
-docs/    文档和 README 的截图
-build/   所有产物，可随时删除
+macOS/    macOS App（Swift、SwiftUI）
+Windows/  Windows App（C#、WinUI 3）
+Shared/   两个平台共用的版本号、地址、翻译、图标原图和下载说明
+Pack/     .ieltspack 格式、Swift 核心库和打包工具（见 Pack/FORMAT.md）
+docs/     文档和 README 的截图
+data/     原始题库，只读，不进仓库
+build/    所有产物，可随时删除
 ```
+
+只有一个平台用到的文件放在那个平台的目录里，两个平台都用的放在 `Shared/`。
+
+`Shared/Icon.svg` 是图标的原图，编译时不会用到。修改后要重新生成 `macOS/IELTSExpert/Resources/Assets.xcassets` 里的 PNG 和 `Windows/App/Assets/AppIcon.ico`。
 
 ## 两个版本
 
@@ -36,7 +41,7 @@ build/   所有产物，可随时删除
 | `make release-files-windows` | 从 GitHub Actions 下载 Windows 安装程序，并分割题库包，放在 `build/release-windows/` | Linux、已登录的 `gh`、`build/` 中的题库包 |
 | `make release-windows` | 同上，并加到 `make release` 创建的草稿里 | 同上 |
 
-存储桶地址和 GitHub 仓库名在 `App/Config.xcconfig` 中设置，两者都会写入 App，不要在其中放任何密钥。
+存储桶地址和 GitHub 仓库名在 `Shared/Config.xcconfig` 中设置，两者都会写入 App，不要在其中放任何密钥。
 
 没有 Xcode 的 Mac 也能打包：从 GitHub Actions 下载 `IELTS-Expert-app` 并解压，再运行 `make offline APP="<路径>/IELTS Expert.app"`。
 
@@ -45,6 +50,19 @@ build/   所有产物，可随时删除
 装了 Nix（启用 flakes）的机器可以运行 `nix develop` 进入开发环境；用 direnv 的话，运行一次 `direnv allow`，之后进入目录时自动启用。
 
 Nix 提供 make、Python 和 gh，版本由 `flake.lock` 固定。Apple 的许可不允许由 Nix 提供 Xcode，所以 Mac 上要先从 App Store 安装 Xcode 并打开一次；环境会自动找到它，不需要运行 `xcode-select`。Linux 上还需要自行安装 Swift 6。
+
+### macOS 版
+
+```
+macOS/
+  IELTSExpert.xcodeproj/  Xcode 项目，直接引用 Pack/ 和 Shared/
+  IELTSExpert/            界面、做题流程和做题记录
+  IELTSExpertTests/       单元测试
+  IELTSExpertUITests/     界面测试
+  DMG/                    随 DMG 附上的打开说明
+```
+
+题库解析、判分、下载和更新的规则在 `Pack/Sources/IELTSPackKit/`。
 
 ### Windows 版
 
@@ -58,7 +76,7 @@ Windows/
 ```
 
 - `Core` 的文件名和结构与 Swift 代码一致，改动一边时请同步另一边。判分、估分、字数、听写等规则的期望值在 `Pack/Tests/Vectors/`，由 Swift 代码生成，两边的测试读同一份文件。
-- 翻译和 Mac 版共用 `App/IELTSExpert/Resources/` 中的文件；Windows 独有的文字放在 `Windows/Core/Resources/Windows.xcstrings`。
+- 翻译和 Mac 版共用 `Shared/Strings/` 中的文件；Windows 独有的文字放在 `Windows/Core/Resources/Windows.xcstrings`。
 - 界面只能在 Windows 上编译和运行：`dotnet build Windows/App -p:Platform=x64`（或 `ARM64`）。没有 Windows 电脑时，推送后从 GitHub Actions 下载 `IELTS-Expert-Preview-x64` 或 `IELTS-Expert-Preview-arm64`，解压后运行 `IELTSExpert.exe`。
 - 预览版的数据放在单独的 `%LOCALAPPDATA%\IELTSExpert-Preview`，并接受测试用的启动参数，例如 `-PackPath sample.ieltspack -Language en`。正式版不接受这些参数。
 
@@ -70,7 +88,7 @@ Windows/
 
 ## 发布
 
-1. 在 `App/Config.xcconfig` 中修改 `MARKETING_VERSION`，并在 `CHANGELOG.md` 中写好同名小节，提交并推送。
+1. 在 `Shared/Config.xcconfig` 中修改 `MARKETING_VERSION`，并在 `CHANGELOG.md` 中写好同名小节，提交并推送。
 2. 题库有变化时运行 `make pack`。
 3. 等 GitHub Actions 的两个工作流都通过。
 4. 在有题库包的 Mac 上运行 `make release`，它会生成离线版 DMG 并创建 Release 草稿。

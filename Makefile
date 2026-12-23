@@ -6,7 +6,7 @@ SHELL := /bin/bash
 SWIFT ?= $(or $(shell command -v swift),$(lastword $(wildcard $(HOME)/.local/share/swift-*/usr/bin/swift)))
 PACK_VERSION ?= $(shell date +%Y.%m.%d)
 
-config = $(shell sed -n 's/^$(1) *= *//p' App/Config.xcconfig)
+config = $(shell sed -n 's/^$(1) *= *//p' Shared/Config.xcconfig)
 VERSION := $(call config,MARKETING_VERSION)
 REPOSITORY := $(call config,GITHUB_REPOSITORY)
 SAMPLE := build/sample/sample.ieltspack
@@ -14,7 +14,7 @@ PACK = build/$(shell sed -n 's/.*"file" *: *"\([^"]*\)".*/\1/p' build/latest.jso
 
 OFFLINE_DMG := build/IELTS-Expert-Offline-$(VERSION).dmg
 STANDARD_DMG := build/IELTS-Expert-$(VERSION).dmg
-XCODEBUILD := xcodebuild -project App/IELTSExpert.xcodeproj -scheme IELTSExpert -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- $(XCODEBUILD_FLAGS)
+XCODEBUILD := xcodebuild -project macOS/IELTSExpert.xcodeproj -scheme IELTSExpert -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- $(XCODEBUILD_FLAGS)
 # Extra build settings, such as Xcode's compilation cache on GitHub Actions.
 XCODEBUILD_FLAGS ?=
 # PREBUILT_TESTS=1 runs the products of "make build-tests", possibly from another machine, without building anything.
@@ -98,7 +98,7 @@ define make_dmg
 	codesign --force --sign - "$$stage/IELTS Expert.app"; \
 	codesign --verify --deep --strict "$$stage/IELTS Expert.app"; \
 	ln -s /Applications "$$stage/Applications"; \
-	cp App/DMG/*.txt "$$stage/"; \
+	cp macOS/DMG/*.txt "$$stage/"; \
 	rm -f "$(1)"; \
 	hdiutil create -quiet -volname "IELTS Expert" -srcfolder "$$stage" -fs APFS -format ULFO "$(1)"; \
 	hdiutil verify -quiet "$(1)"; \
@@ -109,7 +109,7 @@ offline: require-pack app
 	$(call make_dmg,$(OFFLINE_DMG),$(PACK))
 
 standard: app
-	@[[ -n "$(call config,PACK_BASE_URL)" ]] || echo "Note: PACK_BASE_URL is empty in App/Config.xcconfig, so this app can only open packs from files"
+	@[[ -n "$(call config,PACK_BASE_URL)" ]] || echo "Note: PACK_BASE_URL is empty in Shared/Config.xcconfig, so this app can only open packs from files"
 	$(call make_dmg,$(STANDARD_DMG),)
 
 version:
@@ -123,12 +123,12 @@ release-files: offline $(if $(call config,PACK_BASE_URL),standard)
 	hdiutil segment -quiet -segmentSize 1900m -o "build/release/$(basename $(notdir $(OFFLINE_DMG)))" "$(OFFLINE_DMG)"
 	$(if $(call config,PACK_BASE_URL),/bin/cp -c "$(STANDARD_DMG)" build/release/)
 	cd build/release && shasum -a 256 * > SHA256SUMS.txt
-	{ echo "## 更新内容"; sed -n '/^## $(VERSION)$$/,/^## /{/^## /d;p;}' CHANGELOG.md; sed 's/{VERSION}/$(VERSION)/g' App/DMG/release-notes.md; } > build/release-notes.md
+	{ echo "## 更新内容"; sed -n '/^## $(VERSION)$$/,/^## /{/^## /d;p;}' CHANGELOG.md; sed 's/{VERSION}/$(VERSION)/g' Shared/release-notes.md; } > build/release-notes.md
 	@grep -q '^- ' build/release-notes.md || { echo "CHANGELOG.md has no entry for $(VERSION)"; exit 1; }
 	ls -lh build/release
 
 release: release-files
-	@[[ -n "$(REPOSITORY)" ]] || { echo "Set GITHUB_REPOSITORY in App/Config.xcconfig first"; exit 1; }
+	@[[ -n "$(REPOSITORY)" ]] || { echo "Set GITHUB_REPOSITORY in Shared/Config.xcconfig first"; exit 1; }
 	gh release create "v$(VERSION)" --repo "$(REPOSITORY)" --target "$$(git rev-parse HEAD)" --draft --title "IELTS Expert $(VERSION)" --notes-file build/release-notes.md build/release/*
 	@echo "Draft created. Check it on GitHub, then publish it."
 

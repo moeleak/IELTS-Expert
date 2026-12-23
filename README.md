@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="App/IELTSExpert/Resources/Assets.xcassets/AppIcon.appiconset/icon_256.png" width="128" alt="IELTS Expert 图标">
+<img src="macOS/IELTSExpert/Resources/Assets.xcassets/AppIcon.appiconset/icon_256.png" width="128" alt="IELTS Expert 图标">
 
 # IELTS Expert
 

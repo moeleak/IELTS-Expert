@@ -44,7 +44,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: build/DerivedData/CompilationCache.noindex
-          key: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('App/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
+          key: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
           restore-keys: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
       - run: make build-tests
       # A tar file keeps the permissions and symbolic links that signed bundles need.
@@ -140,7 +140,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: build/DerivedData/CompilationCache.noindex
-          key: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('App/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
+          key: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
           restore-keys: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
       - run: make app
       - run: lipo -archs "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"

@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace IELTSExpert.Core;
 
-/// <summary>Values that the build takes from App/Config.xcconfig.</summary>
+/// <summary>Values that the build takes from Shared/Config.xcconfig.</summary>
 public static class BuildInfo
 {
     private static readonly Dictionary<string, string> Metadata = typeof(BuildInfo).Assembly

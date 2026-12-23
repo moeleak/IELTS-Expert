@@ -3,11 +3,11 @@ namespace IELTSExpert.Core.Tests;
 [TestClass]
 public class BuildInfoTests
 {
-    /// <summary>The build reads them from the settings file of the Mac app, whose syntax is easy to misread.</summary>
+    /// <summary>The build reads them from Shared/Config.xcconfig, whose syntax is easy to misread.</summary>
     [TestMethod]
     public void ValuesComeFromTheSharedSettings()
     {
-        var file = Path.Combine(TestPaths.Repository, "App", "Config.xcconfig");
+        var file = Path.Combine(TestPaths.Repository, "Shared", "Config.xcconfig");
         var values = File.ReadAllLines(file).Where(line => !line.StartsWith("//", StringComparison.Ordinal) && line.Contains('=', StringComparison.Ordinal))
             .Select(line => line.Split('=', 2)).ToDictionary(parts => parts[0].Trim(), parts => parts[1].Trim().Replace("$()", "", StringComparison.Ordinal));
         Assert.AreEqual(values["MARKETING_VERSION"], BuildInfo.Version);

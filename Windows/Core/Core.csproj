@@ -17,8 +17,8 @@
   </ItemGroup>
   <!-- The Mac app and the Windows app share their translations. -->
   <ItemGroup>
-    <EmbeddedResource Include="../../App/IELTSExpert/Resources/Localizable.xcstrings" LogicalName="Localizable.xcstrings" />
-    <EmbeddedResource Include="../../App/IELTSExpert/Resources/PackError.xcstrings" LogicalName="PackError.xcstrings" />
+    <EmbeddedResource Include="../../Shared/Strings/Localizable.xcstrings" LogicalName="Localizable.xcstrings" />
+    <EmbeddedResource Include="../../Shared/Strings/PackError.xcstrings" LogicalName="PackError.xcstrings" />
     <EmbeddedResource Include="Resources/Windows.xcstrings" LogicalName="Windows.xcstrings" />
     <InternalsVisibleTo Include="IELTSExpert.Core.Tests" />
   </ItemGroup>

@@ -6,8 +6,7 @@ on:
     paths: &paths
       - "Windows/**"
       - "Pack/**"
-      - "App/Config.xcconfig"
-      - "App/IELTSExpert/Resources/*.xcstrings"
+      - "Shared/**"
       - ".gitattributes"
       - ".github/workflows/windows.yml"
   pull_request:
@@ -193,7 +192,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Build
         run: |
-          $version = [regex]::Match((Get-Content ../App/Config.xcconfig -Raw), '(?m)^MARKETING_VERSION *= *(\S+)').Groups[1].Value
+          $version = [regex]::Match((Get-Content ../Shared/Config.xcconfig -Raw), '(?m)^MARKETING_VERSION *= *(\S+)').Groups[1].Value
           $artifacts = Resolve-Path ../build/artifacts
           & "$env:RUNNER_TEMP\inno\ISCC.exe" /Q "/DAppVersion=$version" "/DX64=$artifacts\windows-release-x64" "/DARM64=$artifacts\windows-release-arm64" /O..\build\installer Installer\IELTSExpert.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
