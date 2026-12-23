@@ -103,9 +103,16 @@ async fn exam_run() {
                 }
             }),
             action({
-                let run = run.clone();
+                let (run, store) = (run.clone(), fixture.store.clone());
                 let last = Mutex::new(0);
                 move |_| {
+                    if run.session().is_review() {
+                        let attempts = store.attempts();
+                        assert!(
+                            attempts[0].is_submitted(),
+                            "the review comes after the record"
+                        );
+                    }
                     let revision = run.revision();
                     let before = std::mem::replace(&mut *lock(&last), revision);
                     assert!(before <= revision, "it only grows");

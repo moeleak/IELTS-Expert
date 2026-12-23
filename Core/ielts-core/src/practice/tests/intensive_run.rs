@@ -1,4 +1,5 @@
 use super::*;
+use crate::testing::{sound, unit};
 
 #[tokio::test]
 async fn current_sentence_follows_the_recording() {
@@ -31,8 +32,8 @@ async fn current_sentence_follows_the_recording() {
 }
 
 /// 2002 ms are 2.002 s, and this times 1000 is a little less than 2002.
-#[test]
-fn sentence_starts_exactly_at_its_time() {
+#[tokio::test]
+async fn sentence_starts_exactly_at_its_time() {
     let sentences = [
         (0, 0, 900),
         (1, 1001, 1900),
@@ -52,6 +53,21 @@ fn sentence_starts_exactly_at_its_time() {
     );
     let words = SentenceWords::new(transcript.sentences().nth(2).unwrap());
     assert_eq!(words.spoken_at(2.502), Some(1));
+
+    let fixture = Fixture::new().await;
+    let track = AudioTrack {
+        data: sound(5),
+        path: "media/sound.mp3".into(),
+        unit_index: None,
+    };
+    let player = AudioPlayer::new(vec![track], &*fixture.sounds()).unwrap();
+    let content = fixture.content.lease();
+    let run = IntensiveRun::new(unit("l1", vec![]), &transcript, player, content);
+    run.play(3, None);
+    for (offset, expected) in [(-1, 2), (1, 3), (-1, 2), (-1, 1)] {
+        run.move_by(offset);
+        assert_eq!(run.state().current, Some(expected));
+    }
 }
 
 #[tokio::test]
