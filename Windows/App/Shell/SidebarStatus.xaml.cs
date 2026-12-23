@@ -27,6 +27,7 @@ public sealed partial class SidebarStatus : UserControl
             UpdateButton.Visibility = Controls.Visible(updates.AppUpdate is not null || updates.PackUpdate is not null);
             UpdateText.Text = updates.AppUpdate is null ? L.T("Pack Update Available") : L.T("Update Available");
             AutomationProperties.SetName(UpdateButton, UpdateText.Text);
+            ShowOrHide();
         });
         UpdateFlyout.Opening += (_, _) => UpdateFlyout.Content = new UpdateDetails(model, UpdateFlyout.Hide) { Width = 360 };
     }
@@ -41,7 +42,11 @@ public sealed partial class SidebarStatus : UserControl
             Amount.Text = $"{Labels.FileSize(progress.Received)} / {Labels.FileSize(progress.Total)}";
         }
         if (download is FullDownload.Paused { Message: var message }) Message.Text = message ?? L.T("Download paused");
+        ShowOrHide();
     }
+
+    /// <summary>Without anything to say, its margins would still take room from the sidebar.</summary>
+    private void ShowOrHide() => Visibility = Controls.Visible(new UIElement[] { UpdateButton, Running, Paused }.Any(part => part.Visibility == Visibility.Visible));
 
     private void Pause(object sender, RoutedEventArgs args) => library.PauseFullDownload();
 
