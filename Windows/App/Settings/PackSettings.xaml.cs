@@ -69,7 +69,10 @@ public sealed partial class PackSettings : UserControl
 
     private async void UseOnlinePack(object sender, RoutedEventArgs args) => await model.Library.OpenOnlinePackAsync();
 
-    private async void ChooseFile(object sender, RoutedEventArgs args) => await model.ChoosePackAsync(window);
+    private async void ChooseFile(object sender, RoutedEventArgs args)
+    {
+        if (await model.ChoosePackAsync(window) is { } failure) await Dialogs.NoticeAsync(this, L.T("Notice"), failure);
+    }
 
     private void ToggleDownload(object sender, RoutedEventArgs args)
     {
@@ -79,6 +82,6 @@ public sealed partial class PackSettings : UserControl
 
     private async void Clear(object sender, RoutedEventArgs args)
     {
-        if (await Dialogs.ConfirmAsync(this, L.T("Clear downloaded content?"), L.T("Your records, notes and essays are kept. Exercises will have to be downloaded again."), L.T("Clear"))) await model.Library.ClearDownloadsAsync();
+        if (await Dialogs.ConfirmAsync(this, L.T("Clear downloaded content?"), L.T("Your records, notes and essays are kept. Exercises will have to be downloaded again."), L.T("Clear"))) await model.ClearDownloadsAsync();
     }
 }

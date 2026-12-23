@@ -61,6 +61,12 @@ public class ShellTests
         app.Click("search");
         Keyboard.Type("城市");
         app.WaitForText("row-count", "1 of 3 sets");
+        // The results are still there after one of them.
+        app.DoubleClick(app.Find("unit-sample-r2").BoundingRectangle.Center());
+        app.Click("close-activity");
+        app.WaitForText("row-count", "1 of 3 sets");
+        app.Click("search");
+        Keyboard.Type(VirtualKeyShort.END);
         Assert.IsTrue(app.Has("unit-sample-r2") && !app.Has("unit-sample-r1"));
         Keyboard.Type("x");
         app.WaitForText("message-title", "No Results for “城市x”");
@@ -95,8 +101,8 @@ public class ShellTests
         // The list still has the selection and the keyboard.
         app.WaitUntil(() => app.Find("unit-sample-l2").Patterns.SelectionItem.Pattern.IsSelected.Value);
         Thread.Sleep(300);
-        Keyboard.Press(VirtualKeyShort.DOWN);
-        Keyboard.Press(VirtualKeyShort.ENTER);
+        Keyboard.Type(VirtualKeyShort.DOWN);
+        Keyboard.Type(VirtualKeyShort.ENTER);
         app.WaitForText("screen-title", "Planning a Project");
         app.Click("close-activity");
 
@@ -134,8 +140,13 @@ public class ShellTests
             app.Screenshot("small");
             app.Window.Patterns.Transform.Pattern.Resize(300, 200);
             Assert.IsGreaterThanOrEqualTo(900, app.Window.BoundingRectangle.Width);
+            // The average accuracy makes room for the other columns.
+            app.WaitUntilGone("sort-accuracy");
+            app.AssertInside("sort-status");
+            Thread.Sleep(300);
+            app.Screenshot("smallest");
             app.Window.Patterns.Transform.Pattern.Resize(place.Width, place.Height);
-            Keyboard.Press(VirtualKeyShort.F11);
+            Keyboard.Type(VirtualKeyShort.F11);
             app.WaitUntil(() => app.Window.BoundingRectangle.Width >= 1900);
             Thread.Sleep(500);
             app.Screenshot("full-screen");
@@ -162,7 +173,7 @@ public class ShellTests
         Thread.Sleep(2000);
         app.Screenshot("picker");
         Keyboard.Type(Pack);
-        Keyboard.Press(VirtualKeyShort.ENTER);
+        Keyboard.Type(VirtualKeyShort.ENTER);
         app.Find("sidebar-listening");
     }
 
@@ -239,7 +250,7 @@ public class ShellTests
         app.Click("skip-update");
         app.WaitUntilGone("app-update");
         app.Find("pack-update");
-        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.WaitUntilGone("pack-update");
 
         Publish(bucket, "1.2");

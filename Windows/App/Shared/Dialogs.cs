@@ -16,7 +16,8 @@ internal static class Dialogs
     /// <param name="owner">Any element of the window.</param>
     public static async Task<ContentDialogResult> ShowAsync(this ContentDialog dialog, FrameworkElement owner)
     {
-        var window = owner.XamlRoot;
+        // The window was closed in the meantime.
+        if (owner.XamlRoot is not { } window) return ContentDialogResult.None;
         var closed = new TaskCompletionSource();
         var previous = Last.TryGetValue(window, out var task) ? task : Task.CompletedTask;
         Last.AddOrUpdate(window, closed.Task);

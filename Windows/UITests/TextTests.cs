@@ -86,7 +86,7 @@ public class TextTests
         var after = app.Find("annotate-note").BoundingRectangle;
         app.Screenshot("scrolled");
         Assert.IsLessThan(before.Y, after.Y);
-        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.WaitUntilGone("annotate-note");
     }
 
@@ -99,7 +99,7 @@ public class TextTests
         app.Click("blank-1");
         app.WaitForText("page-log", "focus 1");
         Keyboard.Type("museum");
-        Keyboard.Press(VirtualKeyShort.TAB);
+        Keyboard.Type(VirtualKeyShort.TAB);
         app.WaitForText("page-log", "focus 3");
         app.Screenshot($"typed-{style}");
         Assert.AreEqual("museum", app.Find("blank-1").Patterns.Value.Pattern.Value.Value);

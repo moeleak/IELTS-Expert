@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using IELTSExpert.Core.Format;
 using IELTSExpert.Core.Library;
 using IELTSExpert.Core.Settings;
@@ -72,9 +73,8 @@ public sealed class LibraryModelTests : IDisposable
         Assert.IsTrue(!library.CanChoosePack && library.Online is null && library.CustomPack is null);
         await library.OpenAsync();
         Assert.AreEqual("bundled.ieltspack", library.Content?.PackID);
-        await library.OpenCustomPackAsync(other);
+        Assert.IsNotNull(await library.OpenCustomPackAsync(other));
         Assert.AreEqual("bundled.ieltspack", library.Content?.PackID);
-        Assert.IsNotNull(library.Alert);
         await library.OpenOnlinePackAsync();
         Assert.AreEqual("bundled.ieltspack", library.Content?.PackID);
     }
@@ -87,7 +87,7 @@ public sealed class LibraryModelTests : IDisposable
         {
             await library.OpenAsync();
             Assert.IsInstanceOfType<LibraryPhase.Choosing>(library.Phase);
-            await library.OpenCustomPackAsync(file);
+            Assert.IsNull(await library.OpenCustomPackAsync(file));
             Assert.AreEqual("mine.ieltspack", library.Content?.PackID);
             Assert.IsNull(library.OnlinePackVersion);
             Assert.IsFalse(library.IsStreaming);
@@ -117,8 +117,7 @@ public sealed class LibraryModelTests : IDisposable
         await File.WriteAllTextAsync(directory["text.ieltspack"], "This is not a question pack, but it is long enough to have a header if it were one. It has more than 64 bytes.");
         using var library = new LibraryModel(null, Online, Settings);
         await library.OpenCustomPackAsync(file);
-        await library.OpenCustomPackAsync(directory["text.ieltspack"]);
-        Assert.Contains("text.ieltspack", library.Alert!);
+        Assert.Contains("text.ieltspack", await library.OpenCustomPackAsync(directory["text.ieltspack"]) ?? "");
         Assert.AreEqual(("mine.ieltspack", file), (library.Content?.PackID, Settings.CustomPack));
         Assert.HasCount(2, (await library.Content!.Reader.ExamAsync("r1")).Questions.ToList());
     }
@@ -184,6 +183,18 @@ public sealed class LibraryModelTests : IDisposable
         Assert.IsTrue(library.DownloadedUnits.SetEquals(["l1"]));
         Assert.IsTrue(library.MissingBytes > 0 && library.MissingBytes < missing);
 
+        // What is on this computer is known as soon as the pack is shown, because the list is created at once.
+        var counts = new List<(int, bool)>();
+        void Count(object? sender, PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == nameof(LibraryModel.Phase) && library.Content is not null) counts.Add((library.DownloadedUnits.Count, library.IsStreaming));
+        }
+        library.PropertyChanged += Count;
+        await library.OpenAsync();
+        await library.ClearDownloadsAsync();
+        library.PropertyChanged -= Count;
+        Assert.AreSequenceEqual([(1, true), (0, true)], counts);
+
         var thread = Environment.CurrentManagedThreadId;
         library.PropertyChanged += (_, _) => Assert.AreEqual(thread, Environment.CurrentManagedThreadId);
         library.StartFullDownload();
@@ -246,12 +257,12 @@ public sealed class LibraryModelTests : IDisposable
         using var __ = library;
         connection.Hold();
         var connecting = library.OpenOnlinePackAsync();
-        await library.OpenCustomPackAsync(Pack("mine.ieltspack"));
+        Assert.IsNull(await library.OpenCustomPackAsync(Pack("mine.ieltspack")));
         Assert.AreEqual("mine.ieltspack", library.Content?.PackID);
         if (isWorking) connection.Release();
         else connection.Break();
         await connecting;
-        Assert.AreEqual(("mine.ieltspack", false, null), (library.Content?.PackID, library.UsesOnlinePack, library.Alert));
+        Assert.AreEqual(("mine.ieltspack", false), (library.Content?.PackID, library.UsesOnlinePack));
         Assert.HasCount(2, (await library.Content!.Reader.ExamAsync("r1")).Questions.ToList());
     }
 

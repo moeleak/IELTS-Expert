@@ -57,16 +57,23 @@ public sealed partial class AppModel : IDisposable
     }
 
     /// <summary>Opens a question pack that the user chose.</summary>
-    public async Task OpenPackAsync(string file)
+    /// <returns>A message for the user when the file can't be used.</returns>
+    public async Task<string?> OpenPackAsync(string file)
     {
-        if (Navigator.Activity is not null)
-        {
-            Library.Alert = L.T("Finish the current practice before opening another question pack.");
-            return;
-        }
-        await Library.OpenCustomPackAsync(file);
+        if (Navigator.Activity is not null) return L.T("Finish the current practice before opening another question pack.");
+        var failure = await Library.OpenCustomPackAsync(file);
         // Updates are only offered for the online pack.
         if (Library.CustomPack is not null) Updates.PackInstalled();
+        return failure;
+    }
+
+    /// <summary>Deletes what was downloaded of the online pack. An exercise needs it, and may have started since the user was asked.</summary>
+    public async Task ClearDownloadsAsync()
+    {
+        if (Navigator.Activity is not null) return;
+        await Library.ClearDownloadsAsync();
+        // This opens the latest version.
+        Updates.PackInstalled();
     }
 
     public void Dispose()

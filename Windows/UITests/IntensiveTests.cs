@@ -42,6 +42,7 @@ public class IntensiveTests
         using var app = Open();
         const string current = "Current sentence";
         app.WaitForStatus("play-0", current);
+        app.AssertInMiddle("play-0", "sentence-0");
         app.Screenshot("start");
         app.Click("play-2");
         app.WaitForStatus("play-2", current);
@@ -65,11 +66,11 @@ public class IntensiveTests
         app.WaitForStatus("play-0", current);
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_P);
         app.WaitForText("play-pause", "Play");
-        Keyboard.Press(VirtualKeyShort.DOWN);
-        Keyboard.Press(VirtualKeyShort.DOWN);
+        Keyboard.Type(VirtualKeyShort.DOWN);
+        Keyboard.Type(VirtualKeyShort.DOWN);
         app.WaitUntil(() => app.Find("play-2").Properties.HasKeyboardFocus.Value);
         Assert.AreEqual(current, app.Status("play-0"));
-        Keyboard.Press(VirtualKeyShort.ENTER);
+        Keyboard.Type(VirtualKeyShort.ENTER);
         app.WaitForStatus("play-2", current);
     }
 
@@ -115,7 +116,7 @@ public class IntensiveTests
         Thread.Sleep(300);
         var words = sentences[1].Words;
         Keyboard.Type(string.Join(' ', words.Skip(1).Select(word => word.Text.ToLowerInvariant())) + " again");
-        Keyboard.Press(VirtualKeyShort.ENTER);
+        Keyboard.Type(VirtualKeyShort.ENTER);
         app.WaitForText("dictation-result", text => text.Contains($"{words.Count - 1} / {words.Count}", StringComparison.Ordinal));
         Assert.IsFalse(app.Has("dictation-field"));
         app.Screenshot("result");

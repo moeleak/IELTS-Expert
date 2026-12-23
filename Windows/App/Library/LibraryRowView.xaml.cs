@@ -6,6 +6,21 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace IELTSExpert.Library;
 
+/// <summary>The columns that are not always there.</summary>
+internal readonly record struct OptionalColumns(bool Accuracy, bool Downloads)
+{
+    private const double SmallestWidth = 552, AccuracyWidth = 128, DownloadsWidth = 88;
+
+    /// <summary>The average accuracy needs room that a small window doesn't have.</summary>
+    public static OptionalColumns For(double width, bool downloads) => new(width >= SmallestWidth + AccuracyWidth + (downloads ? DownloadsWidth : 0), downloads);
+
+    public void Show(ColumnDefinitionCollection columns)
+    {
+        columns[(int)LibraryColumn.Accuracy].Width = new GridLength(Accuracy ? AccuracyWidth : 0);
+        columns[^1].Width = new GridLength(Downloads ? DownloadsWidth : 0);
+    }
+}
+
 public sealed partial class LibraryRowView : UserControl
 {
     public LibraryRowView()
@@ -19,15 +34,13 @@ public sealed partial class LibraryRowView : UserControl
     /// <summary>The titles get all the room that is left, so the other columns stay in place when the sidebar opens.</summary>
     internal static IReadOnlyList<ColumnDefinition> CreateColumns() =>
     [
-        new() { Width = new GridLength(3, GridUnitType.Star), MinWidth = 200 },
+        new() { Width = new GridLength(3, GridUnitType.Star), MinWidth = 160 },
         new() { Width = new GridLength(72) },
         new() { Width = new GridLength(1, GridUnitType.Star), MinWidth = 88, MaxWidth = 200 },
-        new() { Width = new GridLength(128) },
+        new() { Width = new GridLength(0) },
         new() { Width = new GridLength(144) },
         new() { Width = new GridLength(0) },
     ];
-
-    internal static void ShowDownloads(ColumnDefinitionCollection columns, bool isShown) => columns[5].Width = new GridLength(isShown ? 88 : 0);
 
     /// <summary>The part, or a dash when the pack doesn't say.</summary>
     private static string Part(LibraryRow row) => row.Part == 0 ? "—" : row.Part.ToString(L.Culture);
@@ -44,7 +57,7 @@ public sealed partial class LibraryRowView : UserControl
     /// <summary>Whether two rows look the same.</summary>
     internal static bool AreEqual(LibraryRow a, LibraryRow b) => (a.Id, a.Title, a.Status, a.Result, a.Accuracy, a.IsDownloaded) == (b.Id, b.Title, b.Status, b.Result, b.Accuracy, b.IsDownloaded);
 
-    internal void Show(LibraryRow row, bool showsDownloads)
+    internal void Show(LibraryRow row, OptionalColumns columns)
     {
         TitleText.Text = row.Title;
         ChineseText.Text = row.TitleZh;
@@ -52,11 +65,12 @@ public sealed partial class LibraryRowView : UserControl
         PartText.Text = Part(row);
         KindText.Text = row.KindsLabel;
         AccuracyText.Text = Accuracy(row);
+        AccuracyText.Visibility = Controls.Visible(columns.Accuracy);
         NewText.Visibility = Controls.Visible(row.Status == RowStatus.New);
         InProgressIcon.Visibility = InProgressText.Visibility = Controls.Visible(row.Status == RowStatus.InProgress);
         DoneIcon.Visibility = DoneText.Visibility = Controls.Visible(row.Status == RowStatus.Done);
         ResultText.Text = row.Result;
-        DownloadedIcon.Visibility = Controls.Visible(showsDownloads && row.IsDownloaded);
-        ShowDownloads(Columns.ColumnDefinitions, showsDownloads);
+        DownloadedIcon.Visibility = Controls.Visible(columns.Downloads && row.IsDownloaded);
+        columns.Show(Columns.ColumnDefinitions);
     }
 }

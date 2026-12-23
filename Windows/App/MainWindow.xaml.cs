@@ -28,7 +28,6 @@ public sealed partial class MainWindow : Window
     /// <summary>Stays behind an exercise, so that the list is as before when the user comes back.</summary>
     private MainView? main;
     private ActivityView? activity;
-    private bool isShowingAlert;
 
     public MainWindow(AppModel model)
         : this(model.Settings)
@@ -86,17 +85,17 @@ public sealed partial class MainWindow : Window
         if (model is null) return;
         // The version of the online pack is only known once it is open.
         await model.Library.OpenAsync();
-        if (model.Options.File is { } file) await model.OpenPackAsync(file);
+        if (model.Options.File is { } file) await OpenPackAsync(file);
         await model.Updates.RunAutomaticChecksAsync(() => model.Library.OnlinePackVersion, closing.Token);
     }
 
     /// <summary>Another copy of the app was started, possibly with a question pack.</summary>
-    public void Call(string? file)
+    public async void Call(string? file)
     {
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
         Activate();
         AppWindow.MoveInZOrderAtTop();
-        if (file is not null && model is not null) _ = model.OpenPackAsync(file);
+        if (file is not null) await OpenPackAsync(file);
     }
 
     // MARK: Contents
@@ -104,13 +103,15 @@ public sealed partial class MainWindow : Window
     private void OnLibraryChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(LibraryModel.Phase)) ShowContent();
-        if (args.PropertyName == nameof(LibraryModel.Alert)) ShowAlertAsync();
     }
 
     private void OnNavigated(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(Navigator.Activity)) ShowContent();
-        if (args.PropertyName == nameof(Navigator.Section)) ShowSearch();
+        if (args.PropertyName != nameof(Navigator.Section)) return;
+        // Every section starts with its whole list.
+        SearchBox.Text = "";
+        ShowSearch();
     }
 
     private void ShowContent()
@@ -135,6 +136,7 @@ public sealed partial class MainWindow : Window
             if (main is null)
             {
                 main = new MainView(model, model.Context(content));
+                SearchBox.Text = "";
                 Body.Children.Insert(0, main);
             }
             main.IsInFront = model.Navigator.Activity is null;
@@ -154,29 +156,23 @@ public sealed partial class MainWindow : Window
         ShowTitleBar();
     }
 
-    private void ShowSearch()
-    {
-        SearchBox.Text = "";
-        SearchBox.Visibility = Controls.Visible(main is { IsInFront: true, CanSearch: true });
-    }
+    private void ShowSearch() => SearchBox.Visibility = Controls.Visible(main is { IsInFront: true, CanSearch: true });
 
     private void Search(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) => main?.Search(sender.Text);
-
-    private async void ShowAlertAsync()
-    {
-        if (isShowingAlert || model is not { Library.Alert: { } message }) return;
-        isShowingAlert = true;
-        await Dialogs.NoticeAsync(Root, L.T("Notice"), message);
-        isShowingAlert = false;
-        model.Library.Alert = null;
-    }
 
     // MARK: Question packs
 
     private async void ChoosePack()
     {
-        if (model is not null) await model.ChoosePackAsync(AppWindow.Id);
+        if (model is not null) await ShowFailureAsync(await model.ChoosePackAsync(AppWindow.Id));
     }
+
+    private async Task OpenPackAsync(string file)
+    {
+        if (model is not null) await ShowFailureAsync(await model.OpenPackAsync(file));
+    }
+
+    private Task ShowFailureAsync(string? message) => message is null ? Task.CompletedTask : Dialogs.NoticeAsync(Root, L.T("Notice"), message);
 
     private bool CanDropPack => model is { Library.CanChoosePack: true, Navigator.Activity: null };
 
@@ -187,7 +183,7 @@ public sealed partial class MainWindow : Window
     {
         if (!CanDropPack || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
         var file = (await args.DataView.GetStorageItemsAsync()).OfType<StorageFile>().FirstOrDefault(item => item.FileType.Equals(".ieltspack", StringComparison.OrdinalIgnoreCase));
-        if (file is not null && model is not null) await model.OpenPackAsync(file.Path);
+        if (file is not null) await OpenPackAsync(file.Path);
     }
 
     // MARK: Window

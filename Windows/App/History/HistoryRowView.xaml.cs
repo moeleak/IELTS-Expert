@@ -14,15 +14,15 @@ public sealed partial class HistoryRowView : UserControl
         foreach (var column in CreateColumns()) Columns.ColumnDefinitions.Add(column);
     }
 
-    /// <summary>The titles get most of the room that is left.</summary>
+    /// <summary>The titles get most of the room that is left. All columns fit into the smallest window.</summary>
     internal static IReadOnlyList<ColumnDefinition> CreateColumns() =>
     [
-        new() { Width = new GridLength(160) },
-        new() { Width = new GridLength(4, GridUnitType.Star), MinWidth = 140 },
-        new() { Width = new GridLength(1, GridUnitType.Star), MinWidth = 88, MaxWidth = 180 },
-        new() { Width = new GridLength(112) },
+        new() { Width = new GridLength(148) },
+        new() { Width = new GridLength(4, GridUnitType.Star), MinWidth = 120 },
+        new() { Width = new GridLength(1, GridUnitType.Star), MinWidth = 80, MaxWidth = 180 },
+        new() { Width = new GridLength(108) },
         new() { Width = new GridLength(56) },
-        new() { Width = new GridLength(72) },
+        new() { Width = new GridLength(60) },
     ];
 
     /// <summary>Everything that the row shows, for assistive technologies.</summary>

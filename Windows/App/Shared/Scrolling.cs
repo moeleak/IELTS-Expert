@@ -11,11 +11,14 @@ internal static class Scrolling
     /// <param name="name">Containers without a name are missing for assistive apps.</param>
     public static ScrollViewer Page(UIElement content, string id, string name)
     {
-        var viewer = new ScrollViewer { Content = content, HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = false };
+        var viewer = new ScrollViewer { Content = Middle(content), HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = false };
         AutomationProperties.SetAutomationId(viewer, id);
         AutomationProperties.SetName(viewer, name);
         return viewer;
     }
+
+    /// <summary>Keeps a column with a largest width in the middle of a page. A ScrollViewer moves its own content twice as far to the right as it should.</summary>
+    public static Grid Middle(UIElement column) => new() { Children = { column } };
 
     /// <summary>Where new pages will be scrolled to.</summary>
     private static readonly ConditionalWeakTable<ScrollViewer, object> Pending = [];

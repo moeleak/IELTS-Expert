@@ -39,7 +39,12 @@ internal sealed partial class SentenceRow : UserControl
         IsTabStop = false;
         var start = Clock.Text(sentence.Start / 1000.0);
         time = new Button { Content = start, FontSize = 12, Padding = new Thickness(6, 0, 6, 0), MinWidth = 48, HorizontalContentAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Style = Styles.Find("SentenceTimeStyle") };
-        time.Click += (_, _) => run.Play(sentence);
+        time.Click += (_, _) =>
+        {
+            // A click doesn't give the focus to something that the Tab key skips. The arrow keys go on from here.
+            if (!HasFocus) TakeFocus(FocusState.Pointer);
+            run.Play(sentence);
+        };
         AutomationProperties.SetAutomationId(time, $"play-{sentence.Index}");
         AutomationProperties.SetName(time, start);
         AutomationProperties.SetHelpText(time, L.T("Play from this sentence"));

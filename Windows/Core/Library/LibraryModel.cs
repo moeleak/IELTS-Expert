@@ -81,10 +81,6 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsStreaming))]
     public partial long MissingBytes { get; private set; }
 
-    /// <summary>A message for the user; set it to null once it was shown.</summary>
-    [ObservableProperty]
-    public partial string? Alert { get; set; }
-
     /// <summary>Null in the offline edition, and when the app was built without the address of a bucket.</summary>
     public PackLibrary? Online { get; }
 
@@ -134,13 +130,10 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
         catch (PackException) { }
     }
 
-    public async Task OpenCustomPackAsync(string file)
+    /// <returns>A message for the user when the file can't be used; the pack in use stays open then.</returns>
+    public async Task<string?> OpenCustomPackAsync(string file)
     {
-        if (!CanChoosePack)
-        {
-            Alert = L.T("The offline edition always uses its built-in question pack.");
-            return;
-        }
+        if (!CanChoosePack) return L.T("The offline edition always uses its built-in question pack.");
         // A file given on the command line is relative to a folder that is another one at the next start.
         file = Path.GetFullPath(file);
         var request = ++requests;
@@ -152,25 +145,25 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
         }
         catch (PackException error)
         {
-            if (request >= current) Alert = L.T("Can’t open “%@”: %@", Path.GetFileName(file), error.Message);
-            return;
+            return request >= current ? L.T("Can’t open “%@”: %@", Path.GetFileName(file), error.Message) : null;
         }
         // Another pack was chosen while this one was opening.
         if (request < current)
         {
             content.Dispose();
-            return;
+            return null;
         }
         var cancellation = Begin(request);
         await PauseFullDownloadAsync();
         if (cancellation.IsCancellationRequested)
         {
             content.Dispose();
-            return;
+            return null;
         }
         CustomPack = settings.CustomPack = file;
         UsesOnlinePack = settings.UsesOnlinePack = false;
         Show(content);
+        return null;
     }
 
     public async Task OpenOnlinePackAsync()
@@ -226,10 +219,11 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
     private void Show(LibraryContent content)
     {
         var previous = Content;
+        // The views for the new pack are created at once, and need to know what is already on this computer.
+        ReadDownloads(content);
         Phase = new LibraryPhase.Ready(content);
         previous?.Dispose();
         FullDownload = new FullDownload.Idle();
-        RefreshDownloads();
     }
 
     private void Close()
@@ -247,7 +241,7 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
     {
         if (Content?.Remote is not { } remote) return;
         await remote.PrepareAsync(paths, progress is null ? null : progress.Report, cancellation);
-        RefreshDownloads();
+        ReadDownloads(Content);
     }
 
     /// <summary>Downloads the rest of the pack in the background.</summary>
@@ -308,12 +302,12 @@ public sealed partial class LibraryModel : ObservableObject, IDisposable
         catch (PackException error) { result = new FullDownload.Paused(error.Message); }
         FullDownload = result;
         downloading = null;
-        RefreshDownloads();
+        ReadDownloads(Content);
     }
 
-    private void RefreshDownloads()
+    private void ReadDownloads(LibraryContent? content)
     {
-        if (Content is not { Remote: { } remote } content)
+        if (content is not { Remote: { } remote })
         {
             DownloadedUnits = new HashSet<string>();
             DownloadedBytes = 0;

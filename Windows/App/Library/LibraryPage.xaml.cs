@@ -22,6 +22,9 @@ public sealed partial class LibraryPage : UserControl, IMainPage
     private IReadOnlyList<LibraryRow> all = [];
     private LibraryFilter filter = new();
     private LibraryOrder order = new();
+    private readonly Button accuracy;
+    private readonly TextBlock downloaded;
+    private OptionalColumns? columns;
 
     internal LibraryPage(AppModel model, PracticeContext context, SidebarSection section)
     {
@@ -35,19 +38,18 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         AddHeader(LibraryColumn.Title, L.T("Title"));
         AddHeader(LibraryColumn.Part, section.PartTitle);
         AddHeader(LibraryColumn.Kind, KindTitle);
-        AddHeader(LibraryColumn.Accuracy, L.T("Average Accuracy"));
+        accuracy = AddHeader(LibraryColumn.Accuracy, L.T("Average Accuracy"));
         AddHeader(LibraryColumn.Status, L.T("Status"));
-        var downloaded = new TextBlock { Text = L.T("Downloaded"), Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
+        downloaded = new TextBlock { Text = L.T("Downloaded"), Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
         Grid.SetColumn(downloaded, Header.ColumnDefinitions.Count - 1);
         Header.Children.Add(downloaded);
         PrepareFilterMenu();
         List.HandleRows(row => Open((LibraryRow)row), row => Menu((LibraryRow)row));
+        Header.SizeChanged += (_, _) => ShowColumns();
         Refresh();
     }
 
     private string KindTitle => section == SidebarSection.Writing ? L.T("Category") : L.T("Question Type");
-
-    private bool ShowsDownloads => model.Library.IsStreaming && section.UsesExams;
 
     private LibraryRow? Selected => List.SelectedItem as LibraryRow;
 
@@ -56,7 +58,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
     public void Refresh()
     {
         all = LibraryRows.Read(section, context.Content, context.Store, model.Library.DownloadedUnits);
-        LibraryRowView.ShowDownloads(Header.ColumnDefinitions, ShowsDownloads);
+        ShowColumns();
         MisspelledButton.Visibility = Controls.Visible(section == SidebarSection.Spelling && context.Store.Spelling().Any(record => !record.IsMastered));
         Update();
     }
@@ -86,7 +88,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
     private void ShowRow(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.InRecycleQueue || args.Item is not LibraryRow row) return;
-        ((LibraryRowView)args.ItemContainer.ContentTemplateRoot).Show(row, ShowsDownloads);
+        ((LibraryRowView)args.ItemContainer.ContentTemplateRoot).Show(row, columns.GetValueOrDefault());
         AutomationProperties.SetAutomationId(args.ItemContainer, $"unit-{row.Id}");
         AutomationProperties.SetName(args.ItemContainer, LibraryRowView.Describe(row, section.PartTitle));
         args.Handled = true;
@@ -94,7 +96,22 @@ public sealed partial class LibraryPage : UserControl, IMainPage
 
     // MARK: Header
 
-    private void AddHeader(LibraryColumn column, string title)
+    private void ShowColumns()
+    {
+        var changed = OptionalColumns.For(Header.ActualWidth - Header.Padding.Left - Header.Padding.Right, model.Library.IsStreaming && section.UsesExams);
+        if (changed == columns) return;
+        columns = changed;
+        changed.Show(Header.ColumnDefinitions);
+        accuracy.Visibility = Controls.Visible(changed.Accuracy);
+        downloaded.Visibility = Controls.Visible(changed.Downloads);
+        // The list only updates rows with other contents.
+        foreach (var row in List.Items.OfType<LibraryRow>())
+        {
+            if (List.ContainerFromItem(row) is ListViewItem { ContentTemplateRoot: LibraryRowView view }) view.Show(row, changed);
+        }
+    }
+
+    private Button AddHeader(LibraryColumn column, string title)
     {
         var arrow = new FontIcon { FontSize = 10 };
         var button = new Button
@@ -117,6 +134,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         Header.Children.Add(button);
         arrows.Add((column, arrow));
         ShowOrder();
+        return button;
     }
 
     private void ShowOrder()

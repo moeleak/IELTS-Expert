@@ -51,7 +51,7 @@ public class ModuleTests
         Open(app, "writing", "sample-w1");
         app.Find("essay");
         Assert.IsFalse(app.Find("submit").IsEnabled);
-        app.Click("essay");
+        app.ClickInto("essay");
         Keyboard.Type(Sentence);
         app.WaitForText("word-count", words);
         foreach (var id in new[] { "prompt", "essay", "word-count", "submit" }) app.AssertInside(id);
@@ -66,7 +66,7 @@ public class ModuleTests
         app.Screenshot("no-versions");
 
         // The shortcut also has to work inside the field, and doesn't add a line.
-        app.Click("essay");
+        app.ClickInto("essay");
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
         app.Find("submit-progress");
         app.Screenshot("submit");
@@ -113,7 +113,7 @@ public class ModuleTests
     {
         using var app = Start(Computer);
         Open(app, "writing", "sample-w1");
-        app.Click("essay");
+        app.ClickInto("essay");
         Keyboard.Type("a");
         app.WaitForText("word-count", "Words: 1");
         app.Click("exam-options");
@@ -155,12 +155,12 @@ public class ModuleTests
             app.WaitUntil(() => app.Has("check-spelling") && app.Value("spelling-field").Length == 0);
             Thread.Sleep(300);
             Keyboard.Type(word);
-            Keyboard.Press(VirtualKeyShort.ENTER);
+            Keyboard.Type(VirtualKeyShort.ENTER);
             app.Find("spelling-result");
         }
         Type("cellar");
         app.Screenshot("correct");
-        Keyboard.Press(VirtualKeyShort.ENTER);
+        Keyboard.Type(VirtualKeyShort.ENTER);
         Type("tikcet");
         app.WaitForText("spelling-result", "ticket");
         app.Screenshot("wrong");
@@ -173,7 +173,7 @@ public class ModuleTests
         app.Click("continue-spelling");
         app.Find("finish-spelling");
         app.Screenshot("finished");
-        Keyboard.Press(VirtualKeyShort.ENTER);
+        Keyboard.Type(VirtualKeyShort.ENTER);
         app.WaitUntilGone("finish-spelling");
         app.Find("units");
         Assert.IsFalse(app.Has("practise-misspelled"));
@@ -186,7 +186,7 @@ public class ModuleTests
         foreach (var word in new[] { "ticket", "guide", "cellar" })
         {
             Type(word);
-            Keyboard.Press(VirtualKeyShort.ENTER);
+            Keyboard.Type(VirtualKeyShort.ENTER);
         }
         app.Find("finish-spelling");
     }
@@ -270,13 +270,13 @@ public class ModuleTests
         using var app = Start(appearance);
         app.Click("sidebar-mock");
         app.Click("start-writing");
-        app.Click("essay");
+        app.ClickInto("essay");
         Keyboard.Type(Sentence);
         app.WaitForText("word-count", text => text.Contains('8', StringComparison.Ordinal));
         var second = appearance == Computer ? "part-2" : "task-2";
         app.Click(second);
         app.WaitUntil(() => app.Value("essay").Length == 0);
-        app.Click("essay");
+        app.ClickInto("essay");
         Keyboard.Type("Museums");
         app.Screenshot("second-task");
         app.Click(second.Replace('2', '1'));
@@ -295,7 +295,7 @@ public class ModuleTests
 
         // Deleting asks first.
         app.Click(Row(app, "history", 0));
-        Keyboard.Press(VirtualKeyShort.DELETE);
+        Keyboard.Type(VirtualKeyShort.DELETE);
         app.Find("PrimaryButton");
         app.Screenshot("delete");
         app.Click("CloseButton");

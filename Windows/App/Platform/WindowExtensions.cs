@@ -22,9 +22,9 @@ internal static class WindowExtensions
     }
 
     /// <summary>Lets the user choose a question pack in front of a window.</summary>
-    public static async Task ChoosePackAsync(this AppModel model, WindowId window)
+    public static async Task<string?> ChoosePackAsync(this AppModel model, WindowId window)
     {
         var picker = new FileOpenPicker(window) { FileTypeFilter = { ".ieltspack" } };
-        if (await picker.PickSingleFileAsync() is { } file) await model.OpenPackAsync(file.Path);
+        return await picker.PickSingleFileAsync() is { } file ? await model.OpenPackAsync(file.Path) : null;
     }
 }

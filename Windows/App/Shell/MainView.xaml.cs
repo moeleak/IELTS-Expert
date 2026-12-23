@@ -50,7 +50,7 @@ public sealed partial class MainView : UserControl
 
         context.Store.Changed += OnRecordsChanged;
         this.Follow(model.Settings, name => { if (name is null or nameof(AppSettings.ShowsSidebar)) ShowPane(); });
-        this.Follow(model.Library, name => { if (name is nameof(LibraryModel.DownloadedUnits) or nameof(LibraryModel.IsStreaming)) Refresh(); });
+        this.Follow(model.Library, name => { if (name is null or nameof(LibraryModel.DownloadedUnits) or nameof(LibraryModel.IsStreaming)) Refresh(); });
         Unloaded += (_, _) => { if (!IsLoaded) context.Store.Changed -= OnRecordsChanged; };
     }
 

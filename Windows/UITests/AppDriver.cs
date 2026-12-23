@@ -186,9 +186,38 @@ public sealed class AppDriver : IDisposable
         Wait(() => !(element = Find(id).BoundingRectangle).IsEmpty && element.Left >= window.Left && element.Right <= window.Right ? id : null, () => $"{id} {element} isn't inside the window {window}");
     }
 
+    /// <summary>Checks that there is as much room to the left of the first element as to the right of the last one, which can be the same.</summary>
+    public void AssertInMiddle(string first, string last)
+    {
+        var (window, left, right) = (Window.BoundingRectangle, Place(first), Place(last));
+        Assert.AreEqual(left.Left - window.Left, window.Right - right.Right, 16, $"{first} {left} and {last} {right} in the window {window}");
+    }
+
     // MARK: Mouse and keyboard
 
-    public void Click(string id) => Click(Find(id).BoundingRectangle.Center());
+    public void Click(string id) => Click(Place(id).Center());
+
+    /// <summary>Puts the cursor into a field.</summary>
+    public void ClickInto(string id)
+    {
+        Click(id);
+        WaitForFocus(id);
+        // The field ignores keys until it knows that the button isn't pressed any more. A hand needs at least this long to get to the keyboard.
+        Thread.Sleep(150);
+    }
+
+    /// <summary>Where an element is as soon as it doesn't move any more. Pages slide in.</summary>
+    private Rectangle Place(string id)
+    {
+        var place = Rectangle.Empty;
+        Wait(() =>
+        {
+            var last = place;
+            place = Find(id).BoundingRectangle;
+            return !place.IsEmpty && place == last ? id : null;
+        }, () => $"{id} doesn't stay in one place: {place}");
+        return place;
+    }
 
     public void Click(Point point)
     {

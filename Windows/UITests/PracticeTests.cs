@@ -71,7 +71,7 @@ public class PracticeTests
         switch (group.Body)
         {
             case QuestionBody.Completion:
-                app.Click($"blank-{number}");
+                app.ClickInto($"blank-{number}");
                 Keyboard.Type(isWrong ? "zzz" : answer);
                 break;
             case QuestionBody.SingleChoice:
@@ -132,8 +132,6 @@ public class PracticeTests
                 foreach (var question in group.Questions)
                 {
                     app.Click($"number-{question.Number}");
-                    // Nobody clicks twice and types within a tenth of a second. The field loses what is typed then.
-                    Thread.Sleep(300);
                     Answer(app, Native, question, group, isWrong: question.Number == wrong);
                     app.WaitForStatus($"number-{question.Number}", "Answered");
                 }
@@ -278,16 +276,16 @@ public class PracticeTests
         AssertCurrent(0, "click");
         // The cursor follows the number.
         Thread.Sleep(500);
-        Keyboard.Press(VirtualKeyShort.TAB);
+        Keyboard.Type(VirtualKeyShort.TAB);
         AssertCurrent(1, "Tab from an empty field");
         Keyboard.TypeSimultaneously(VirtualKeyShort.SHIFT, VirtualKeyShort.TAB);
         AssertCurrent(0, "Shift-Tab");
         Keyboard.Type("one");
-        Keyboard.Press(VirtualKeyShort.TAB);
+        Keyboard.Type(VirtualKeyShort.TAB);
         AssertCurrent(1, "Tab after typing");
         app.Screenshot(appearance);
         Keyboard.Type("two");
-        Keyboard.Press(VirtualKeyShort.ENTER);
+        Keyboard.Type(VirtualKeyShort.ENTER);
         AssertCurrent(2, "Return after typing");
         Assert.AreEqual(("one", "two"), (app.Value($"blank-{numbers[0]}"), app.Value($"blank-{numbers[1]}")));
 
@@ -312,21 +310,21 @@ public class PracticeTests
         Open(app, unit);
         app.Find(numbers[0]).Focus();
         app.WaitForFocus(numbers[0]);
-        Keyboard.Press(VirtualKeyShort.RIGHT);
+        Keyboard.Type(VirtualKeyShort.RIGHT);
         app.WaitForFocus(numbers[1]);
-        Keyboard.Press(VirtualKeyShort.RIGHT);
+        Keyboard.Type(VirtualKeyShort.RIGHT);
         app.WaitForFocus(numbers[2]);
-        Keyboard.Press(VirtualKeyShort.LEFT);
+        Keyboard.Type(VirtualKeyShort.LEFT);
         app.WaitForFocus(numbers[1]);
         Assert.IsTrue(app.IsSelected(numbers[0]));
-        Keyboard.Press(VirtualKeyShort.END);
+        Keyboard.Type(VirtualKeyShort.END);
         app.WaitForFocus(numbers[^1]);
-        Keyboard.Press(VirtualKeyShort.HOME);
+        Keyboard.Type(VirtualKeyShort.HOME);
         app.WaitForFocus(numbers[0]);
-        Keyboard.Press(VirtualKeyShort.RIGHT);
+        Keyboard.Type(VirtualKeyShort.RIGHT);
         app.WaitForFocus(numbers[1]);
         app.Screenshot(appearance);
-        Keyboard.Press(VirtualKeyShort.SPACE);
+        Keyboard.Type(VirtualKeyShort.SPACE);
         app.WaitUntil(() => app.IsSelected(numbers[1]));
     }
 
@@ -341,7 +339,7 @@ public class PracticeTests
         app.Click($"number-{number}");
         Thread.Sleep(500);
         Keyboard.Type("ac");
-        Keyboard.Press(VirtualKeyShort.LEFT);
+        Keyboard.Type(VirtualKeyShort.LEFT);
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_PLUS);
         Thread.Sleep(500);
         Keyboard.Type("b");
@@ -350,7 +348,7 @@ public class PracticeTests
         app.Click("text-size");
         app.Find("text-size-slider").AsSlider().Value = 20;
         Thread.Sleep(500);
-        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.WaitUntilGone("text-size-slider");
         Thread.Sleep(500);
         Keyboard.Type("x");
@@ -397,8 +395,8 @@ public class PracticeTests
         app.WaitUntilGone("note-field");
         Assert.IsFalse(app.Has("PrimaryButton"));
         var place = app.Words(ReadingOrder.Paragraph(0), Words(app, ReadingOrder.Paragraph(0), 0));
+        // A click on it opens the note again.
         app.Click(place.Center());
-        app.Click("annotate-note");
         app.WaitUntil(() => app.Value("note-field") == "two lines");
     }
 
@@ -433,7 +431,7 @@ public class PracticeTests
         app.Click(app.Words(instructions, words).Center());
         app.Find("annotate-delete");
         app.Screenshot("highlight");
-        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.WaitUntilGone("annotate-delete");
 
         foreach (var contrast in new[] { "WhiteOnBlack", "YellowOnBlack", "BlackOnWhite" })
@@ -485,7 +483,7 @@ public class PracticeTests
         Thread.Sleep(300);
         Assert.IsTrue(app.Has("start-audio"));
         // Play has the focus.
-        Keyboard.Press(VirtualKeyShort.ENTER);
+        Keyboard.Type(VirtualKeyShort.ENTER);
         app.WaitUntilGone("start-audio");
         app.WaitUntil(() => app.Find("play-pause").Name == "Pause");
         app.Screenshot("playing");
@@ -572,8 +570,9 @@ public class PracticeTests
         app.Find("close-options");
         Assert.IsFalse(app.Has("passage"));
         Keyboard.Type("b");
+        app.AssertInMiddle("option-contrast", "option-contrast");
         app.Screenshot("cover");
-        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.WaitUntilGone("close-options");
         Thread.Sleep(300);
         Keyboard.Type("c");
@@ -656,7 +655,7 @@ public class PracticeTests
         app.Find("text-size-slider").AsSlider().Value = 20;
         Thread.Sleep(500);
         app.Screenshot("text-size");
-        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.WaitUntilGone("text-size-slider");
         app.Click($"number-{number}");
         Thread.Sleep(300);

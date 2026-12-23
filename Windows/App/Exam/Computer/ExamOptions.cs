@@ -1,4 +1,5 @@
 using IELTSExpert.Core.Settings;
+using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -41,7 +42,7 @@ internal sealed partial class ExamOptions : UserControl
         TabFocusNavigation = KeyboardNavigationMode.Cycle;
         var column = new StackPanel { Spacing = 24, MaxWidth = 748, Padding = new Thickness(24, 0, 24, 24) };
         foreach (var part in page switch { OptionsPage.Contrast => Contrasts(), OptionsPage.TextSize => TextSizes(), _ => Menu() }) column.Children.Add(part);
-        var scroller = new ScrollViewer { Content = column, IsTabStop = false };
+        var scroller = new ScrollViewer { Content = Scrolling.Middle(column), IsTabStop = false };
         Grid.SetRow(scroller, 1);
         Content = new Grid { RowDefinitions = { new() { Height = new GridLength(100) }, new() }, Background = theme[color => color.Background], Children = { Header(), scroller } };
         // After a choice, the page is created again in the new colours or size.
