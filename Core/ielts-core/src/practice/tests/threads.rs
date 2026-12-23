@@ -211,6 +211,8 @@ async fn discarding_while_answering() {
 async fn writing_run() {
     let fixture = Fixture::new().await;
     let run = fixture.writing(true, &["w1", "w2"]).await;
+    // Otherwise all other texts may come while an empty version is finished, and none of them is saved.
+    run.write("Text".into(), 0);
     let store = fixture.store.clone();
     let part = |body: fn(&WritingRun, usize)| {
         let run = run.clone();
