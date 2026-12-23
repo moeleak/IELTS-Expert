@@ -19,7 +19,7 @@
 
 </div>
 
-听力、阅读、写作的练习、精听、错题和全真模考都在一个原生 Mac App 里。离线版内置完整题库，不联网也能用：
+听力、阅读、写作的练习、精听、错题和全真模考都在一个原生 Mac App 里。题库可以按需下载，也可以用内置完整题库的离线版：
 
 | 听力 | 阅读 | 写作 | 拼写 | 机经回忆 |
 |:---:|:---:|:---:|:---:|:---:|
@@ -66,21 +66,26 @@
 
 ## 安装
 
-需要 macOS 15 或更高版本，支持 Apple 芯片和 Intel。
+需要 macOS 15 或更高版本，支持 Apple 芯片和 Intel。两个版本功能相同，在[下载页](https://github.com/moeleak/IELTS-Expert/releases/latest)选一个：
 
-1. 在[下载页](https://github.com/moeleak/IELTS-Expert/releases/latest)下载离线版的**两个**文件，放在同一个文件夹，不要改名：
-   - `IELTS-Expert-Offline-<版本>.dmg`
-   - `IELTS-Expert-Offline-<版本>.002.dmgpart`
-2. 双击 `.dmg` 文件，把 IELTS Expert 拖入“应用程序”。另一个文件会自动读取，不用打开。
+| | 普通版 | 离线版 |
+|---|---|---|
+| 文件 | `IELTS-Expert-<版本>.dmg` | `IELTS-Expert-Offline-<版本>.dmg` 和 `….002.dmgpart` |
+| 大小 | 约 4 MB | 约 2.8 GB |
+| 题库 | 打开哪套题就下载哪套，也可以一次全部下载；也能打开本机的题库文件 | 已内置，不联网也能用 |
+
+1. 下载安装包。离线版要下载**两个**文件，放在同一个文件夹，不要改名。
+2. 双击 `.dmg` 文件，把 IELTS Expert 拖入“应用程序”。
 3. 首次打开会被 macOS 拦截，因为软件没有 Apple 开发者签名。到“系统设置 → 隐私与安全性”，在“安全性”中点“仍要打开”。
+4. 普通版第一次启动时，选“使用在线题库”。
 
-> **macOS 15 用户**：双击分成两个文件的 `.dmg` 会提示“无法打开”，这是系统的限制，macOS 26 及更高版本没有这个问题。请打开“终端”，运行下面的命令（按实际位置和版本修改路径），再从 Finder 边栏打开 IELTS Expert 磁盘：
+> **在 macOS 15 上安装离线版**：双击分成两个文件的 `.dmg` 会提示“无法打开”，这是系统的限制，macOS 26 及更高版本没有这个问题。请打开“终端”，运行下面的命令（按实际位置和版本修改路径），再从 Finder 边栏打开 IELTS Expert 磁盘：
 >
 > ```sh
 > hdiutil attach ~/Downloads/IELTS-Expert-Offline-1.0.0.dmg
 > ```
 
-更新时用新版本替换旧版本即可，做题记录会保留。App 每天检查一次新版本，可以在设置中关闭。
+更新时用新版本替换旧版本即可，两个版本之间也可以互相替换，做题记录会保留。App 每天检查一次新版本，可以在设置中关闭。
 
 ## 快捷键
 
@@ -97,7 +102,7 @@
 
 ## 隐私
 
-做题记录、笔记和作文只保存在这台 Mac 的 `~/Library/Application Support/IELTSExpert`，不会上传。离线版只在检查更新时访问 GitHub。
+做题记录、笔记和作文只保存在这台 Mac 的 `~/Library/Application Support/IELTSExpert`，不会上传。App 只在检查更新和下载在线题库时联网。
 
 ## 开发
 
