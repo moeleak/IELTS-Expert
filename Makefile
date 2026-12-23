@@ -4,6 +4,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 SWIFT ?= $(or $(shell command -v swift),$(lastword $(wildcard $(HOME)/.local/share/swift-*/usr/bin/swift)))
+CARGO ?= cargo
 PACK_VERSION ?= $(shell date +%Y.%m.%d)
 
 config = $(shell sed -n 's/^$(1) *= *//p' Shared/Config.xcconfig)
@@ -27,12 +28,12 @@ APP ?= $(BUILT_APP)
 WINDOWS_RELEASE := build/release-windows
 SETUP := IELTS-Expert-$(VERSION)-Setup.exe
 
-.PHONY: help pack sample test test-pack test-windows-core build-tests test-app test-ui app offline standard release release-files release-windows release-files-windows version require-mac require-pack
+.PHONY: help pack sample test test-core test-pack test-windows-core build-tests test-app test-ui app offline standard release release-files release-windows release-files-windows version require-mac require-pack
 
 help:
 	@echo "make pack      build the question pack and latest.json from data/ (PACK_VERSION=$(PACK_VERSION))"
 	@echo "make sample    build a small sample pack with original content, for development and tests without data/"
-	@echo "make test      run all tests; test-pack, test-app and test-ui run them separately"
+	@echo "make test      run all tests; test-core, test-pack, test-app and test-ui run them separately"
 	@echo "make test-windows-core  test the core library of the Windows app (needs .NET 10)"
 	@echo "make offline   build the offline DMG (needs a Mac and an existing question pack)"
 	@echo "make standard  build the DMG without a pack, which opens a file or the online pack (needs a Mac)"
@@ -41,16 +42,21 @@ help:
 	@echo "make release-files-windows  get the Windows installer from GitHub Actions and split the pack for it (needs Linux)"
 	@echo "make release-windows  do the same and add these files to the draft that make release created"
 
+# Cargo finds its settings only from inside this folder.
+PACK_TOOL = cd Core && $(CARGO) run --quiet --package ieltspack --
+
 pack:
-	"$(SWIFT)" build --package-path Pack -c release --product ieltspack
-	Pack/.build/release/ieltspack build data -o build --version $(PACK_VERSION)
-	Pack/.build/release/ieltspack verify "build/IELTS-Expert-$(PACK_VERSION).ieltspack"
+	$(PACK_TOOL) build "$(abspath data)" -o "$(abspath build)" --version $(PACK_VERSION)
+	$(PACK_TOOL) verify "$(abspath build)/IELTS-Expert-$(PACK_VERSION).ieltspack"
 
 sample:
 	@mkdir -p $(dir $(SAMPLE))
-	"$(SWIFT)" run --package-path Pack ieltspack sample "$(abspath $(SAMPLE))"
+	$(PACK_TOOL) sample "$(abspath $(SAMPLE))"
 
-test: test-pack $(if $(filter Darwin,$(shell uname)),test-app test-ui)
+test: test-core test-pack $(if $(filter Darwin,$(shell uname)),test-app test-ui)
+
+test-core:
+	cd Core && $(CARGO) test --workspace
 
 test-pack:
 	"$(SWIFT)" test --package-path Pack

@@ -1,0 +1,5 @@
+# For rustup, which GitHub Actions uses. The Nix shell brings its own Rust.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
