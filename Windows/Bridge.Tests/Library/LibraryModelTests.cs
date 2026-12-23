@@ -209,7 +209,12 @@ public sealed class LibraryModelTests : IDisposable
         Assert.AreEqual("", log.Take());
         await library.OpenAsync();
         library.StartFullDownload();
-        // Nothing holds the files any more.
-        Directory.Delete(Configuration().Downloads(), recursive: true);
+        // Nothing holds the files any more, as soon as the last requests have ended.
+        await WaitAsync(() =>
+        {
+            try { Directory.Delete(Configuration().Downloads(), recursive: true); }
+            catch (IOException) { }
+            return !Directory.Exists(Configuration().Downloads());
+        });
     }
 }

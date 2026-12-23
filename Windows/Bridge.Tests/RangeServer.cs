@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace IELTSExpert.Core.Tests;
 
-/// <summary>Starts Pack/Tests/Support/range_server.py and tests over real HTTP connections.</summary>
+/// <summary>Starts range_server.py and tests over real HTTP connections.</summary>
 internal sealed class RangeServer : IDisposable
 {
     private readonly Process process;
@@ -12,7 +12,7 @@ internal sealed class RangeServer : IDisposable
 
     public RangeServer(string directory)
     {
-        var script = Path.Combine(TestPaths.Repository, "Pack", "Tests", "Support", "range_server.py");
+        var script = Path.Combine(TestPaths.Repository, "Windows", "Bridge.Tests", "range_server.py");
         process = Process.Start(new ProcessStartInfo(OperatingSystem.IsWindows() ? "python" : "python3", [script, directory]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
         // The server complains about every connection that a test closes early.
         process.BeginErrorReadLine();
