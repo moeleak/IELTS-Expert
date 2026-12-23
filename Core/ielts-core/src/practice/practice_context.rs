@@ -10,9 +10,11 @@ use super::{
     AudioOutputFactory, AudioPlayer, Clock, ExamRun, ExamSession, IntensiveRun, PaperChoice,
     SpellingEntry, SpellingRun, SystemClock, WritingRun, draw_paper, paper_choices,
 };
+use crate::format::path;
 use crate::library::{ContentLease, LibraryContent};
 use crate::localization::text;
 use crate::model::{ExamUnit, RecallDocument, Subject};
+use crate::navigation::Activity;
 use crate::storage::{Attempt, RecordStore};
 use crate::{Cancellation, Num, PackError, ffi};
 
@@ -49,6 +51,32 @@ impl PracticeContext {
             paths.extend(self.content.guidance_paths(attempt.subject));
         }
         paths
+    }
+
+    /// What has to be downloaded before an activity can begin. Nothing at all when its attempt no longer exists.
+    pub fn activity_paths(&self, activity: &Activity) -> Option<Vec<String>> {
+        let paths = match activity {
+            Activity::Exercise { unit_id }
+            | Activity::Practice { unit_id }
+            | Activity::Mistake { unit_id, .. }
+            | Activity::Intensive { unit_id } => self.content.paths(unit_id),
+            Activity::Resume { attempt_id } => {
+                self.attempt_paths(&self.store.attempt(*attempt_id)?)
+            }
+            Activity::Mock { subject, unit_ids } => {
+                let units = unit_ids.iter().flat_map(|unit| self.content.paths(unit));
+                units.chain(self.content.guidance_paths(*subject)).collect()
+            }
+            Activity::Writing { unit_id } => vec![path::writing(unit_id)],
+            Activity::WritingMock { unit_ids } => {
+                unit_ids.iter().map(|unit| path::writing(unit)).collect()
+            }
+            Activity::Spelling { unit_id } => vec![path::spelling(unit_id)],
+            // The words come from many sets, which are read one after the other.
+            Activity::SpellingMistakes => Vec::new(),
+            Activity::Recall { unit_id } => vec![path::recall(unit_id)],
+        };
+        Some(paths)
     }
 
     /// The units of the pack that fit a part of the paper of a mock exam.
