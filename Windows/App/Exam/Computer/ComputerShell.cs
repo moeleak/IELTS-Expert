@@ -289,10 +289,8 @@ internal abstract partial class ComputerShell : UserControl, IDisposable
         Grid.SetColumn(buttons, 3);
         if (CreateAccessory() is { } accessory)
         {
-            // It takes all of the space up to its largest width, at the right.
-            header.ColumnDefinitions.Insert(3, new ColumnDefinition { Width = new GridLength(1000, GridUnitType.Star), MaxWidth = accessory.MaxWidth });
-            Grid.SetColumn(accessory, 3);
-            Grid.SetColumn(buttons, 4);
+            // It takes all of the space between the test taker and the buttons.
+            Grid.SetColumn(accessory, 2);
             header.Children.Add(accessory);
             header.SizeChanged += (_, args) => brand.Visibility = Controls.Visible(args.NewSize.Width >= WideHeader);
         }

@@ -99,7 +99,7 @@ internal sealed partial class ComputerExam : ComputerShell
 
     /// <summary>The real exam has no playback controls; these only appear in practice.</summary>
     protected override FrameworkElement? CreateAccessory() => run.Audio is { } audio && !run.IsLiveMock
-        ? new AudioBar(audio) { MaxWidth = 520, Foreground = Theme[color => color.Text] }
+        ? new AudioBar(audio) { Foreground = Theme[color => color.Text] }
         : null;
 
     // MARK: Questions
