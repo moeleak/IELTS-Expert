@@ -84,7 +84,7 @@ struct State {
 impl RecordDatabase {
     /// Opens a file, which is created together with its folder; ":memory:" for tests.
     #[uniffi::constructor]
-    pub fn open(path: String) -> Result<Self, RecordError> {
+    pub fn new(path: String) -> Result<Self, RecordError> {
         if let Some(folder) = Path::new(&path).parent() {
             fs::create_dir_all(folder).map_err(|error| RecordError::Io(error.to_string()))?;
         }

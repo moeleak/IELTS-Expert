@@ -5,7 +5,7 @@ use std::{
 };
 
 use rusqlite::{Connection, TransactionBehavior};
-use uuid::Uuid;
+use uuid::{Uuid, uuid};
 
 use super::*;
 use crate::Num;
@@ -23,13 +23,15 @@ struct Fixture {
     clock: Arc<ManualClock>,
 }
 
-impl Fixture {
-    fn new() -> Self {
-        Self::open(":memory:")
+impl Default for Fixture {
+    fn default() -> Self {
+        Self::new(":memory:")
     }
+}
 
-    fn open(path: &str) -> Self {
-        let database = Arc::new(RecordDatabase::open(path.into()).unwrap());
+impl Fixture {
+    fn new(path: &str) -> Self {
+        let database = Arc::new(RecordDatabase::new(path.into()).unwrap());
         let clock = Arc::new(ManualClock::default());
         let store = RecordStore::with_clock(database.clone(), "pack".into(), clock.clone());
         Self {
@@ -111,7 +113,7 @@ fn path_in(folder: &tempfile::TempDir, name: &str) -> String {
 
 #[test]
 fn attempts_are_read_back_unchanged() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let attempt = fixture.attempt();
     fixture.save(attempt.clone());
     assert_eq!([attempt.clone()].as_slice(), fixture.store.attempts());
@@ -137,7 +139,7 @@ fn attempts_are_read_back_unchanged() {
 
 #[test]
 fn only_an_unsubmitted_practice_of_the_unit_is_continued() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let attempt = || fixture.attempt();
     fixture.save(Attempt {
         is_mock: true,
@@ -165,7 +167,7 @@ fn only_an_unsubmitted_practice_of_the_unit_is_continued() {
 
 #[test]
 fn only_a_submitted_practice_of_the_unit_is_reviewed() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let start = fixture.now();
     let submitted = |seconds| Attempt {
         submitted_at: Some(start + Duration::from_secs(seconds)),
@@ -194,7 +196,7 @@ fn only_a_submitted_practice_of_the_unit_is_reviewed() {
 
 #[test]
 fn mistakes_are_counted_and_mastered() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let store = &fixture.store;
     let group = group(
         "g",
@@ -268,7 +270,7 @@ fn mistakes_are_counted_and_mastered() {
 
 #[test]
 fn highlights_merge_only_within_the_same_text() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     fixture.annotate("q1/prompt", 4, 8, None);
     fixture.annotate("q2/prompt", 4, 8, None);
     let merged = fixture.annotate("q1/prompt", 9, 9, None);
@@ -287,7 +289,7 @@ fn highlights_merge_only_within_the_same_text() {
 
 #[test]
 fn notes_replace_highlights_but_not_other_notes() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     fixture.annotate("a", 0, 12, None);
     let first = fixture.annotate("a", 4, 4, Some("one"));
     let annotations = fixture.annotations();
@@ -313,7 +315,7 @@ fn notes_replace_highlights_but_not_other_notes() {
 
 #[test]
 fn drafts_are_separate_from_mock_exams_and_old_versions() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let store = &fixture.store;
     let draft = || store.draft("w".into());
     let mock = Essay {
@@ -344,7 +346,7 @@ fn drafts_are_separate_from_mock_exams_and_old_versions() {
 /// Nothing to do always works, even when the file is locked.
 #[test]
 fn nothing_is_written_without_essays() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     fixture.database.close();
     assert!(fixture.store.save_essays(&[]) && fixture.store.delete_essays(&[]));
     assert!(!fixture.store.save_essays(&[fixture.essay()]));
@@ -352,7 +354,7 @@ fn nothing_is_written_without_essays() {
 
 #[test]
 fn spelling_remembers_what_is_not_mastered() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     fixture.record_spelling("s", "France", false);
     fixture.record_spelling("s", "France", false);
     fixture.record_spelling("s", "tea", true);
@@ -379,7 +381,7 @@ fn spelling_remembers_what_is_not_mastered() {
 
 #[test]
 fn packs_do_not_see_each_other() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let other = RecordStore::new(fixture.database.clone(), "other".into());
     let id = fixture.save(fixture.attempt());
     assert!(fixture.store.save_essays(&[fixture.essay()]));
@@ -393,7 +395,7 @@ fn packs_do_not_see_each_other() {
 
 #[test]
 fn every_kind_of_record_has_its_own_revision() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let store = &fixture.store;
     let other = RecordStore::new(fixture.database.clone(), "other".into());
     let mut expected = RecordRevisions::default();
@@ -419,7 +421,7 @@ fn every_kind_of_record_has_its_own_revision() {
 #[test]
 fn failed_writes_are_reported() {
     let folder = tempfile::tempdir().unwrap();
-    let fixture = Fixture::open(&path_in(&folder, "Records.sqlite"));
+    let fixture = Fixture::new(&path_in(&folder, "Records.sqlite"));
     fixture.database.execute("DROP TABLE attempts");
     let before = fixture.store.revisions();
     assert_eq!(None, fixture.database.last_failure());
@@ -456,7 +458,7 @@ fn unreadable_records_appear_empty() {
     let folder = tempfile::tempdir().unwrap();
     let path = path_in(&folder, "Records.sqlite");
     {
-        let fixture = Fixture::open(&path);
+        let fixture = Fixture::new(&path);
         for _ in 0..500 {
             fixture.save(fixture.attempt());
         }
@@ -465,7 +467,7 @@ fn unreadable_records_appear_empty() {
     // The first page has the structure. Everything else is overwritten.
     data[4096..].fill(0xAB);
     fs::write(&path, data).unwrap();
-    let damaged = Fixture::open(&path);
+    let damaged = Fixture::new(&path);
     assert!(damaged.store.attempts().is_empty());
     assert_eq!(None, damaged.store.unfinished_practice("u".into()));
     assert_eq!(0, damaged.store.open_mistake_count());
@@ -480,7 +482,7 @@ fn unreadable_records_appear_empty() {
 /// An attempt with an unreadable field still counts, and a file that something else has written must not end the app.
 #[test]
 fn strange_rows_do_no_harm() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let id = fixture.save(fixture.attempt());
     let change = |values: &str| {
         fixture
@@ -508,7 +510,7 @@ fn strange_rows_do_no_harm() {
 fn locked_file_is_reported_soon() {
     let folder = tempfile::tempdir().unwrap();
     let path = path_in(&folder, "Records.sqlite");
-    let fixture = Fixture::open(&path);
+    let fixture = Fixture::new(&path);
     let mut other = Connection::open(&path).unwrap();
     let _transaction = other
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -524,7 +526,7 @@ fn records_survive_a_restart() {
     let folder = tempfile::tempdir().unwrap();
     let path = path_in(&folder, "new folder/Records.sqlite");
     for count in 1..=3 {
-        let fixture = Fixture::open(&path);
+        let fixture = Fixture::new(&path);
         fixture.record_spelling("s", "France", true);
         assert_eq!(count, fixture.store.spelling()[0].attempts);
         fixture.database.close();
@@ -548,11 +550,11 @@ fn records_survive_a_restart() {
 fn file_of_a_newer_version_is_left_alone() {
     let folder = tempfile::tempdir().unwrap();
     let path = path_in(&folder, "Records.sqlite");
-    Fixture::open(&path)
+    Fixture::new(&path)
         .database
         .execute("PRAGMA user_version = 99");
     let before = fs::read(&path).unwrap();
-    let error = RecordDatabase::open(path.clone()).unwrap_err();
+    let error = RecordDatabase::new(path.clone()).unwrap_err();
     assert_eq!(RecordError::NewerVersion, error);
     assert!(
         error
@@ -568,20 +570,187 @@ fn damaged_file_is_left_alone() {
     let path = path_in(&folder, "Records.sqlite");
     let data = media(1, 10_000);
     fs::write(&path, &data).unwrap();
-    let error = RecordDatabase::open(path.clone()).unwrap_err();
+    let error = RecordDatabase::new(path.clone()).unwrap_err();
     assert!(matches!(error, RecordError::Database(_)), "{error:?}");
     assert_eq!(data, fs::read(&path).unwrap());
     // A folder in the place of the file, and a file in the place of the folder.
     let folder_path = folder.path().to_str().unwrap().to_string();
-    assert!(RecordDatabase::open(folder_path).is_err());
-    let error = RecordDatabase::open(format!("{path}/Records.sqlite")).unwrap_err();
+    assert!(RecordDatabase::new(folder_path).is_err());
+    let error = RecordDatabase::new(format!("{path}/Records.sqlite")).unwrap_err();
     assert!(matches!(error, RecordError::Io(_)), "{error:?}");
+}
+
+/// A file that version 1.0.0 of the Windows app has written.
+const FIRST_VERSION: &[u8] = include_bytes!("../../tests/vectors/records-1.0.0.sqlite");
+
+#[test]
+fn records_of_the_first_version_are_read_and_continued() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = path_in(&folder, "Records.sqlite");
+    fs::write(&path, FIRST_VERSION).unwrap();
+    let fixture = Fixture::new(&path);
+    let store = &fixture.store;
+    let start = fixture.now();
+    let after = |milliseconds| start + Duration::from_millis(milliseconds);
+
+    let attempts = store.attempts();
+    let mock = Attempt {
+        id: uuid!("6f1d6f4e-3c1b-4a35-9d2a-0b1f5c1e7a02"),
+        pack_id: "pack".into(),
+        subject: Subject::Reading,
+        is_mock: true,
+        title: "Reading Mock Exam".into(),
+        unit_ids: vec!["r1".into(), "r2".into(), "r3".into()],
+        started_at: start,
+        updated_at: after(3_600_000),
+        submitted_at: Some(after(3_600_000)),
+        elapsed: 3599.75,
+        responses: [(1, "TRUE".into()), (2, "".into())].into(),
+        flagged: vec![],
+        correct: 31,
+        total: 40,
+    };
+    let practice = Attempt {
+        id: uuid!("6f1d6f4e-3c1b-4a35-9d2a-0b1f5c1e7a01"),
+        subject: Subject::Listening,
+        is_mock: false,
+        title: "Buying “tea” & coffee".into(),
+        unit_ids: vec!["l1".into()],
+        updated_at: after(60_123),
+        submitted_at: None,
+        elapsed: 60.5,
+        responses: [
+            (3, "it’s".into()),
+            (1, "\"茶\" ☕️".into()),
+            (2, "a < b".into()),
+        ]
+        .into(),
+        flagged: vec![2, 7],
+        correct: 0,
+        total: 10,
+        ..mock.clone()
+    };
+    assert_eq!(attempts, [mock, practice.clone()]);
+    assert_eq!(
+        store.unfinished_practice("l1".into()),
+        Some(practice.clone())
+    );
+
+    let mistakes: Vec<_> = store
+        .mistakes()
+        .iter()
+        .map(|mistake| (mistake.number, mistake.wrong_count, mistake.mastered_at))
+        .collect();
+    assert_eq!(mistakes, [(2, 1, None), (3, 1, Some(after(3_700_000)))]);
+    let annotations = store.annotations("r1".into());
+    let annotations: Vec<_> = annotations
+        .iter()
+        .map(|annotation| {
+            (
+                annotation.anchor.as_str(),
+                annotation.range,
+                annotation.quote.as_str(),
+                annotation.note.as_deref(),
+            )
+        })
+        .collect();
+    let expected = [
+        (
+            "paragraph/2",
+            TextSpan::new(0, 16),
+            "Name: ____ Cost: £____",
+            None,
+        ),
+        ("title", TextSpan::new(24, 3), " 😀", Some("“Why?” 茶")),
+    ];
+    assert_eq!(annotations, expected);
+    let essays: Vec<_> = store
+        .essays()
+        .iter()
+        .map(|essay| (essay.is_mock, essay.is_submitted(), essay.elapsed))
+        .collect();
+    assert_eq!(
+        essays,
+        [
+            (true, false, 12.25),
+            (false, false, 12.25),
+            (false, true, 12.25)
+        ]
+    );
+    assert_eq!(
+        store.draft("w1".into()).unwrap().text,
+        "The chart shows\nhow much tea people drink."
+    );
+    let words: Vec<_> = store
+        .spelling()
+        .iter()
+        .map(|word| {
+            (
+                word.item_id.clone(),
+                word.attempts,
+                word.mistakes,
+                word.is_mastered,
+            )
+        })
+        .collect();
+    assert_eq!(
+        words,
+        [("France".into(), 1, 1, false), ("café".into(), 2, 1, true)]
+    );
+
+    let changed = Attempt {
+        updated_at: after(5_000_000),
+        ..practice
+    };
+    fixture.save(changed.clone());
+    fixture.record_spelling("s1", "France", true);
+    assert_eq!(store.attempts()[0], changed);
+    assert_eq!(store.spelling()[0].attempts, 2);
+    assert_eq!(store.revisions().failures, 0);
+}
+
+/// Otherwise the Windows app before this one could not open the file any more.
+#[test]
+fn new_files_look_like_those_of_the_first_version() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = path_in(&folder, "Records.sqlite");
+    fs::write(&path, FIRST_VERSION).unwrap();
+    let schema = |fixture: &Fixture| {
+        let sql = "SELECT type || name || tbl_name || coalesce(sql, '') FROM sqlite_schema ORDER BY rootpage";
+        let mut schema = fixture
+            .database
+            .read(sql, [], |row| row.get::<_, String>(0));
+        let version = fixture
+            .database
+            .read("PRAGMA user_version", [], |row| row.get::<_, i64>(0));
+        schema.push(format!("version {}", version[0]));
+        schema
+    };
+    let (old, new) = (Fixture::new(&path), Fixture::default());
+    assert!(schema(&old).len() > 8);
+    assert_eq!(schema(&old), schema(&new));
+}
+
+#[test]
+fn several_threads_can_write() {
+    let fixture = Fixture::default();
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                for _ in 0..50 {
+                    fixture.record_spelling("s", "France", false);
+                }
+            });
+        }
+    });
+    assert_eq!(fixture.store.spelling()[0].attempts, 200);
+    assert_eq!(fixture.store.revisions().spelling, 200);
 }
 
 /// Times are rounded down to milliseconds, on both sides of 1970.
 #[test]
 fn times_are_stored_in_milliseconds() {
-    let store = Fixture::new();
+    let store = Fixture::default();
     let epoch = SystemTime::UNIX_EPOCH;
     for (time, expected) in [
         (

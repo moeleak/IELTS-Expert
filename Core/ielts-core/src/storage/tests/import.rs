@@ -73,7 +73,7 @@ fn dump(database: &RecordDatabase) -> Vec<String> {
 
 #[test]
 fn old_records_are_taken_over_once() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let store = &fixture.store;
     let time = fixture.now() - Duration::from_secs(1000);
     let attempt = Attempt {
@@ -159,7 +159,7 @@ fn old_records_are_taken_over_once() {
 
 #[test]
 fn annotations_from_first_version_are_kept() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let old = ImportedAnnotation {
         anchor: None,
         paragraph: 2,
@@ -197,7 +197,7 @@ fn annotations_from_first_version_are_kept() {
 /// The old file may have been unreadable at first, so that the user has already made new records.
 #[test]
 fn new_records_are_kept_beside_old_ones() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     let store = &fixture.store;
     let old = fixture.now();
     let old_attempt = fixture.attempt();
@@ -339,7 +339,7 @@ fn new_records_are_kept_beside_old_ones() {
 /// Either everything is taken over, or it can be tried again.
 #[test]
 fn a_failed_import_leaves_nothing_behind() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::default();
     fixture.save(fixture.attempt());
     let before = dump(&fixture.database);
     let records = ImportedRecords {
@@ -367,14 +367,14 @@ fn a_failed_import_leaves_nothing_behind() {
 fn an_import_is_remembered_after_a_restart() {
     let folder = tempfile::tempdir().unwrap();
     let path = path_in(&folder, "Records.sqlite");
-    let first = Fixture::open(&path);
+    let first = Fixture::new(&path);
     assert!(first.database.import_records(&ImportedRecords::default()));
     first.database.close();
     assert!(
         !first.database.has_imported()
             && !first.database.import_records(&ImportedRecords::default())
     );
-    let second = Fixture::open(&path);
+    let second = Fixture::new(&path);
     assert!(second.database.has_imported());
     assert!(second.database.import_records(&ImportedRecords {
         attempts: vec![second.attempt()],

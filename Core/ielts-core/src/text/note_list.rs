@@ -116,7 +116,7 @@ mod tests {
     }
 
     fn store() -> (Arc<RecordDatabase>, RecordStore) {
-        let database = Arc::new(RecordDatabase::open(":memory:".into()).unwrap());
+        let database = Arc::new(RecordDatabase::new(":memory:".into()).unwrap());
         (database.clone(), RecordStore::new(database, "pack".into()))
     }
 
