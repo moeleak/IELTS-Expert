@@ -83,6 +83,10 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssertEqual(element("score").value as? String ?? element("score").label, "\(total - 1) / \(total)")
         assertInsideWindow(evidence, "number-\(unit.questions[0].number)", "questions", "explanations")
         capture("review-\(subject.rawValue)")
+        if subject == .listening {
+            let sentence = window.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sentence-'")).firstMatch
+            XCTAssertNotNil(sentence.label.range(of: #"^\d+:\d\d\b"#, options: .regularExpression), "The sentence doesn't show when it starts: \(sentence.label)")
+        }
 
         element("number-\(wrong)").click()
         element("locate").click()
