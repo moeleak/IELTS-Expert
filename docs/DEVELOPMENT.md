@@ -49,7 +49,7 @@ build/    所有产物，可随时删除
 
 装了 Nix（启用 flakes）的机器可以运行 `nix develop` 进入开发环境；用 direnv 的话，运行一次 `direnv allow`，之后进入目录时自动启用。
 
-Nix 提供 make、Python 和 gh，版本由 `flake.lock` 固定。Apple 的许可不允许由 Nix 提供 Xcode，所以 Mac 上要先从 App Store 安装 Xcode 并打开一次；环境会自动找到它，不需要运行 `xcode-select`。Linux 上还需要自行安装 Swift 6。
+Nix 提供 make、Python、gh 和 .NET 10，版本由 `flake.lock` 固定。Apple 的许可不允许由 Nix 提供 Xcode，所以 Mac 上要先从 App Store 安装 Xcode 并打开一次；环境会自动找到它，不需要运行 `xcode-select`。Linux 上还需要自行安装 Swift 6。
 
 ### macOS 版
 
@@ -84,13 +84,13 @@ Windows/
 
 界面测试（`make test-ui`）会控制鼠标和键盘，运行时不要使用这台 Mac。开发版和正式版的标识与数据目录不同，测试不会影响已安装的 App、做题记录和设置。Windows 的界面测试在 GitHub Actions 上运行，截图可以在那里下载。
 
-每次推送到 `main`，GitHub Actions 都会编译并运行全部测试。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。
+每次推送到 `main`，GitHub Actions 都会编译并测试 macOS 版；`Windows/`、`Pack/` 或 `Shared/` 有改动时，也会编译并测试 Windows 版。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。
 
 ## 发布
 
 1. 在 `Shared/Config.xcconfig` 中修改 `MARKETING_VERSION`，并在 `CHANGELOG.md` 中写好同名小节，提交并推送。
 2. 题库有变化时运行 `make pack`。
-3. 等 GitHub Actions 的两个工作流都通过。
+3. 等 GitHub Actions 的两个工作流都通过。如果这次提交没有启动 Windows 的工作流，运行 `gh workflow run windows.yml` 手动启动。
 4. 在有题库包的 Mac 上运行 `make release`，它会生成离线版 DMG 并创建 Release 草稿。
 5. 在有同一个题库包的 Linux 上，切换到同一个提交，运行 `make release-windows`，把 Windows 的文件加到草稿里。
 6. 在 GitHub 检查草稿，然后正式发布。用户的 App 会在 24 小时内检测到新版本。

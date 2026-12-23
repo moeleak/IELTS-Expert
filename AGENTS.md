@@ -33,5 +33,5 @@ Rules for everyone, human or agent, who changes this repository.
 
 - `make test-pack` tests the core library on Linux or macOS.
 - `make test-windows-core` tests the core library of the Windows app on any system. The Windows app itself is built and tested by GitHub Actions.
-- `make test-app` and `make test-ui` need a Mac with Xcode. GitHub Actions runs everything on each push to `main`.
+- `make test-app` and `make test-ui` need a Mac with Xcode. GitHub Actions runs them on each push to `main`, and the Windows checks when `Windows/`, `Pack/` or `Shared/` changed.
 - `nix develop` provides the tools for these commands, except Xcode.
