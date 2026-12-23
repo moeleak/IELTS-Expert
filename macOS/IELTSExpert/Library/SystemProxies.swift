@@ -34,21 +34,22 @@ nonisolated final class SystemProxies: ProxyResolver {
     /// The first entry that can be used. The others are for the case that it fails, which isn't supported.
     private func address(of proxies: CFArray, for target: URL) -> String? {
         for proxy in proxies as? [[String: Any]] ?? [] {
-            switch proxy[kCFProxyTypeKey as String] as? String {
-            case kCFProxyTypeNone as String: return nil
-            // This one is for addresses with HTTPS. The connection to the proxy itself isn't encrypted.
-            case kCFProxyTypeHTTP as String, kCFProxyTypeHTTPS as String: if let address = address("http", of: proxy) { return address }
-            case kCFProxyTypeSOCKS as String: if let address = address("socks5", of: proxy) { return address }
-            case kCFProxyTypeAutoConfigurationURL as String:
-                guard let script = proxy[kCFProxyAutoConfigurationURLKey as String] as? URL else { continue }
-                return answer(script, for: target)
-            case kCFProxyTypeAutoConfigurationJavaScript as String:
+            guard let type = proxy[kCFProxyTypeKey as String] as? String else { continue }
+            if type == kCFProxyTypeNone as String {
+                return nil
+            } else if type == kCFProxyTypeHTTP as String || type == kCFProxyTypeHTTPS as String {
+                // The second type is for addresses with HTTPS. The connection to the proxy itself isn't encrypted.
+                if let address = address("http", of: proxy) { return address }
+            } else if type == kCFProxyTypeSOCKS as String {
+                if let address = address("socks5", of: proxy) { return address }
+            } else if type == kCFProxyTypeAutoConfigurationURL as String {
+                if let script = proxy[kCFProxyAutoConfigurationURLKey as String] as? URL { return answer(script, for: target) }
+            } else if type == kCFProxyTypeAutoConfigurationJavaScript as String {
                 guard let script = proxy[kCFProxyAutoConfigurationJavaScriptKey as String] as? String else { continue }
                 var error: Unmanaged<CFError>?
                 let found = CFNetworkCopyProxiesForAutoConfigurationScript(script as CFString, target as CFURL, &error)
                 error?.release()
                 return found.flatMap { address(of: $0.takeRetainedValue(), for: target) }
-            default: continue
             }
         }
         return nil
