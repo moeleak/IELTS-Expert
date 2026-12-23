@@ -21,45 +21,44 @@ env:
   XCODEBUILD_FLAGS: COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_LIMIT_SIZE=2G
 
 jobs:
-  build-tests:
-    name: Build and unit tests (macOS, Intel)
+  package:
+    name: Package
     runs-on: macos-26-intel
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
-      - id: cargo
-        uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@v6
         with:
           path: |
             build/cargo
             ~/.cargo/registry
           key: cargo-debug-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
-      - run: time make core sample
-      - uses: actions/cache/save@v6
-        if: steps.cargo.outputs.cache-hit != 'true'
-        with:
-          path: |
-            build/cargo
-            ~/.cargo/registry
-          key: cargo-debug-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
-      - run: time make build-tests
-      - run: tar -czf build/tests.tar.gz -C build DerivedData/Build/Products; ls -la build/tests.tar.gz
-      - run: make test-app PREBUILT_TESTS=1
-        if: always()
-      - name: Change the library and build again
-        if: always()
-        run: |
-          app="build/DerivedData/Build/Products/Debug/IELTS Expert.app/Contents/MacOS"
-          ls -la "$app"; grep -c "releases/latest" "$app"/* || true
-          time make build-tests > /dev/null
+      - run: |
+          make test-mac-core | tail -1
+          tests=$(find build/core/swift -type f -name IELTSCorePackageTests -perm +111); grep -c "releases/newest" "$tests" || true
           sed -i '' 's#releases/latest#releases/newest#' Core/ielts-core/src/update/app_release.rs
-          time make build-tests > build-again.log; grep -E "^(CompileC|SwiftCompile|Ld|SwiftDriver) " build-again.log | cut -c1-160 | head -20
-          grep -c "releases/newest" "$app"/* || true
+          make test-mac-core | tail -4
+          grep -c "releases/newest" "$tests"
           time make test-mac-core | tail -3
-          find build/core/swift -type f -perm +111 | while read -r f; do echo "$f"; grep -c "releases/newest" "$f" || true; done
-      - uses: actions/upload-artifact@v7
-        if: failure()
+
+  release-build:
+    name: Release build
+    runs-on: macos-26-intel
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
         with:
-          name: UnitTests
-          path: build/UnitTests.xcresult
-          if-no-files-found: ignore
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - run: |
+          app="build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"
+          time make app > first.log; ls -la "$app" build/core; md5 "$app"
+          time make core; ls -la build/core
+          time make app > second.log; ls -la "$app" build/core; md5 "$app"; lipo -archs "$app"
+          grep "ld: warning" first.log second.log || true
+          grep "^Ld" second.log | cut -c1-150 || true
+          ditto -c -k --keepParent "build/DerivedData/Build/Products/Release/IELTS Expert.app" build/app.zip; ls -la build/app.zip
+          size -m -arch arm64 "$app" | grep -v "Section __obj" | head -40
