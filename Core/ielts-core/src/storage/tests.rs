@@ -337,6 +337,7 @@ fn drafts_are_separate_from_mock_exams_and_old_versions() {
     };
     assert!(store.save_essays(std::slice::from_ref(&changed)));
     assert_eq!(Some(&changed), draft().as_ref());
+    assert_eq!(Some(&changed), store.essay(changed.id).as_ref());
     assert!(store.delete_essays(&[changed.id]));
     assert_eq!(None, draft());
     assert_eq!(2, store.essays().len());
@@ -389,6 +390,7 @@ fn packs_do_not_see_each_other() {
     fixture.annotate("a", 0, 3, Some("note"));
     assert!(other.attempts().is_empty() && other.attempt(id).is_none());
     assert!(other.essays().is_empty() && other.draft("w".into()).is_none());
+    assert_eq!(other.essay(fixture.store.essays()[0].id), None);
     assert!(other.spelling_mistakes().is_empty());
     assert!(other.annotations("unit".into()).is_empty());
 }

@@ -200,6 +200,11 @@ impl RecordStore {
         self.read_essays("ORDER BY updated_at DESC, id", parameters)
     }
 
+    pub fn essay(&self, id: Uuid) -> Option<Essay> {
+        let parameters = params![self.pack_id, id.to_string()];
+        self.read_essays("AND id = ?2", parameters).pop()
+    }
+
     pub fn draft(&self, unit_id: String) -> Option<Essay> {
         let rows = "AND unit_id = ?2 AND submitted_at IS NULL AND NOT is_mock ORDER BY updated_at DESC, id LIMIT 1";
         self.read_essays(rows, params![self.pack_id, unit_id]).pop()
