@@ -36,7 +36,7 @@ help:
 	@echo "make test      run all tests; test-core, test-pack, test-mac-core, test-app and test-ui run them separately"
 	@echo "make core      build the core library for the Mac app; needed once before the project is opened in Xcode, and after each change in Core/"
 	@echo "make test-mac-core  test the classes between the core library and the Mac app (Linux or Mac)"
-	@echo "make test-windows-core  test the core library of the Windows app (needs .NET 10)"
+	@echo "make test-windows-core  test the classes between the core library and the Windows app (needs .NET 10)"
 	@echo "make offline   build the offline DMG (needs a Mac and an existing question pack)"
 	@echo "make standard  build the DMG without a pack, which opens a file or the online pack (needs a Mac)"
 	@echo "make release-files  build the offline DMG and split it for GitHub into build/release (needs a Mac)"
@@ -63,9 +63,9 @@ test-core:
 test-pack:
 	"$(SWIFT)" test --package-path Pack
 
-# The folder matters: global.json there chooses the SDK and the test runner.
+# The folder matters: global.json there chooses the SDK and the test runner. The build of the bridge also calls Cargo.
 test-windows-core:
-	cd Windows && dotnet test --project Core.Tests
+	cd Windows && dotnet test --project Core.Tests && dotnet test --project Bridge.Tests
 
 # The library in Rust for the Mac app and its Swift side: for this Mac only, or for Apple silicon and Intel. Both do nothing when nothing has changed.
 core:
