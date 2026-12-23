@@ -113,7 +113,6 @@ pub struct ExamSessionState {
 pub(super) struct SessionChanges {
     pub answers: bool,
     pub unit: bool,
-    pub grade: bool,
     pub others: bool,
 }
 

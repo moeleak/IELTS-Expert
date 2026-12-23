@@ -256,6 +256,7 @@ impl AudioPlayer {
         self.change(|state| state.repeated = range);
     }
 
+    #[cfg(test)]
     pub fn repeated(&self) -> Option<Range<f64>> {
         lock(&self.state).repeated.clone()
     }
@@ -265,6 +266,7 @@ impl AudioPlayer {
         self.change(|state| state.stop_time = time);
     }
 
+    #[cfg(test)]
     pub fn stop_time(&self) -> Option<f64> {
         lock(&self.state).stop_time
     }

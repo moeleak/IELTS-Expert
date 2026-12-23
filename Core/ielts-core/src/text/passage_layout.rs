@@ -13,6 +13,7 @@ pub struct HeadingGap {
     pub number: Num,
 }
 
+#[uniffi::export]
 impl ExamUnit {
     /// The gaps in the passage. When several questions belong to one paragraph, the first one gets the gap.
     pub fn heading_gaps(&self) -> Vec<HeadingGap> {
@@ -35,6 +36,7 @@ impl ExamUnit {
     }
 }
 
+#[uniffi::export]
 impl QuestionGroup {
     /// All gaps of the group are in the passage, so its questions only show the list of headings.
     pub fn is_in_passage(&self) -> bool {
@@ -44,7 +46,9 @@ impl QuestionGroup {
                 .iter()
                 .all(|question| question.paragraph.is_some())
     }
+}
 
+impl QuestionGroup {
     fn has_headings(&self) -> bool {
         matches!(&self.body, QuestionBody::Matching { content } if content.headings)
     }

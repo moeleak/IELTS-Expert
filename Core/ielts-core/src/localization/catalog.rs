@@ -52,6 +52,7 @@ impl StringCatalog {
         serde_json::from_str(json)
     }
 
+    #[cfg(test)]
     pub fn keys(&self) -> impl Iterator<Item = &str> {
         self.strings.keys().map(String::as_str)
     }

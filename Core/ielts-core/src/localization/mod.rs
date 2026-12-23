@@ -7,8 +7,9 @@ use std::sync::{Mutex, RwLock};
 
 use crate::ffi::lock;
 
-pub use catalog::StringCatalog;
-pub use labels::{FileSizeStyle, answer_state, band_text, file_size, file_size_in};
+pub use labels::{answer_state, band_text, file_size};
+
+use catalog::StringCatalog;
 
 /// A language of the interface. The style of the computer-delivered exam is English in both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
