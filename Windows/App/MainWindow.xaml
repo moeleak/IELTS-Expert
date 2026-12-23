@@ -23,9 +23,6 @@
             x:Name="AppTitleBar"
             Title="IELTS Expert"
             PaneToggleRequested="TogglePane">
-            <TitleBar.IconSource>
-                <ImageIconSource ImageSource="Assets/AppIcon.ico" />
-            </TitleBar.IconSource>
             <TitleBar.Content>
                 <AutoSuggestBox
                     x:Name="SearchBox"

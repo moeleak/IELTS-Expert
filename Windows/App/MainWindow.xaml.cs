@@ -10,6 +10,7 @@ using IELTSExpert.Shell;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.System;
@@ -60,10 +61,9 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        TitleBarLayout.Follow(this, AppTitleBar);
+        TitleBarLayout.Follow(this, AppTitleBar, new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/AppIcon.ico")), Width = 16, Height = 16 });
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         this.FollowTheme(Root);
-        Root.AddHandler(UIElement.PointerMovedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) => PointerTrace.Add($"moved above {args.OriginalSource?.GetType().Name} at {args.GetCurrentPoint(null).Position}, generated {args.IsGenerated}")), true);
         // Chinese characters need the right font also when they stand in an English text.
         Root.Language = L.Culture.Name;
         AppTitleBar.Subtitle = BuildInfo.IsPreview ? $"Preview {BuildInfo.Version}" : "";
@@ -195,9 +195,10 @@ public sealed partial class MainWindow : Window
     private void SetMinimumSize()
     {
         if (AppWindow.Presenter is not OverlappedPresenter presenter) return;
-        // These are pixels of the screen.
-        presenter.PreferredMinimumWidth = (int)(MinimumWidth * Root.XamlRoot.RasterizationScale);
-        presenter.PreferredMinimumHeight = (int)(MinimumHeight * Root.XamlRoot.RasterizationScale);
+        // These are pixels of the screen. On a small one, the window would otherwise reach below the taskbar.
+        var (scale, area) = (Root.XamlRoot.RasterizationScale, DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea);
+        presenter.PreferredMinimumWidth = Math.Min((int)(MinimumWidth * scale), area.Width);
+        presenter.PreferredMinimumHeight = Math.Min((int)(MinimumHeight * scale), area.Height);
     }
 
     private bool IsFullScreen => AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
@@ -220,7 +221,10 @@ public sealed partial class MainWindow : Window
     /// <summary>An exercise has the whole screen for itself.</summary>
     private void ShowTitleBar()
     {
-        AppTitleBar.Visibility = Controls.Visible(!IsFullScreen || activity is null);
+        var isShown = !IsFullScreen || activity is null;
+        AppTitleBar.Visibility = Controls.Visible(isShown);
+        // Its place would still move the window instead of taking clicks.
+        if (ExtendsContentIntoTitleBar != isShown) ExtendsContentIntoTitleBar = isShown;
         FullScreenButton.Visibility = Controls.Visible(IsFullScreen);
     }
 

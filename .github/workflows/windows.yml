@@ -131,7 +131,10 @@ jobs:
           - group: shell
             filter: FullyQualifiedName!~PracticeTests&FullyQualifiedName!~ModuleTests&FullyQualifiedName!~IntensiveTests
           # Most laptops show everything larger.
-          - group: scaled
+          - group: scaled-125
+            filter: TestCategory=Scaled
+            scale: 125
+          - group: scaled-150
             filter: TestCategory=Scaled
             scale: 150
     steps:

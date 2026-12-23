@@ -27,6 +27,7 @@ public sealed partial class SettingsWindow : Window
         Title = AppTitleBar.Title = L.T("Settings");
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        TitleBarLayout.Follow(this, AppTitleBar, new FontIcon { Glyph = "\uE713", FontSize = 16 });
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         this.FollowTheme(Root);
         Root.Language = L.Culture.Name;

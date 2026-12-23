@@ -11,11 +11,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TitleBar x:Name="AppTitleBar">
-            <TitleBar.IconSource>
-                <FontIconSource Glyph="&#xE713;" />
-            </TitleBar.IconSource>
-        </TitleBar>
+        <TitleBar x:Name="AppTitleBar" />
         <NavigationView
             x:Name="Navigation"
             Grid.Row="1"

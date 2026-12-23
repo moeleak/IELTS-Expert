@@ -1,5 +1,6 @@
 using System.Drawing;
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using IELTSExpert.Core.Settings;
@@ -164,16 +165,18 @@ public class ShellTests
     [TestMethod, TestCategory("Scaled")]
     public void WindowKeepsItsPlaceAndFillsTheScreen()
     {
+        // In pixels of the screen.
+        static int Scaled(int length) => length * DisplayScale.Current() / 100;
         Rectangle place;
         using (var app = OpenSample())
         {
-            app.Window.Patterns.Transform.Pattern.Move(300, 120);
-            app.Window.Patterns.Transform.Pattern.Resize(1000, 700);
-            app.WaitUntil(() => app.Window.BoundingRectangle.Width == 1000);
+            app.Window.Patterns.Transform.Pattern.Move(200, 60);
+            app.Window.Patterns.Transform.Pattern.Resize(Scaled(1000), Scaled(640));
+            app.WaitUntil(() => app.Window.BoundingRectangle.Width == Scaled(1000));
             place = app.Window.BoundingRectangle;
             app.Screenshot("small");
             app.Window.Patterns.Transform.Pattern.Resize(300, 200);
-            Assert.IsGreaterThanOrEqualTo(900, app.Window.BoundingRectangle.Width);
+            Assert.IsGreaterThanOrEqualTo(Scaled(900), app.Window.BoundingRectangle.Width);
             // The average accuracy makes room for the other columns.
             app.WaitUntilGone("sort-accuracy");
             app.AssertInside("sort-status");
@@ -432,13 +435,33 @@ public class ShellTests
         }
         OpensSettings();
         app.Screenshot("exercise");
+        // The clock goes on while the window is minimized.
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Minimized);
+        Thread.Sleep(2500);
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(WindowVisualState.Normal);
+        Thread.Sleep(1000);
+        OpensSettings();
+        var height = app.Find("Minimize").BoundingRectangle.Height;
         Keyboard.Type(VirtualKeyShort.F11);
         Thread.Sleep(1000);
         app.Screenshot("full-screen");
         Keyboard.Type(VirtualKeyShort.F11);
         Thread.Sleep(1000);
         OpensSettings();
+        Assert.AreEqual(height, app.Find("Minimize").BoundingRectangle.Height);
         app.Screenshot("window-again");
+        // The buttons of the exercise are where the title bar was, and they take clicks.
+        Keyboard.Type(VirtualKeyShort.F11);
+        Thread.Sleep(1000);
+        app.Click("close-activity");
+        app.Find("unit-sample-r1");
+        // The title bar comes back with the list.
+        app.Click("search");
+        Keyboard.Type("城市");
+        app.WaitForText("row-count", "1 of 3 sets");
+        app.Screenshot("full-screen-list");
+        app.Click("leave-full-screen");
+        app.WaitUntilGone("leave-full-screen");
     }
 
     [TestMethod]

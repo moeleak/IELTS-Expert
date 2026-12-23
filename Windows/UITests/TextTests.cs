@@ -104,9 +104,9 @@ public class TextTests
         Assert.AreEqual("Arrow", app.CursorAt(new Point(last.Right + 50, last.Center().Y)));
         Assert.AreEqual("IBeam", app.CursorAt(app.Words("text-0", "library").Center()));
         Assert.AreEqual("IBeam", app.CursorAt(app.Words("text-0", "opened").Center()));
-        // Just above a gap there is still room of the same line, but no letter.
+        // Just above a gap there is still room of the same line, but no letter. In the exam style, there are words of the line before.
         var slot = app.Place("slot-2");
-        Assert.AreEqual("Arrow", app.CursorAt(new Point(slot.X + slot.Width / 2, slot.Top - 3)));
+        if (style == 2) Assert.AreEqual("Arrow", app.CursorAt(new Point(slot.X + slot.Width / 2, slot.Top - 3)));
         // The last word of the first part is on a short line.
         var (text, end) = (app.Find("text-0").BoundingRectangle, app.Words("text-0", "Sundays"));
         var empty = new Point(end.Right + 50, end.Center().Y);

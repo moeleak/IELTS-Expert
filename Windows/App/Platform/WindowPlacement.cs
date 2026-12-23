@@ -14,9 +14,10 @@ internal static partial class WindowPlacement
     public static string? Read(Window window)
     {
         var placement = new Native { Length = Marshal.SizeOf<Native>() };
-        if (!GetWindowPlacement(WinRT.Interop.WindowNative.GetWindowHandle(window), ref placement)) return null;
+        var handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
+        if (!GetWindowPlacement(handle, ref placement)) return null;
         var isMaximized = placement.ShowCommand == Maximized || (placement.ShowCommand == Minimized && (placement.Flags & RestoreToMaximized) != 0);
-        return string.Create(CultureInfo.InvariantCulture, $"{placement.Left},{placement.Top},{placement.Right},{placement.Bottom},{(isMaximized ? 1 : 0)}");
+        return string.Create(CultureInfo.InvariantCulture, $"{placement.Left},{placement.Top},{placement.Right},{placement.Bottom},{(isMaximized ? 1 : 0)},{GetDpiForWindow(handle)}");
     }
 
     /// <summary>Call it before the window appears.</summary>
@@ -24,17 +25,29 @@ internal static partial class WindowPlacement
     public static void Restore(Window window, string? saved, int width, int height)
     {
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
-        if (Parse(saved) is [var left, var top, var right, var bottom, var isMaximized] && right > left && bottom > top)
+        RectInt32 Area() => DisplayArea.GetFromWindowId(window.AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        if (Parse(saved) is [var left, var top, var right, var bottom, var isMaximized, .. var rest] && right > left && bottom > top)
         {
             var placement = new Native { Length = Marshal.SizeOf<Native>(), ShowCommand = Hide, Left = left, Top = top, Right = right, Bottom = bottom };
+            var before = GetDpiForWindow(handle);
             if (SetWindowPlacement(handle, placement))
             {
+                // Windows changes the size when the window comes to a screen with another zoom. The size also has to fit when the zoom was changed in the meantime.
+                var now = GetDpiForWindow(handle);
+                var change = rest is [> 0 and var then] ? (double)now / then : 1;
+                if (now != before || change != 1)
+                {
+                    var screen = Area();
+                    placement.Right = left + Math.Min((int)Math.Round((right - left) * change), screen.Width);
+                    placement.Bottom = top + Math.Min((int)Math.Round((bottom - top) * change), screen.Height);
+                    SetWindowPlacement(handle, placement);
+                }
                 if (isMaximized == 1 && window.AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
                 return;
             }
         }
         var zoom = GetDpiForWindow(handle) / 96.0;
-        var area = DisplayArea.GetFromWindowId(window.AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        var area = Area();
         var size = new SizeInt32(Math.Min((int)(width * zoom), area.Width), Math.Min((int)(height * zoom), area.Height));
         window.AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height));
     }
