@@ -4,7 +4,7 @@
 # usage: build.sh debug|release
 #   debug    for this computer only, quick to build
 #   release  for Apple silicon and Intel
-# On Linux it is always the shared library for the tests of the package.
+# The app is linked with the one that was built last. On Linux it is always the shared library for the tests of the package.
 #
 # Files that would stay the same aren't written, so that Swift has nothing to do either.
 set -euo pipefail
@@ -31,14 +31,13 @@ replace() {
 build() { "$cargo" rustc --quiet --locked --package ielts-core --lib --crate-type "$1" "${@:2}"; }
 
 if [[ $(uname) == Linux ]]; then
-  configuration=debug
   profile=dev
   build cdylib
-  library=$products/debug/libielts_core.so
+  library=$products/libielts_core.so
   replace "$root/build/cargo/debug/libielts_core.so" "$library"
 else
   profile=app
-  library=$products/$configuration/libielts_core.a
+  library=$products/libielts_core.a
   if [[ $configuration == debug ]]; then
     build staticlib --profile app
     replace "$root/build/cargo/app/libielts_core.a" "$library"
@@ -49,11 +48,13 @@ else
       build staticlib --release --target "$target"
       parts+=("$root/build/cargo/$target/release/libielts_core.a")
     done
-    if [[ ! $library -nt ${parts[0]} || ! $library -nt ${parts[1]} ]]; then
-      mkdir -p "$products/release"
-      lipo -create "${parts[@]}" -output "$library.new"
-      mv "$library.new" "$library"
+    universal=$products/universal/libielts_core.a
+    if [[ ! $universal -nt ${parts[0]} || ! $universal -nt ${parts[1]} ]]; then
+      mkdir -p "$products/universal"
+      lipo -create "${parts[@]}" -output "$universal.new"
+      mv "$universal.new" "$universal"
     fi
+    replace "$universal" "$library"
   fi
 fi
 

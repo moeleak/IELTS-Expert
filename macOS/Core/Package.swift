@@ -1,20 +1,16 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-/// `make core` puts the library in Rust here.
+/// `make core` puts the library in Rust here. It is the same folder for debug and release builds, because Xcode ignores conditions for this flag and would search both.
 let products = "\(Context.packageDirectory)/../../build/core"
 
 #if os(Linux)
 /// The shared library, which is found again when the tests run.
-let library: [LinkerSetting] = [.unsafeFlags(["-L\(products)/debug", "-Xlinker", "-rpath", "-Xlinker", "\(products)/debug"])]
+let library: [LinkerSetting] = [.unsafeFlags(["-L\(products)", "-Xlinker", "-rpath", "-Xlinker", products])]
 #else
-/// The static library, one for this Mac and one for all, and what it needs from the system.
+/// The static library, and what it needs from the system.
 let library: [LinkerSetting] = [
-    .unsafeFlags(["-L\(products)/debug"], .when(configuration: .debug)),
-    .unsafeFlags(["-L\(products)/release"], .when(configuration: .release)),
-    .linkedFramework("CoreFoundation"),
-    .linkedFramework("Security"),
-    .linkedFramework("SystemConfiguration"),
+    .unsafeFlags(["-L\(products)"]), .linkedFramework("CoreFoundation"), .linkedFramework("Security"), .linkedFramework("SystemConfiguration"),
 ]
 #endif
 
