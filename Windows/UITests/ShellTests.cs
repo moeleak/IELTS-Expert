@@ -95,6 +95,33 @@ public class ShellTests
     }
 
     [TestMethod]
+    public void StartStaysGrayWhileTheSectionChanges()
+    {
+        var animations = AppDriver.Animations;
+        AppDriver.Animations = true;
+        try
+        {
+            using var app = OpenSample();
+            var place = app.Place("open-unit");
+            // The page slides in from below.
+            place.Inflate(4, 60);
+            var log = new System.Text.StringBuilder().AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"animations before the test: {animations}");
+            var most = 0;
+            foreach (var section in new[] { "reading", "listening", "writing", "reading", "history" })
+            {
+                app.Click($"sidebar-{section}");
+                var colors = AppDriver.Colors(place, TimeSpan.FromMilliseconds(700));
+                log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{section}: {string.Join(", ", colors.Select(entry => $"{entry.Time} ms {entry.Points}"))}");
+                most = Math.Max(most, colors.Max(entry => entry.Points));
+            }
+            app.Record("colors", log.ToString());
+            // Nothing is selected in a new section, so the button is never blue.
+            Assert.AreEqual(0, most, log.ToString());
+        }
+        finally { AppDriver.Animations = animations; }
+    }
+
+    [TestMethod]
     public void ExercisesOpenInEveryWay()
     {
         using var app = OpenSample();

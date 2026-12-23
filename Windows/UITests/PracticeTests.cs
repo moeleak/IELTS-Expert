@@ -443,6 +443,30 @@ public class PracticeTests
 
     /// <summary>Notes, contrast and the submission page; submitting leads to the native review.</summary>
     [TestMethod]
+    [DataRow(Computer, QuestionKind.SingleChoice)]
+    [DataRow(Computer, QuestionKind.Judgement)]
+    [DataRow(Native, QuestionKind.Judgement)]
+    public void PointerIsSteady(string appearance, QuestionKind kind)
+    {
+        var (unit, _) = Example(kind);
+        using var app = Start(appearance);
+        Open(app, unit);
+        var name = $"{appearance}-{kind}";
+        var window = app.Window.BoundingRectangle;
+        app.Screenshot(name);
+        var log = new System.Text.StringBuilder(app.Sweep(Rectangle.FromLTRB(window.Left + 12, window.Top + 8, window.Right - 12, window.Bottom - 8), step: 9, row: 18));
+        // At rest, while the clock goes on, and while the wheel moves the page below the pointer.
+        foreach (var share in new[] { 0.2, 0.4, 0.6, 0.8 })
+        {
+            var point = new Point(window.Left + (int)(window.Width * share), window.Top + window.Height / 2);
+            log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{point} {app.CursorAt(point)}, at rest: {app.Cursors(TimeSpan.FromSeconds(1.5))}");
+            Mouse.Scroll(-1);
+            log.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  while scrolling: {app.Cursors(TimeSpan.FromSeconds(1))}, after the next movement: {app.CursorAt(point with { X = point.X + 1 })}");
+        }
+        app.Record(name, log.ToString());
+    }
+
+    [TestMethod]
     public void ExamStyleUntilSubmission()
     {
         var unit = Unit(Subject.Reading, unit => unit.Groups.Any(group => group.Kind == QuestionKind.Judgement));

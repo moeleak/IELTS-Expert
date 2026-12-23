@@ -328,6 +328,11 @@ public sealed class AppDriver : IDisposable
         Move(point);
         // The app has to see the pointer and draw it.
         Thread.Sleep(150);
+        return CurrentCursor();
+    }
+
+    private static string CurrentCursor()
+    {
         var info = new CursorInfo { Size = Marshal.SizeOf<CursorInfo>() };
         if (!GetCursorInfo(ref info)) throw new System.ComponentModel.Win32Exception();
         foreach (var (name, id) in new[] { (nameof(Arrow), Arrow), (nameof(IBeam), IBeam), (nameof(Hand), Hand) })
@@ -336,6 +341,99 @@ public sealed class AppDriver : IDisposable
         }
         return $"{info.Cursor}";
     }
+
+    /// <summary>Moves the pointer over an area like a hand that reads line by line, and records every change of the pointer.</summary>
+    public string Sweep(Rectangle area, int step, int row)
+    {
+        var text = new StringBuilder();
+        for (var y = area.Top; y < area.Bottom; y += row)
+        {
+            Move(new Point(area.Left, y));
+            Thread.Sleep(60);
+            text.Append(CultureInfo.InvariantCulture, $"y={y}:");
+            var last = "";
+            for (var x = area.Left; x < area.Right; x += step)
+            {
+                Move(new Point(x, y));
+                Thread.Sleep(12);
+                var cursor = CurrentCursor();
+                if (cursor != last) text.Append(CultureInfo.InvariantCulture, $" {x} {cursor}");
+                last = cursor;
+            }
+            text.AppendLine();
+        }
+        return text.ToString();
+    }
+
+    /// <summary>Every pointer that the app shows during some time, in their order.</summary>
+    public string Cursors(TimeSpan duration)
+    {
+        var (watch, seen) = (Stopwatch.StartNew(), new List<string>());
+        while (watch.Elapsed < duration)
+        {
+            var cursor = CurrentCursor();
+            if (seen.Count == 0 || seen[^1] != cursor) seen.Add(cursor);
+            Thread.Sleep(5);
+        }
+        return string.Join(" ", seen);
+    }
+
+    public void Record(string name, string text)
+    {
+        Directory.CreateDirectory(Screenshots);
+        File.WriteAllText(Path.Combine(Screenshots, $"{context.TestName}-{name}.txt"), text);
+    }
+
+    /// <summary>How many coloured points an area has at different times, in milliseconds. Gray, black and white don't count.</summary>
+    public static IReadOnlyList<(long Time, int Points)> Colors(Rectangle area, TimeSpan duration)
+    {
+        var (watch, images) = (Stopwatch.StartNew(), new List<(long Time, Bitmap Image)>());
+        while (watch.Elapsed < duration)
+        {
+            var image = new Bitmap(area.Width, area.Height);
+            using (var graphics = Graphics.FromImage(image)) graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
+            images.Add((watch.ElapsedMilliseconds, image));
+        }
+        return [.. images.Select(entry =>
+        {
+            using var image = entry.Image;
+            var points = 0;
+            for (var y = 0; y < image.Height; y++)
+            {
+                for (var x = 0; x < image.Width; x++)
+                {
+                    var color = image.GetPixel(x, y);
+                    if (Math.Max(color.R, Math.Max(color.G, color.B)) - Math.Min(color.R, Math.Min(color.G, color.B)) > 40) points++;
+                }
+            }
+            return (entry.Time, points);
+        })];
+    }
+
+    /// <summary>Servers show no animations by default, but the computers of most people do.</summary>
+    public static bool Animations
+    {
+        get
+        {
+            var isOn = 0;
+            if (!SystemParametersInfo(0x1042, 0, ref isOn, 0)) throw new System.ComponentModel.Win32Exception();
+            return isOn != 0;
+        }
+        set
+        {
+            if (!SystemParametersInfo(0x1043, 0, value ? 1 : 0, 2)) throw new System.ComponentModel.Win32Exception();
+        }
+    }
+
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(uint action, uint parameter, ref int value, uint options);
+
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(uint action, uint parameter, nint value, uint options);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct CursorInfo
