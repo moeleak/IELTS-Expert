@@ -7,6 +7,7 @@ use crate::Num;
 use crate::ffi::lock;
 use crate::grading::{UnitGrade, grade};
 use crate::model::{ExamUnit, Question, QuestionBody, QuestionGroup, Subject};
+use crate::text::HeadingGap;
 
 /// An option that is dragged or picked. It carries its question group, so that it can't be put into another one.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -175,9 +176,20 @@ impl ExamSession {
 
     /// The cells of the exam-style navigation for one of the units. They never change.
     pub fn markers(&self, unit_index: Num) -> Vec<QuestionMarker> {
-        let unit = usize::try_from(unit_index).ok();
-        let unit = unit.and_then(|index| self.units.get(index));
+        let unit = self.unit_at(unit_index);
         unit.map_or_else(Vec::new, |unit| unit.markers().collect())
+    }
+
+    /// The gaps of heading questions in the passage of one of the units. They never change.
+    pub fn heading_gaps(&self, unit_index: Num) -> Vec<HeadingGap> {
+        let unit = self.unit_at(unit_index);
+        unit.map_or_else(Vec::new, ExamUnit::heading_gaps)
+    }
+
+    /// Whether the gaps of a group are in the passage, so that its questions only show the list of headings.
+    pub fn is_in_passage(&self, group_id: &str) -> bool {
+        self.group(group_id)
+            .is_some_and(QuestionGroup::is_in_passage)
     }
 
     /// The number under which a question is found on the page: the numbers of a multiple-choice question share one place.
@@ -447,8 +459,7 @@ impl ExamSession {
     }
 
     pub fn answered_count_in(&self, unit_index: Num) -> Num {
-        let unit = usize::try_from(unit_index).ok();
-        let Some(unit) = unit.and_then(|index| self.units.get(index)) else {
+        let Some(unit) = self.unit_at(unit_index) else {
             return 0;
         };
         let numbers: Vec<_> = unit.questions().map(|question| question.number).collect();
@@ -593,6 +604,10 @@ impl ExamSession {
         state.grade = Some(grade);
         state.revision += 1;
         true
+    }
+
+    fn unit_at(&self, index: Num) -> Option<&ExamUnit> {
+        self.units.get(usize::try_from(index).ok()?)
     }
 
     fn group(&self, id: &str) -> Option<&QuestionGroup> {

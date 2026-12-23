@@ -2,6 +2,7 @@ use super::super::exam_session::{Answers, SessionStart};
 use super::*;
 use crate::model::{Question, QuestionGroup};
 use crate::testing::{completion, group, matching, multi_choice, question, unit};
+use crate::text::HeadingGap;
 
 fn people(is_reusable: bool) -> QuestionGroup {
     let questions = vec![question(1, &["A"]), question(2, &["B"])];
@@ -285,6 +286,23 @@ fn questions_are_found_on_the_page() {
     let places = [2, 4, 5, 9].map(|number| session.place_of(number));
     assert_eq!(places, [Some(2), Some(4), Some(4), None]);
     assert!(!session.shows_option_letters("m") && !session.shows_option_letters("?"));
+}
+
+#[test]
+fn headings_are_chosen_in_the_passage() {
+    let mut heading = question(4, &["i"]);
+    heading.paragraph = Some(2);
+    let headings = group("h", matching(false, true), vec![heading]);
+    let session = session(vec![vec![people(false)], vec![headings]]);
+    assert!(session.is_in_passage("h"));
+    assert!(!session.is_in_passage("m") && !session.is_in_passage("?"));
+    let gap = HeadingGap {
+        paragraph: 2,
+        group_id: "h".into(),
+        number: 4,
+    };
+    assert_eq!(session.heading_gaps(1), [gap]);
+    assert!(session.heading_gaps(0).is_empty() && session.heading_gaps(2).is_empty());
 }
 
 #[test]
