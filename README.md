@@ -82,7 +82,7 @@
 > **在 macOS 15 上安装离线版**：双击分成两个文件的 `.dmg` 会提示“无法打开”，这是系统的限制，macOS 26 及更高版本没有这个问题。请打开“终端”，运行下面的命令（按实际位置和版本修改路径），再从 Finder 边栏打开 IELTS Expert 磁盘：
 >
 > ```sh
-> hdiutil attach ~/Downloads/IELTS-Expert-Offline-1.0.1.dmg
+> hdiutil attach ~/Downloads/IELTS-Expert-Offline-1.0.0.dmg
 > ```
 
 更新时用新版本替换旧版本即可，两个版本之间也可以互相替换，做题记录会保留。App 每天检查一次新版本，可以在设置中关闭。
