@@ -33,6 +33,8 @@ public sealed partial class MainView : UserControl
     private readonly PracticeContext context;
     private readonly InfoBadge mistakes = new();
     private bool isOutdated;
+    /// <summary>The section of the page beside the sidebar.</summary>
+    private SidebarSection? shown;
 
     public MainView(AppModel model, PracticeContext context)
     {
@@ -53,6 +55,7 @@ public sealed partial class MainView : UserControl
         this.Follow(model.Settings, name => { if (name is null or nameof(AppSettings.ShowsSidebar)) ShowPane(); });
         this.Follow(model.Library, name => { if (name is null or nameof(LibraryModel.DownloadedUnits) or nameof(LibraryModel.IsStreaming)) Refresh(); });
         Unloaded += (_, _) => { if (!IsLoaded) context.Store.Changed -= OnRecordsChanged; };
+        SizeChanged += (_, args) => FitHeaders(args.NewSize.Height);
     }
 
     public LibraryContent Pack => context.Content;
@@ -93,7 +96,9 @@ public sealed partial class MainView : UserControl
 
     private void ShowSelection(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItem is not NavigationViewItem { Tag: SidebarSection section }) return;
+        // Screen readers select the settings item for a moment, then the view goes back to the section before. Its page has to stay as it is.
+        if (args.SelectedItem is not NavigationViewItem { Tag: SidebarSection section } || section == shown) return;
+        shown = section;
         Navigation.Content = section switch
         {
             SidebarSection.Mock => new MockPage(model.Navigator, context),
@@ -141,6 +146,16 @@ public sealed partial class MainView : UserControl
     }
 
     private void OnPaneChanged(NavigationView sender, object? args) => Status.Visibility = Controls.Visible(sender.IsPaneOpen);
+
+    /// <summary>In the smallest window, all sections only fit with less room above the headers.</summary>
+    private void FitHeaders(double height)
+    {
+        var margin = new Thickness(0, height < 580 ? -9 : 0, 0, 0);
+        foreach (var header in Navigation.MenuItems.OfType<NavigationViewItemHeader>())
+        {
+            if (header.Margin != margin) header.Margin = margin;
+        }
+    }
 
     /// <summary>
     /// The view limits the height of its items, but forgets to do it again when the area below them changes. After that area became smaller, the items would stand in the middle of the new room.
