@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>IELTSExpert.Core.Tests</AssemblyName>
+    <RootNamespace>IELTSExpert.Core.Tests</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <CoreFolder>$(MSBuildThisFileDirectory)../../Core/</CoreFolder>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+    <ProjectReference Include="../Bridge/Bridge.csproj" />
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <!-- A question pack with made-up content, like the one of the UI tests. -->
+  <ItemGroup>
+    <SamplePackInput Include="$(CoreFolder)ieltspack/**/*;$(CoreFolder)ielts-core/src/format/**/*;$(CoreFolder)ielts-core/src/model/**/*" />
+  </ItemGroup>
+  <Target Name="MakeSamplePack" Condition="'$(DesignTimeBuild)' != 'true'" DependsOnTargets="ResolveProjectReferences;SetSamplePack" Inputs="@(SamplePackInput)" Outputs="$(SamplePack)">
+    <Exec Command="cargo run --quiet --package ieltspack -- sample &quot;$(SamplePack)&quot;" WorkingDirectory="$(CoreFolder)" IgnoreStandardErrorWarningFormat="true" />
+  </Target>
+  <Target Name="SetSamplePack">
+    <PropertyGroup>
+      <SamplePack>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'sample.ieltspack'))</SamplePack>
+    </PropertyGroup>
+    <ItemGroup>
+      <None Include="$(SamplePack)" Link="sample.ieltspack" CopyToOutputDirectory="IfDifferent" Visible="false" />
+    </ItemGroup>
+  </Target>
+  <Target Name="AddSamplePack" DependsOnTargets="MakeSamplePack" BeforeTargets="AssignTargetPaths" />
+</Project>

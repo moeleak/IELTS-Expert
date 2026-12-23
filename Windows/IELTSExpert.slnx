@@ -9,6 +9,9 @@
   <Project Path="Bridge/Bridge.csproj">
     <Platform Project="AnyCPU" />
   </Project>
+  <Project Path="Bridge.Tests/Bridge.Tests.csproj">
+    <Platform Project="AnyCPU" />
+  </Project>
   <Project Path="Core/Core.csproj">
     <Platform Project="AnyCPU" />
   </Project>
