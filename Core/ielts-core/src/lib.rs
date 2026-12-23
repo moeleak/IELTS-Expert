@@ -6,6 +6,12 @@ uniffi::setup_scaffolding!();
 
 mod error;
 mod ffi;
+mod localization;
 
 pub use error::PackError;
 pub use ffi::{Cancellation, Num};
+pub use localization::{
+    FileSizeStyle, Language, LocalizedArgument, StringCatalog, answer_state, band_text,
+    closest_language, file_size, file_size_in, join_list, language, register_catalog, set_language,
+    translate, translate_error,
+};

@@ -409,6 +409,23 @@
         }
       }
     },
+    "the server didn’t answer in time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the server didn’t answer in time"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器没有及时响应"
+          }
+        }
+      }
+    },
     "the server returned too much data" : {
       "extractionState" : "manual",
       "localizations" : {
