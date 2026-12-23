@@ -1,6 +1,81 @@
 //! The names of subjects, question types and so on.
 
 use super::text;
+use crate::model::{ExplanationKind, QuestionKind, Subject, WritingCategory};
+
+#[uniffi::export]
+impl Subject {
+    pub fn label(&self) -> String {
+        match self {
+            Self::Listening => text!("Listening"),
+            Self::Reading => text!("Reading"),
+            Self::Writing => text!("Writing"),
+        }
+    }
+
+    /// What the exam calls a unit of this subject. English in every language.
+    pub fn part_name(&self) -> String {
+        let name = match self {
+            Self::Listening => "Part",
+            Self::Reading => "Passage",
+            Self::Writing => "Task",
+        };
+        name.into()
+    }
+
+    pub fn mock_title(&self) -> String {
+        match self {
+            Self::Listening => text!("Listening Mock Exam"),
+            Self::Reading => text!("Reading Mock Exam"),
+            Self::Writing => text!("Writing Mock Exam"),
+        }
+    }
+}
+
+#[uniffi::export]
+impl QuestionKind {
+    pub fn label(&self) -> String {
+        match self {
+            Self::Completion => text!("Completion"),
+            Self::SingleChoice => text!("Multiple Choice"),
+            Self::Judgement => text!("True/False/Not Given"),
+            Self::MultiChoice => text!("Multiple Answers"),
+            Self::Matching => text!("Matching"),
+            Self::Headings => text!("Headings"),
+            Self::Labelling => text!("Map Labelling"),
+            Self::ParagraphLocating => text!("Paragraph Matching"),
+        }
+    }
+}
+
+#[uniffi::export]
+impl WritingCategory {
+    pub fn label(&self) -> String {
+        match self {
+            Self::DataChart => text!("Chart"),
+            Self::Map => text!("Map"),
+            Self::Process => text!("Process"),
+            Self::Diagram => text!("Diagram"),
+            Self::Opinion => text!("Opinion"),
+            Self::Discussion => text!("Discussion"),
+            Self::Report => text!("Problem and Solution"),
+            Self::Mixed => text!("Mixed"),
+            Self::Comparison => text!("Comparison"),
+            Self::AdvantageDisadvantage => text!("Advantages and Disadvantages"),
+        }
+    }
+}
+
+#[uniffi::export]
+impl ExplanationKind {
+    pub fn label(&self) -> String {
+        match self {
+            Self::Analysis => text!("Explanation"),
+            Self::Quote => text!("Quote"),
+            Self::Trap => text!("Distractor"),
+        }
+    }
+}
 
 /// How the state of a question is described to assistive technologies.
 #[uniffi::export]

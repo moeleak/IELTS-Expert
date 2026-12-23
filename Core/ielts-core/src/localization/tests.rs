@@ -138,7 +138,7 @@ fn every_text_in_the_code_is_translated() {
             }
         },
     );
-    assert!(count > 15, "the texts were not found");
+    assert!(count > 50, "the texts were not found");
     assert!(problems.is_empty(), "{problems:#?}");
 }
 

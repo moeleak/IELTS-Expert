@@ -1,8 +1,9 @@
 //! The language and the catalogs belong to the whole process, so this test has one of its own.
 
-use ielts_core::{
-    Language, LocalizedArgument, PackError, answer_state, language, register_catalog, set_language,
-    translate, translate_error,
+use ielts_core::PackError;
+use ielts_core::localization::{
+    Language, LocalizedArgument, answer_state, language, register_catalog, set_language, translate,
+    translate_error,
 };
 
 const WINDOWS: &str = include_str!(concat!(
