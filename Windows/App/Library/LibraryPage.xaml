@@ -57,9 +57,6 @@
                             Visibility="Collapsed" />
                         <TextBlock Text="{ui:Localized Text='Filter'}" />
                     </StackPanel>
-                    <DropDownButton.Flyout>
-                        <MenuFlyout x:Name="FilterMenu" Placement="BottomEdgeAlignedRight" />
-                    </DropDownButton.Flyout>
                 </DropDownButton>
                 <Button
                     x:Name="StartButton"

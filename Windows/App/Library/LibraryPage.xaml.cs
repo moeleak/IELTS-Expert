@@ -7,7 +7,7 @@ using IELTSExpert.Shell;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace IELTSExpert.Library;
 
@@ -40,7 +40,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         var downloaded = new TextBlock { Text = L.T("Downloaded"), Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
         Grid.SetColumn(downloaded, Header.ColumnDefinitions.Count - 1);
         Header.Children.Add(downloaded);
-        FilterMenu.Opening += (_, _) => FillFilterMenu();
+        PrepareFilterMenu();
         List.HandleRows(row => Open((LibraryRow)row), row => Menu((LibraryRow)row));
         Refresh();
     }
@@ -136,57 +136,43 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         Update();
     }
 
-    private void FillFilterMenu()
+    /// <summary>Every opening gets a menu of its own. With other items in the same menu, WinUI ignores the first click after a submenu was used.</summary>
+    private void PrepareFilterMenu()
     {
-        FilterMenu.Items.Clear();
+        var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        menu.Opening += (_, _) => Fill(menu);
+        menu.Closed += (_, _) => PrepareFilterMenu();
+        FilterButton.Flyout = menu;
+    }
+
+    private void Fill(MenuFlyout menu)
+    {
         var albums = context.Content.Catalog.Albums.Where(album => album.Subject == section.Subject).ToList();
-        if ((section.UsesExams || section == SidebarSection.Writing) && albums.Count > 1) AddChoices(L.T("Collection"), albums.Select(album => (album.Title, (string?)album.Id)), filter.Album, album => filter with { Album = album });
+        if ((section.UsesExams || section == SidebarSection.Writing) && albums.Count > 1) AddChoices(menu, L.T("Collection"), albums.Select(album => (album.Title, (string?)album.Id)), filter.Album, album => filter with { Album = album });
         AddChoices(
+            menu,
             section.PartTitle,
             all.Select(row => row.Part).Distinct().Order().Select(part => (part == 0 ? L.T("Unspecified") : $"{section.PartTitle} {part}", (int?)part)),
             filter.Part,
             part => filter with { Part = part });
-        AddChoices(KindTitle, all.SelectMany(row => row.Kinds).Distinct().Order(Comparer<string>.Create(Core.Library.Search.Compare)).Select(kind => (kind, (string?)kind)), filter.Kind, kind => filter with { Kind = kind });
-        AddChoices(L.T("Status"), Enum.GetValues<RowStatus>().Select(status => (LibraryRow.StatusLabel(status), (RowStatus?)status)), filter.Status, status => filter with { Status = status });
-        FilterMenu.Items.Add(new MenuFlyoutSeparator());
+        AddChoices(menu, KindTitle, all.SelectMany(row => row.Kinds).Distinct().Order(Comparer<string>.Create(Core.Library.Search.Compare)).Select(kind => (kind, (string?)kind)), filter.Kind, kind => filter with { Kind = kind });
+        AddChoices(menu, L.T("Status"), Enum.GetValues<RowStatus>().Select(status => (LibraryRow.StatusLabel(status), (RowStatus?)status)), filter.Status, status => filter with { Status = status });
+        menu.Items.Add(new MenuFlyoutSeparator());
         var clear = Controls.MenuItem(L.T("Clear Filters"), () => Filter(filter.Cleared()), "clear-filters");
         clear.IsEnabled = filter.IsActive;
-#if PREVIEW
-        Trace(clear);
-#endif
-        FilterMenu.Items.Add(clear);
+        menu.Items.Add(clear);
     }
 
-#if PREVIEW
-    /// <summary>Lets the UI tests see which events a menu item gets.</summary>
-    private void Trace(MenuFlyoutItem item)
+    private void AddChoices<T>(MenuFlyout menu, string title, IEnumerable<(string Title, T Value)> choices, T chosen, Func<T, LibraryFilter> change)
     {
-        var start = Environment.TickCount64;
-        var events = "";
-        void Add(string name) => AutomationProperties.SetHelpText(Amount, events += $"{name} {Environment.TickCount64 - start}; ");
-        item.AddHandler(PointerEnteredEvent, new PointerEventHandler((_, _) => Add("entered")), true);
-        item.AddHandler(PointerExitedEvent, new PointerEventHandler((_, _) => Add("exited")), true);
-        item.AddHandler(PointerPressedEvent, new PointerEventHandler((_, args) => Add($"pressed handled={args.Handled}")), true);
-        item.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, args) => Add($"released handled={args.Handled}")), true);
-        item.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => Add("capture lost")), true);
-        item.AddHandler(PointerCanceledEvent, new PointerEventHandler((_, _) => Add("canceled")), true);
-        item.GotFocus += (_, _) => Add("focus");
-        item.LostFocus += (_, _) => Add("focus lost");
-        item.Click += (_, _) => Add("click");
-        FilterMenu.Closed += (_, _) => Add("closed");
-    }
-#endif
-
-    private void AddChoices<T>(string title, IEnumerable<(string Title, T Value)> choices, T chosen, Func<T, LibraryFilter> change)
-    {
-        var menu = new MenuFlyoutSubItem { Text = title };
+        var submenu = new MenuFlyoutSubItem { Text = title };
         foreach (var (name, value) in choices.Prepend((L.T("All"), default!)))
         {
             var item = new RadioMenuFlyoutItem { Text = name, GroupName = title, IsChecked = EqualityComparer<T>.Default.Equals(value, chosen) };
             item.Click += (_, _) => Filter(change(value));
-            menu.Items.Add(item);
+            submenu.Items.Add(item);
         }
-        FilterMenu.Items.Add(menu);
+        menu.Items.Add(submenu);
     }
 
     // MARK: Opening
