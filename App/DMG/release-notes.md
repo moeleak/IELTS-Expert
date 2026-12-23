@@ -1,15 +1,26 @@
 
 ## 下载
 
-需要 macOS 15 或更高版本，支持 Apple 芯片和 Intel。两个版本功能相同，选一个下载：
+普通版和离线版功能相同。普通版打开哪套题就下载哪套，也可以一次全部下载；离线版内置完整题库，不联网也能用。
 
 | | 普通版 | 离线版 |
 |---|---|---|
-| 文件 | `IELTS-Expert-{VERSION}.dmg` | `IELTS-Expert-Offline-{VERSION}.dmg` 和 `IELTS-Expert-Offline-{VERSION}.002.dmgpart`，**两个都要下载** |
-| 大小 | 约 4 MB | 约 2.8 GB |
-| 题库 | 打开哪套题就下载哪套，也可以一次全部下载 | 已内置，不联网也能用 |
+| macOS | `IELTS-Expert-{VERSION}.dmg`，约 4 MB | `IELTS-Expert-Offline-{VERSION}.dmg` 和 `IELTS-Expert-Offline-{VERSION}.002.dmgpart`，**两个都要下载**，共约 2.8 GB |
+| Windows | `IELTS-Expert-{VERSION}-Setup.exe`，约 100 MB | 同一个 `Setup.exe`，再加名字以 `.ieltspack.001` 和 `.ieltspack.002` 结尾的两个文件，**三个都要下载**，共约 3.4 GB |
 
-## 安装
+macOS 版需要 macOS 15 或更高版本，支持 Apple 芯片和 Intel。Windows 版需要 Windows 10 2004 或更高版本，支持 x64 和 ARM64。
+
+## 在 Windows 上安装
+
+1. 离线版的三个文件要放在同一个文件夹，不要改名。
+2. 打开 `Setup.exe`。软件没有代码签名证书，Windows 会提示“已保护你的电脑”：点“更多信息”，再点“仍要运行”。
+3. 普通版第一次启动时，选“在线题库”。
+
+如果“Windows 安全中心 → 应用和浏览器控制 → 智能应用控制”是开启的，没有签名的软件无法运行，也没有放行按钮。
+
+更新时运行新的 `Setup.exe` 即可。离线版也只需下载这一个文件，已安装的题库和做题记录都会保留。
+
+## 在 macOS 上安装
 
 1. 双击 `.dmg` 文件，把 IELTS Expert 拖入“应用程序”。离线版的两个文件要放在同一个文件夹，不要改名。
 2. 首次打开会被 macOS 拦截，因为软件没有 Apple 开发者签名：到“系统设置 → 隐私与安全性”，点“仍要打开”。
@@ -23,4 +34,4 @@
 hdiutil attach ~/Downloads/IELTS-Expert-Offline-{VERSION}.dmg
 ```
 
-离线版超过 GitHub 单个文件 2 GiB 的上限，所以分成两个文件。`SHA256SUMS.txt` 可用来核对下载的文件，不下载也不影响安装。
+离线版超过 GitHub 单个文件 2 GiB 的上限，所以分成几个文件。`SHA256SUMS.txt` 和 `SHA256SUMS-Windows.txt` 可用来核对下载的文件，不下载也不影响安装。
