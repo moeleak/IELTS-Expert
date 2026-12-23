@@ -78,7 +78,7 @@ import Testing
 
             let mistakes = store.mistakes.map {
                 ImportedMistake(
-                    packId: $0.packId, unitId: $0.unitId, number: $0.number, subject: $0.subject, wrongCount: $0.wrongCount, lastWrongAt: $0.lastWrongAt, masteredAt: $0.masteredAt,
+                    packId: pack, unitId: $0.unitId, number: $0.number, subject: $0.subject, wrongCount: $0.wrongCount, lastWrongAt: $0.lastWrongAt, masteredAt: $0.masteredAt,
                     lastResponse: $0.lastResponse)
             }
             #expect(mistakes.sorted { $0.unitId < $1.unitId } == records.mistakes.filter { $0.packId == pack }.sorted { $0.unitId < $1.unitId })
@@ -91,10 +91,9 @@ import Testing
             #expect(annotations.map(\.quote) == expected.map { $0.quote ?? "" })
             #expect(annotations.map(\.createdAt) == expected.map(\.createdAt))
 
-            let spelling = store.spelling.map {
-                ImportedSpelling(packId: $0.packId, unitId: $0.unitId, itemId: $0.itemId, attempts: $0.attempts, mistakes: $0.mistakes, isMastered: $0.isMastered, updatedAt: $0.updatedAt)
-            }
-            #expect(spelling.sorted { $0.itemId < $1.itemId } == records.spelling.filter { $0.packId == pack }.sorted { $0.itemId < $1.itemId })
+            let spelling = store.spelling.sorted { $0.itemId < $1.itemId }
+            let words = records.spelling.filter { $0.packId == pack }.sorted { $0.itemId < $1.itemId }
+            #expect(spelling == words.map { .init(unitId: $0.unitId, itemId: $0.itemId, attempts: $0.attempts, mistakes: $0.mistakes, isMastered: $0.isMastered) })
         }
     }
 

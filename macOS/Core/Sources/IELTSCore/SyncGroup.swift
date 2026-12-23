@@ -22,6 +22,7 @@ final class SyncGroup {
     }
 
     private var members: [Member] = []
+    var count: Int { members.count }
 
     func add(_ objects: (any Synced)?...) { members += objects.compactMap { $0 }.map(Member.init) }
 
