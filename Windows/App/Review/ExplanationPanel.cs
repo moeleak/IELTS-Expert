@@ -21,6 +21,7 @@ internal static class ExplanationPanel
         context.Follow(name =>
         {
             if (name is not (null or nameof(ExamSession.Current))) return;
+            var hadFocus = column.ContainsFocus();
             column.Children.Clear();
             if (context.Run.ShowsScore && context.Session.Grade is { } grade)
             {
@@ -29,7 +30,7 @@ internal static class ExplanationPanel
             }
             if (context.Session.Current is { } number && context.Session.Question(number) is { } question)
             {
-                foreach (var part in Details(context, question)) column.Children.Add(part);
+                foreach (var part in Details(context, question, takesFocus: hadFocus)) column.Children.Add(part);
             }
             else
             {
@@ -55,7 +56,8 @@ internal static class ExplanationPanel
         return column;
     }
 
-    private static IEnumerable<FrameworkElement> Details(QuestionContext context, Question question)
+    /// <param name="takesFocus">For someone who goes from question to question with the keyboard. In full screen, WinUI would choose the button that leaves the review.</param>
+    private static IEnumerable<FrameworkElement> Details(QuestionContext context, Question question, bool takesFocus)
     {
         var title = Text(context, L.T("Question %lld", question.Number));
         title.FontWeight = FontWeights.SemiBold;
@@ -65,6 +67,7 @@ internal static class ExplanationPanel
             var locate = Controls.Button(L.T("Find in Text"), () => context.Run.Locate(question), id: "locate");
             locate.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new FontIcon { Glyph = "\uE721", FontSize = 14 }, new TextBlock { Text = L.T("Find in Text") } } };
             AutomationProperties.SetName(locate, L.T("Find in Text"));
+            if (takesFocus) locate.FocusWhenLoaded();
             heading.Children.Add(locate);
         }
         yield return heading;

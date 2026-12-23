@@ -74,6 +74,9 @@ internal static class Dialogs
         return new Grid { HorizontalAlignment = HorizontalAlignment.Center, Children = { new ProgressRing { Width = 92, Height = 92, IsIndeterminate = false, Maximum = 1, Value = progress }, text } };
     }
 
+    /// <summary>A control in the template of a dialog that is open, such as the PrimaryButton.</summary>
+    public static Control? Part(this ContentDialog dialog, string name) => VisualTreeHelper.GetChildrenCount(dialog) == 0 ? null : (VisualTreeHelper.GetChild(dialog, 0) as FrameworkElement)?.FindName(name) as Control;
+
     /// <summary>A dialog covers the window, so nothing below it may react to the keyboard.</summary>
     public static bool IsOpen(XamlRoot window) => VisualTreeHelper.GetOpenPopupsForXamlRoot(window).Any(popup => popup.Child is ContentDialog);
 

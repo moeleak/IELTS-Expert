@@ -265,7 +265,7 @@ public class PracticeTests
         app.WaitUntil(() => app.Value($"blank-{group.Questions[0].Number}") == "a b");
         IsPlaying(false);
 
-        // Submitted with the keyboard, which then belongs to any other control.
+        // Submitted with the keyboard, which then belongs to any other control. Enter doesn't mean the first unanswered question.
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
         app.Find("PrimaryButton");
         Thread.Sleep(500);
@@ -298,6 +298,22 @@ public class PracticeTests
         Space(leadsToPlaying: false);
         Keyboard.Type(VirtualKeyShort.ENTER);
         IsPlaying(true);
+        Space(leadsToPlaying: false);
+
+        // From one question to the next, the focus goes to the answers by itself.
+        for (var count = 1; count < unit.Questions.Count(); count++)
+        {
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_6);
+            Thread.Sleep(300);
+            Space(leadsToPlaying: true);
+            Space(leadsToPlaying: false);
+        }
+        // The slider has no use for the key.
+        app.Find("play-pause").Focus();
+        Keyboard.Type(VirtualKeyShort.TAB);
+        Keyboard.Type(VirtualKeyShort.TAB);
+        app.WaitForFocus("audio-position");
+        Space(leadsToPlaying: true);
         Space(leadsToPlaying: false);
 
         // Someone who goes to a button with the Tab key still presses it with Space.
@@ -499,7 +515,7 @@ public class PracticeTests
         app.WaitUntilGone("note-field");
         Assert.IsFalse(app.Has("PrimaryButton"));
         // The flyout still takes clicks while it fades out.
-        Thread.Sleep(300);
+        Thread.Sleep(1000);
         var place = app.Words(ReadingOrder.Paragraph(0), Words(app, ReadingOrder.Paragraph(0), 0));
         // A click on it opens the note again.
         app.Click(place.Center());
@@ -536,21 +552,15 @@ public class PracticeTests
     public void PointerIsSteady(string appearance)
     {
         var (unit, group) = Example(QuestionKind.Judgement);
-        var trace = Path.Combine(support, "pointer.txt");
-        Environment.SetEnvironmentVariable("POINTER_TRACE", trace);
         using var app = Start(appearance);
-        Environment.SetEnvironmentVariable("POINTER_TRACE", null);
         Open(app, unit);
-        var log = new System.Text.StringBuilder();
         var failures = new List<string>();
-        // At rest, while the clock goes on.
+        // At rest, while the clock goes on. Every second it leads to a new layout, after which WinUI likes to show the arrow.
         void Rest(string name, Point place, string expected)
         {
             var first = app.CursorAt(place);
             var seen = AppDriver.Cursors(TimeSpan.FromSeconds(3.2));
-            var text = $"{name} at {place}: {first}, then {string.Join(", ", seen.Select(entry => $"{entry.Time:HH:mm:ss.fff} {entry.Name}"))}";
-            log.AppendLine(text);
-            if (first != expected || seen.Count != 1) failures.Add(text);
+            if (first != expected || seen.Count != 1) failures.Add($"{name} at {place}: {first}, then {string.Join(", ", seen.Select(entry => $"{entry.Time:HH:mm:ss.fff} {entry.Name}"))}");
         }
         var word = unit.Passage!.Paragraphs[0].Sentences[0].Text.Split(' ')[0];
         Rest("passage", app.Words(ReadingOrder.Paragraph(0), word).Center(), "IBeam");
@@ -560,10 +570,7 @@ public class PracticeTests
         // The pointer passes the mark, the letters and the room beside them.
         option.Inflate(-3, -3);
         var row = app.Sweep(option, step: 5, row: option.Height);
-        log.AppendLine(row);
         if (!row.EndsWith($": {option.Left} Arrow{Environment.NewLine}", StringComparison.Ordinal)) failures.Add($"option: {row}");
-        if (File.Exists(trace)) log.AppendLine(File.ReadAllText(trace));
-        app.Record(appearance, log.ToString());
         Assert.IsEmpty(failures, string.Join('\n', failures));
     }
 

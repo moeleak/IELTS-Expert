@@ -2,7 +2,9 @@ using IELTSExpert.Core.Settings;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Windows.Foundation;
 using Windows.System;
 using Windows.UI.Core;
 
@@ -29,20 +31,27 @@ internal static class Shortcuts
     }
 
     /// <summary>Adds the space bar.</summary>
-    /// <param name="isMeant">Whether the key is for the view and not for the control with the focus; see <see cref="NeedsSpace"/>.</param>
-    public static void AddSpace(FrameworkElement view, Func<object?, bool> isMeant, Action perform) => AddKey(view, args =>
+    /// <param name="isMeant">Whether the key is for the view and not for the control with the focus. The second value says whether that control needs the key itself: to write, to choose from a menu, or as a click after someone went to it with the keyboard.</param>
+    public static void AddSpace(FrameworkElement view, Func<object?, bool, bool> isMeant, Action perform)
     {
-        if (args.Key != VirtualKey.Space || Modifiers != VirtualKeyModifiers.None || !isMeant(FocusManager.GetFocusedElement(view.XamlRoot))) return false;
-        // Holding the key down counts once.
-        if (!args.KeyStatus.WasKeyDown) perform();
-        return true;
-    });
-
-    /// <summary>Whether the control with the focus uses the space bar itself: to write, to choose from a menu, or as a click after someone went to it with the keyboard.</summary>
-    public static bool NeedsSpace(object? focused) => focused is TextBox or MenuFlyoutItemBase or ComboBoxItem or Control { FocusState: FocusState.Keyboard };
+        // FocusState doesn't tell this. WinUI also counts a control as reached with the keyboard when it gets the focus by itself after any key was pressed, for example because the last one disappeared.
+        var isChosen = false;
+        void OnFocus(UIElement sender, GettingFocusEventArgs args) => isChosen = new[] { VirtualKey.Tab, VirtualKey.Up, VirtualKey.Down, VirtualKey.Left, VirtualKey.Right, VirtualKey.Home, VirtualKey.End }.Any(IsDown);
+        AddKey(view, args =>
+        {
+            if (args.Key != VirtualKey.Space || Modifiers != VirtualKeyModifiers.None) return false;
+            var focused = FocusManager.GetFocusedElement(view.XamlRoot);
+            var isNeeded = focused is TextBox or MenuFlyoutItemBase or ComboBoxItem || (isChosen && focused is Control { FocusState: FocusState.Keyboard } and (ButtonBase or ComboBox));
+            if (!isMeant(focused, isNeeded)) return false;
+            // Holding the key down counts once.
+            if (!args.KeyStatus.WasKeyDown) perform();
+            return true;
+        }, OnFocus);
+    }
 
     /// <summary>Looks at the keys before they reach a control.</summary>
-    private static void AddKey(FrameworkElement view, Func<KeyRoutedEventArgs, bool> perform)
+    /// <param name="onFocus">Called before any control of the window gets the focus.</param>
+    private static void AddKey(FrameworkElement view, Func<KeyRoutedEventArgs, bool> perform, TypedEventHandler<UIElement, GettingFocusEventArgs>? onFocus = null)
     {
         var handler = new KeyEventHandler((_, args) =>
         {
@@ -54,12 +63,15 @@ internal static class Shortcuts
             if (window is not null) return;
             window = view.XamlRoot.Content;
             window.AddHandler(UIElement.PreviewKeyDownEvent, handler, false);
+            if (onFocus is not null) window.GettingFocus += onFocus;
         };
         view.Unloaded += (_, _) =>
         {
             // Moving a view reports this after it is loaded again.
             if (view.IsLoaded) return;
-            window?.RemoveHandler(UIElement.PreviewKeyDownEvent, handler);
+            if (window is null) return;
+            window.RemoveHandler(UIElement.PreviewKeyDownEvent, handler);
+            if (onFocus is not null) window.GettingFocus -= onFocus;
             window = null;
         };
     }
@@ -72,11 +84,13 @@ internal static class Shortcuts
             var modifiers = VirtualKeyModifiers.None;
             foreach (var (key, modifier) in new[] { (VirtualKey.Control, VirtualKeyModifiers.Control), (VirtualKey.Menu, VirtualKeyModifiers.Menu), (VirtualKey.Shift, VirtualKeyModifiers.Shift) })
             {
-                if (InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down)) modifiers |= modifier;
+                if (IsDown(key)) modifiers |= modifier;
             }
             return modifiers;
         }
     }
+
+    private static bool IsDown(VirtualKey key) => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
 
     public static void Add(FrameworkElement view, VirtualKey key, VirtualKeyModifiers modifiers, Action perform) => Add(view, key, modifiers, () =>
     {

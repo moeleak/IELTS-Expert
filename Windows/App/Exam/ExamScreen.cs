@@ -93,7 +93,7 @@ internal sealed partial class ExamScreen : UserControl, IDisposable
         // A review has nothing to type. The sentences of the transcript are played with Enter.
         Shortcuts.AddSpace(
             this,
-            focused => session.IsReview && !IsCovered && run.ControllableAudio(Appearance) is not null && (focused is SentenceButton || !Shortcuts.NeedsSpace(focused)),
+            (focused, isNeeded) => session.IsReview && !IsCovered && run.ControllableAudio(Appearance) is not null && (focused is SentenceButton || !isNeeded),
             () => run.ControllableAudio(Appearance)?.Toggle());
         Add(VirtualKey.Left, VirtualKeyModifiers.Menu, () => run.ControllableAudio(Appearance)?.Skip(-5));
         Add(VirtualKey.Right, VirtualKeyModifiers.Menu, () => run.ControllableAudio(Appearance)?.Skip(5));
