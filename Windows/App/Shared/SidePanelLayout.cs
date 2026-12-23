@@ -72,7 +72,11 @@ internal sealed partial class SidePanelLayout : Grid, IDisposable
         return splitter;
     }
 
-    private void Remember() => settings.SidePanelWidth = panelColumn.ActualWidth;
+    private void Remember()
+    {
+        // It has no width before it was shown.
+        if (panelColumn.ActualWidth > 0) settings.SidePanelWidth = panelColumn.ActualWidth;
+    }
 
     private void Limit()
     {

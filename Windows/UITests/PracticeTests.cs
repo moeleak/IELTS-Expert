@@ -136,7 +136,9 @@ public class PracticeTests
                     app.WaitForStatus($"number-{question.Number}", "Answered");
                 }
             }
-            app.Click("submit");
+            // The shortcut also has to work inside a field.
+            if (subject == Subject.Listening) Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
+            else app.Click("submit");
             app.WaitForText("submit-progress", $"{total}/{total}");
             app.Screenshot($"{subject}-submit");
             app.Click("PrimaryButton");

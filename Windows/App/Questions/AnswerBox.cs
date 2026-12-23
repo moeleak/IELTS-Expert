@@ -1,6 +1,8 @@
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
+using Windows.UI.Core;
 
 namespace IELTSExpert.Questions;
 
@@ -31,7 +33,9 @@ public sealed partial class AnswerBox : TextBox
 
     protected override void OnKeyDown(KeyRoutedEventArgs args)
     {
-        if (args.Key == VirtualKey.Enter && !AcceptsReturn)
+        // With Ctrl, it is a shortcut of the screen.
+        var isShortcut = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+        if (args.Key == VirtualKey.Enter && !AcceptsReturn && !isShortcut)
         {
             args.Handled = true;
             if (!isComposing) Submitted?.Invoke();
