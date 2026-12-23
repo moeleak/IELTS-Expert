@@ -184,7 +184,8 @@ public class ShellTests
             app.Screenshot("smallest");
             // Every section is completely visible above the settings.
             var (listening, mistakes) = (app.Place("sidebar-listening"), app.Place("sidebar-mistakes"));
-            Assert.AreEqual(listening.Height, mistakes.Height);
+            // At 150%, the places are rounded to pixels.
+            Assert.AreEqual(listening.Height, mistakes.Height, 1);
             Assert.IsLessThanOrEqualTo(app.Place("settings").Top, mistakes.Bottom);
             app.Window.Patterns.Transform.Pattern.Resize(place.Width, place.Height);
             Keyboard.Type(VirtualKeyShort.F11);
