@@ -64,6 +64,8 @@ struct NotesPanel: View {
             }
             .frame(width: Self.width)
             .overlay(alignment: .leading) { theme[\.hairline].frame(width: 1) }
+            // Deleting the last note closes the panel. It can still be opened without notes.
+            .onChange(of: annotations.isEmpty) { if annotations.isEmpty { notes.isPresented = false } }
         }
     }
 

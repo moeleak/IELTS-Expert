@@ -407,6 +407,21 @@ final class PracticeFlowTests: XCTestCase {
         addNote(toText: 1, typing: "again")
         XCTAssertEqual(Set(notes()), ["above", "", "below", "again"])
         capture("exam-notes-order")
+
+        // Deleting the last note closes the panel, which can still be opened without notes.
+        let close = window.buttons["Close notes"].firstMatch
+        for left in (0..<4).reversed() {
+            XCTAssert(close.exists, "the panel closed with \(left + 1) notes left")
+            window.buttons["Delete"].firstMatch.click()
+            let deadline = Date().addingTimeInterval(5)
+            while notes().count > left, Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
+            XCTAssertEqual(notes().count, left)
+        }
+        XCTAssert(close.waitForNonExistence(timeout: 3), "the panel stayed open without notes")
+        element("exam-notes").click()
+        XCTAssert(close.waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssert(close.exists)
     }
 
     private func addNote(toText index: Int, typing text: String?) {
