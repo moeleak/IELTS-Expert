@@ -7,7 +7,7 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 
 use super::local_cache::{LocalCache, ledger_path, partial_path};
-use super::{HttpFetcher, HttpFetching, RemotePackSource, files};
+use super::{HttpFetching, RemotePackSource, files};
 use crate::PackError;
 use crate::ffi::blocking;
 use crate::format::PackReader;
@@ -19,33 +19,19 @@ const ACTIVE_FILE: &str = "active.json";
 /// Manages the online pack: which version to open, checking for updates, and removing old caches.
 ///
 /// Dropping a future cancels it.
-#[derive(uniffi::Object)]
-pub struct PackLibrary {
+pub(crate) struct PackLibrary {
     folder: String,
     directory: PathBuf,
     app_version: String,
     fetcher: Arc<dyn HttpFetching>,
-    pub(crate) retry_delay: Duration,
+    pub retry_delay: Duration,
     /// Held while something opens, reads or changes the active version.
     changing: Arc<Mutex<()>>,
 }
 
-#[uniffi::export]
 impl PackLibrary {
     /// `folder` is the address of the bucket, and `directory` the folder on this computer for everything that is downloaded.
-    #[uniffi::constructor]
     pub fn new(
-        folder: String,
-        directory: String,
-        app_version: String,
-        fetcher: Arc<HttpFetcher>,
-    ) -> Self {
-        Self::with_fetcher(folder, directory.into(), app_version, fetcher)
-    }
-}
-
-impl PackLibrary {
-    pub fn with_fetcher(
         folder: String,
         directory: PathBuf,
         app_version: String,

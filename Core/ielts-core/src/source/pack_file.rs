@@ -7,7 +7,7 @@ use crate::format::PackEntry;
 
 /// An open file that is read and written at given positions, so several tasks can use it at the same time. It can still be renamed and deleted, on Windows as well.
 #[derive(Debug)]
-pub struct PackFile(File);
+pub(crate) struct PackFile(File);
 
 impl PackFile {
     pub fn open(path: &Path, options: &OpenOptions) -> io::Result<Self> {

@@ -81,7 +81,7 @@ impl Fixture {
             count: AtomicUsize::new(0),
         });
         let connection = Arc::new(SlowFetcher::new(responses.clone()));
-        let packs = PackLibrary::with_fetcher(
+        let packs = PackLibrary::new(
             "https://bucket.example.com/ielts/".into(),
             "unused".into(),
             "1.9.0".into(),

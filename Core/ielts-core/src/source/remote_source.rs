@@ -35,7 +35,7 @@ impl DownloadProgress {
 }
 
 /// Reads from the bucket on demand. Downloaded entries go into a sparse file as large as the pack, which becomes a complete pack once everything is there.
-pub struct RemotePackSource {
+pub(crate) struct RemotePackSource {
     address: String,
     fetcher: Arc<dyn HttpFetching>,
     retry_delay: Duration,
@@ -69,20 +69,12 @@ impl RemotePackSource {
         })
     }
 
-    pub fn address(&self) -> &str {
-        &self.address
-    }
-
     pub fn downloaded_bytes(&self) -> u64 {
         self.cache.sum(true)
     }
 
     pub fn missing_bytes(&self) -> u64 {
         self.cache.sum(false)
-    }
-
-    pub fn is_available(&self, paths: &[impl AsRef<str>]) -> bool {
-        self.cache.has(&lock(&self.cache.present), paths)
     }
 
     /// Checks several groups of paths at once and returns the names of those fully downloaded, for the library list.
@@ -185,17 +177,6 @@ impl PackSource for RemotePackSource {
     }
 
     async fn read(&self, offset: u64, count: usize) -> Result<Vec<u8>, PackError> {
-        let end = offset.checked_add(count as u64);
-        let Some(end) = end.filter(|end| *end <= self.length()) else {
-            return Err(PackError::Corrupted("the data is truncated".into()));
-        };
-        if end > PackHeader::SIZE as u64 && offset < self.cache.header.tail_offset {
-            let total = Some(self.length());
-            let fetcher = &self.fetcher;
-            return fetcher
-                .fetch_range(&self.address, offset..end, total, &|_| {})
-                .await;
-        }
         self.on_disk(move |cache| cache.content()?.read(offset, count))
             .await
     }

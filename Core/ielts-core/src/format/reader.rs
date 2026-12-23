@@ -23,7 +23,7 @@ pub struct PackReader {
 }
 
 impl PackReader {
-    pub async fn open(source: Arc<dyn PackSource>) -> Result<Self, PackError> {
+    pub(crate) async fn open(source: Arc<dyn PackSource>) -> Result<Self, PackError> {
         let header = PackHeader::parse(&source.read(0, PackHeader::SIZE).await?)?;
         if source.length() != header.file_length {
             return Err(PackError::Corrupted(
@@ -46,11 +46,11 @@ impl PackReader {
 
     pub async fn open_file(path: impl Into<PathBuf>) -> Result<Self, PackError> {
         let path = path.into();
-        let source = blocking(move || FilePackSource::open(path)).await?;
+        let source = blocking(move || FilePackSource::open(&path)).await?;
         Self::open(Arc::new(source)).await
     }
 
-    pub fn source(&self) -> &Arc<dyn PackSource> {
+    pub(crate) fn source(&self) -> &Arc<dyn PackSource> {
         &self.source
     }
 

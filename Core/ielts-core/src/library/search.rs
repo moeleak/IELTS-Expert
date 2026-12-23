@@ -2,8 +2,6 @@
 //!
 //! This is the part of the sorting rules of Unicode that titles and names need. ICU has all of them, but it would make the library a fifth larger.
 
-use std::cmp::Ordering;
-
 use unicode_normalization::UnicodeNormalization;
 use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
@@ -13,11 +11,6 @@ use crate::localization::{Language, language};
 #[uniffi::export]
 pub fn search_matches(text: &str, query: &str) -> bool {
     folded(text).contains(&folded(query))
-}
-
-/// Test 10 comes after Test 9.
-pub fn compare(a: &str, b: &str) -> Ordering {
-    SortKey::new(a).cmp(&SortKey::new(b))
 }
 
 /// The letters, digits and signs of a text without case, accents and width.
@@ -31,7 +24,7 @@ pub fn folded(text: &str) -> String {
     result
 }
 
-/// The place of a text among others. Accents only decide between texts with the same letters, and case only between texts that are otherwise equal.
+/// The place of a text among others: Test 10 comes after Test 9. Accents only decide between texts with the same letters, and case only between texts that are otherwise equal.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SortKey {
     weights: Vec<u32>,
@@ -179,6 +172,8 @@ fn pinyin_rank(index: u32) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use std::cmp::Ordering;
+
     use serde::Deserialize;
 
     use super::*;
@@ -196,11 +191,15 @@ mod tests {
         serde_json::from_str(include_str!("../../tests/vectors/search.json")).unwrap()
     }
 
+    fn compare(a: &str, b: &str) -> Ordering {
+        SortKey::new(a).cmp(&SortKey::new(b))
+    }
+
     fn assert_sorted(expected: &[String]) {
         // Begins with another order.
         let mut sorted = expected.to_vec();
         sorted.reverse();
-        sorted.sort_by(|a, b| compare(a, b));
+        sorted.sort_by_cached_key(|text| SortKey::new(text));
         assert_eq!(sorted, expected);
     }
 

@@ -12,10 +12,13 @@ mod remote_source;
 #[cfg(test)]
 mod tests;
 
-pub use file_source::FilePackSource;
-pub use http::{HttpFetcher, HttpFetching};
-pub use pack_file::PackFile;
-pub use pack_library::PackLibrary;
-pub use pack_source::PackSource;
+pub use http::HttpFetcher;
 pub use proxy::ProxyResolver;
-pub use remote_source::{DownloadProgress, RemotePackSource};
+pub use remote_source::DownloadProgress;
+
+pub(crate) use file_source::FilePackSource;
+pub(crate) use http::HttpFetching;
+pub(crate) use pack_file::PackFile;
+pub(crate) use pack_library::PackLibrary;
+pub(crate) use pack_source::PackSource;
+pub(crate) use remote_source::RemotePackSource;

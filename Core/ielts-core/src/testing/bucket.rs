@@ -101,7 +101,7 @@ impl Bucket {
 
     /// The library with another connection to the server.
     pub fn library_with(&self, fetcher: Arc<dyn HttpFetching>) -> PackLibrary {
-        let mut library = PackLibrary::with_fetcher(
+        let mut library = PackLibrary::new(
             self.server.address(),
             self.downloads(),
             "1.0.0".into(),

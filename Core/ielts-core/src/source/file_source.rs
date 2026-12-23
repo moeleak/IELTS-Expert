@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -9,8 +9,7 @@ use crate::PackError;
 use crate::ffi::{blocking, lock};
 use crate::format::{PackEntry, PackHeader};
 
-pub struct FilePackSource {
-    path: PathBuf,
+pub(crate) struct FilePackSource {
     /// Nothing after it was closed.
     file: Mutex<Option<Arc<PackFile>>>,
     length: u64,
@@ -18,21 +17,15 @@ pub struct FilePackSource {
 
 impl FilePackSource {
     /// A file on a network drive that isn't connected takes a long time to open.
-    pub fn open(path: impl Into<PathBuf>) -> Result<Self, PackError> {
-        let path = path.into();
-        let file = PackFile::open(&path, File::options().read(true));
+    pub fn open(path: &Path) -> Result<Self, PackError> {
+        let file = PackFile::open(path, File::options().read(true));
         let file = file.and_then(|file| Ok((file.length()?, file)));
         let (length, file) =
             file.map_err(|error| PackError::Io(format!("{}: {error}", path.display())))?;
         Ok(Self {
-            path,
             file: Mutex::new(Some(file.into())),
             length,
         })
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
     }
 
     fn file(&self) -> Result<Arc<PackFile>, PackError> {

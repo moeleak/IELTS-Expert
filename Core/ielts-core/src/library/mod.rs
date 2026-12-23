@@ -19,4 +19,4 @@ pub use rows::{
     FilterAlbum, FilterChoices, FilterPart, LibraryColumn, LibraryFilter, LibraryOrder, LibraryRow,
     LibraryRows, RowStatus,
 };
-pub use search::{SortKey, compare, folded, search_matches};
+pub use search::search_matches;

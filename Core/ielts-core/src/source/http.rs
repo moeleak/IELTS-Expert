@@ -13,7 +13,7 @@ use crate::PackError;
 
 /// Reads from a web server. The tests replace it. Dropping a future ends its request.
 #[async_trait]
-pub trait HttpFetching: Send + Sync {
+pub(crate) trait HttpFetching: Send + Sync {
     /// Reads a part of a large file. If `total` is known, the file on the server must have this length. `progress` learns how much of the part has arrived.
     async fn fetch_range(
         &self,

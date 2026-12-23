@@ -173,7 +173,7 @@ impl LibraryContent {
     }
 
     /// Nothing when the whole pack is on this computer.
-    pub fn remote(&self) -> Option<&RemotePackSource> {
+    pub(crate) fn remote(&self) -> Option<&RemotePackSource> {
         self.reader.source().remote()
     }
 

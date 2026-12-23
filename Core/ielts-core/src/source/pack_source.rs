@@ -6,9 +6,10 @@ use crate::format::PackEntry;
 
 /// Where the bytes of a pack come from: a local file or the bucket.
 #[async_trait]
-pub trait PackSource: Send + Sync {
+pub(crate) trait PackSource: Send + Sync {
     fn length(&self) -> u64;
 
+    /// Reads the header or the index. They are there as soon as the source is open.
     async fn read(&self, offset: u64, count: usize) -> Result<Vec<u8>, PackError>;
 
     /// Reads an entry and checks its CRC.

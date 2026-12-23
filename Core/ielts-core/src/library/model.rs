@@ -156,7 +156,7 @@ impl LibraryModel {
         let online = configuration.pack_folder().map(|folder| {
             let downloads = configuration.downloads();
             let version = configuration.version.clone();
-            Arc::new(PackLibrary::new(folder, downloads, version, fetcher))
+            Arc::new(PackLibrary::new(folder, downloads.into(), version, fetcher))
         });
         Self::with_library(
             configuration.bundled_pack,
@@ -377,7 +377,7 @@ impl LibraryModel {
 }
 
 impl LibraryModel {
-    pub fn with_library(
+    pub(crate) fn with_library(
         bundled: Option<String>,
         online: Option<Arc<PackLibrary>>,
         preferences: Arc<dyn Preferences>,
@@ -418,7 +418,7 @@ impl LibraryModel {
         }
     }
 
-    pub fn online(&self) -> Option<&Arc<PackLibrary>> {
+    pub(crate) fn online(&self) -> Option<&Arc<PackLibrary>> {
         self.online.as_ref()
     }
 

@@ -39,6 +39,13 @@ fn remote(reader: &PackReader) -> &RemotePackSource {
     reader.source().remote().unwrap()
 }
 
+impl RemotePackSource {
+    pub(super) fn is_available(&self, paths: &[impl ToString]) -> bool {
+        let paths = paths.iter().map(ToString::to_string).collect();
+        !self.available([((), paths)]).is_empty()
+    }
+}
+
 fn is_same_as_original(bucket: &Bucket) -> bool {
     let name = "pack-1.ieltspack";
     let original = fs::read(bucket.file(name)).unwrap();

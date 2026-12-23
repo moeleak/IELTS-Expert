@@ -84,7 +84,7 @@ impl Files {
     fn offline(&self) -> Option<PackLibrary> {
         let connection = SlowFetcher::new(Bucket::fetcher());
         connection.break_down();
-        Some(PackLibrary::with_fetcher(
+        Some(PackLibrary::new(
             "https://bucket.example.com/".into(),
             self.path("Packs").into(),
             "1.0.0".into(),

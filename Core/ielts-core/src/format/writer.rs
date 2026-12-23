@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{BufWriter, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use super::{PackEntry, PackEntryKind, PackHeader, PackIndex, path};
 use crate::PackError;
@@ -37,10 +37,6 @@ impl PackWriter {
             paths: HashSet::new(),
             tail_offset: None,
         })
-    }
-
-    pub fn destination(&self) -> &Path {
-        &self.destination
     }
 
     pub fn add(&mut self, data: &[u8], path: &str, kind: PackEntryKind) -> Result<(), PackError> {
