@@ -1,41 +1,265 @@
+using System.ComponentModel;
 using IELTSExpert.Core;
+using IELTSExpert.Core.Library;
+using IELTSExpert.Core.Localization;
+using IELTSExpert.Core.Navigation;
+using IELTSExpert.Core.Settings;
+using IELTSExpert.Platform;
+using IELTSExpert.Shared;
+using IELTSExpert.Shell;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
+using Windows.System;
 
 namespace IELTSExpert;
 
+/// <summary>Shows the library or an exercise, or the way to a question pack when there is none.</summary>
 public sealed partial class MainWindow : Window
 {
-    public MainWindow()
+    private const int MinimumWidth = 900, MinimumHeight = 600, StandardWidth = 1280, StandardHeight = 820;
+
+    private readonly AppSettings settings;
+    private readonly AppModel? model;
+    private readonly CancellationTokenSource closing = new();
+
+    /// <summary>Stays behind an exercise, so that the list is as before when the user comes back.</summary>
+    private MainView? main;
+    private ActivityView? activity;
+    private bool isShowingAlert;
+
+    public MainWindow(AppModel model)
+        : this(model.Settings)
     {
+        this.model = model;
+        model.Library.PropertyChanged += OnLibraryChanged;
+        model.Navigator.PropertyChanged += OnNavigated;
+        model.WriteFailed += message =>
+        {
+            SaveFailure.Message = message;
+            SaveFailure.IsOpen = true;
+        };
+        AddShortcuts(model);
+        ShowContent();
+        Root.Loaded += StartAsync;
+    }
+
+    /// <summary>For records that can't be opened. Nothing else works then.</summary>
+    public MainWindow(AppSettings settings, string failure)
+        : this(settings)
+    {
+        SettingsButton.Visibility = Visibility.Collapsed;
+        Body.Children.Add(new MessageView("\uE783", L.T("Can’t Open Your Records"), failure));
+    }
+
+    private MainWindow(AppSettings settings)
+    {
+        this.settings = settings;
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+        this.FollowTheme(Root);
+        // Chinese characters need the right font also when they stand in an English text.
+        Root.Language = L.Culture.Name;
         AppTitleBar.Subtitle = BuildInfo.IsPreview ? $"Preview {BuildInfo.Version}" : "";
-#if PREVIEW
-        AddPage("Text", "\uE8D2", () => new Experiments.TextExperiment());
-        AddPage("Layout", "\uE8A1", () => new Experiments.LayoutExperiment());
-        AddPage("Audio", "\uE767", () => new Experiments.AudioExperiment());
-        var first = Program.Options["Page"] is { } name ? Navigation.MenuItems.OfType<NavigationViewItem>().First(item => (string)item.Content == name) : Navigation.MenuItems[0];
-        Navigation.SelectedItem = first;
-#endif
+        WindowPlacement.Restore(this, settings.WindowPlacement, StandardWidth, StandardHeight);
+        Root.Loaded += (_, _) =>
+        {
+            SetMinimumSize();
+            Root.XamlRoot.Changed += (_, _) => SetMinimumSize();
+        };
+        Closed += (_, _) =>
+        {
+            closing.Cancel();
+            if (AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen) settings.WindowPlacement = WindowPlacement.Read(this);
+            activity?.Dispose();
+        };
     }
 
-    private void AddPage(string title, string glyph, Func<UIElement> create)
+    private async void StartAsync(object sender, RoutedEventArgs args)
     {
-        var item = new NavigationViewItem { Content = title, Icon = new FontIcon { Glyph = glyph }, Tag = create };
-        AutomationProperties.SetAutomationId(item, $"page-{title}");
-        Navigation.MenuItems.Add(item);
+        Root.Loaded -= StartAsync;
+        if (model is null) return;
+        // The version of the online pack is only known once it is open.
+        await model.Library.OpenAsync();
+        if (model.Options.File is { } file) await model.OpenPackAsync(file);
+        await model.Updates.RunAutomaticChecksAsync(() => model.Library.OnlinePackVersion, closing.Token);
     }
 
-    private void TogglePane(TitleBar sender, object args) => Navigation.IsPaneOpen = !Navigation.IsPaneOpen;
-
-    private void ShowSelection(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    /// <summary>Another copy of the app was started, possibly with a question pack.</summary>
+    public void Call(string? file)
     {
-        if (args.SelectedItem is NavigationViewItem { Tag: Func<UIElement> create }) Navigation.Content = create();
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
+        Activate();
+        AppWindow.MoveInZOrderAtTop();
+        if (file is not null && model is not null) _ = model.OpenPackAsync(file);
+    }
+
+    // MARK: Contents
+
+    private void OnLibraryChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(LibraryModel.Phase)) ShowContent();
+        if (args.PropertyName == nameof(LibraryModel.Alert)) ShowAlertAsync();
+    }
+
+    private void OnNavigated(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(Navigator.Activity)) ShowContent();
+        if (args.PropertyName == nameof(Navigator.Section)) ShowSearch();
+    }
+
+    private void ShowContent()
+    {
+        if (model is null) return;
+        var library = model.Library;
+        activity?.Dispose();
+        activity = null;
+        while (Body.Children.Count > 0 && Body.Children[^1] != main) Body.Children.RemoveAt(Body.Children.Count - 1);
+        if (main is not null && main.Pack != library.Content)
+        {
+            Body.Children.Remove(main);
+            main = null;
+        }
+        if (library.Content is { } content)
+        {
+            if (main is null)
+            {
+                main = new MainView(model, model.Context(content));
+                Body.Children.Add(main);
+            }
+            main.IsInFront = model.Navigator.Activity is null;
+            if (model.Navigator.Activity is { } next) Body.Children.Add(activity = new ActivityView(model, model.Context(content), next));
+        }
+        else
+        {
+            Body.Children.Add(library.Phase switch
+            {
+                LibraryPhase.Failed failed => new PackFailure(model, failed.Message, ChoosePack),
+                LibraryPhase.Choosing => new PackChooser(model, ChoosePack),
+                _ => new OpeningView(library.UsesOnlinePack ? L.T("Connecting to question pack…") : L.T("Opening question pack…")),
+            });
+        }
+        AppTitleBar.IsPaneToggleButtonVisible = main is { IsInFront: true };
+        ShowSearch();
+        ShowTitleBar();
+    }
+
+    private void ShowSearch()
+    {
+        SearchBox.Text = "";
+        SearchBox.Visibility = Controls.Visible(main is { IsInFront: true, CanSearch: true });
+    }
+
+    private void Search(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args) => main?.Search(sender.Text);
+
+    private async void ShowAlertAsync()
+    {
+        if (isShowingAlert || model is not { Library.Alert: { } message }) return;
+        isShowingAlert = true;
+        await Dialogs.NoticeAsync(Root, L.T("Notice"), message);
+        isShowingAlert = false;
+        model.Library.Alert = null;
+    }
+
+    // MARK: Question packs
+
+    private async void ChoosePack()
+    {
+        if (model is not null) await model.ChoosePackAsync(AppWindow.Id);
+    }
+
+    private bool CanDropPack => model is { Library.CanChoosePack: true, Navigator.Activity: null };
+
+    private void AcceptPack(object sender, DragEventArgs args) =>
+        args.AcceptedOperation = CanDropPack && args.DataView.Contains(StandardDataFormats.StorageItems) ? DataPackageOperation.Copy : DataPackageOperation.None;
+
+    private async void DropPack(object sender, DragEventArgs args)
+    {
+        if (!CanDropPack || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var file = (await args.DataView.GetStorageItemsAsync()).OfType<StorageFile>().FirstOrDefault(item => item.FileType.Equals(".ieltspack", StringComparison.OrdinalIgnoreCase));
+        if (file is not null && model is not null) await model.OpenPackAsync(file.Path);
+    }
+
+    // MARK: Window
+
+    private void SetMinimumSize()
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter presenter) return;
+        // These are pixels of the screen.
+        presenter.PreferredMinimumWidth = (int)(MinimumWidth * Root.XamlRoot.RasterizationScale);
+        presenter.PreferredMinimumHeight = (int)(MinimumHeight * Root.XamlRoot.RasterizationScale);
+    }
+
+    private bool IsFullScreen => AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+
+    private void ToggleFullScreen()
+    {
+        if (IsFullScreen)
+        {
+            AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
+            SetMinimumSize();
+        }
+        else
+        {
+            settings.WindowPlacement = WindowPlacement.Read(this);
+            AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+        }
+        ShowTitleBar();
+    }
+
+    /// <summary>An exercise has the whole screen for itself.</summary>
+    private void ShowTitleBar()
+    {
+        AppTitleBar.Visibility = Controls.Visible(!IsFullScreen || activity is null);
+        FullScreenButton.Visibility = Controls.Visible(IsFullScreen);
+    }
+
+    private void LeaveFullScreen(object sender, RoutedEventArgs args) => ToggleFullScreen();
+
+    private void TogglePane(TitleBar sender, object args) => ToggleSidebar();
+
+    private void ToggleSidebar() => settings.ShowsSidebar = !settings.ShowsSidebar;
+
+    private void ShowSettings(object sender, RoutedEventArgs args)
+    {
+        if (model is not null) App.Current.ShowSettings(model);
+    }
+
+    private void AddShortcuts(AppModel model)
+    {
+        void Add(VirtualKey key, VirtualKeyModifiers modifiers, Func<bool> perform)
+        {
+            var shortcut = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
+            shortcut.Invoked += (_, args) => args.Handled = perform();
+            Root.KeyboardAccelerators.Add(shortcut);
+        }
+
+        Func<bool> Do(Action action) => () =>
+        {
+            action();
+            return true;
+        };
+        // The key with the comma.
+        Add((VirtualKey)188, VirtualKeyModifiers.Control, Do(() => App.Current.ShowSettings(model)));
+        Add(VirtualKey.F11, VirtualKeyModifiers.None, Do(ToggleFullScreen));
+        Add(VirtualKey.F, VirtualKeyModifiers.Control, () => main is { IsInFront: true, CanSearch: true } && SearchBox.Focus(FocusState.Keyboard));
+        Add(VirtualKey.S, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () =>
+        {
+            if (main is not { IsInFront: true }) return false;
+            ToggleSidebar();
+            return true;
+        });
+        Add(VirtualKey.O, VirtualKeyModifiers.Control, () =>
+        {
+            if (!CanDropPack) return false;
+            ChoosePack();
+            return true;
+        });
     }
 }

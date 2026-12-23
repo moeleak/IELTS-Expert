@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The bottom of the sidebar: the progress of downloads. -->
+<UserControl
+    x:Class="IELTSExpert.Shell.SidebarStatus"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:IELTSExpert.Shared">
+    <StackPanel Padding="16,8,12,12" Spacing="8">
+        <Grid
+            x:Name="Running"
+            ColumnSpacing="8"
+            RowSpacing="4"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock
+                VerticalAlignment="Center"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{ui:Localized Text='Download Everything'}" />
+            <Button
+                Grid.Column="1"
+                Padding="6"
+                AutomationProperties.AutomationId="pause-download"
+                AutomationProperties.Name="{ui:Localized Text='Pause'}"
+                Click="Pause"
+                Style="{StaticResource SubtleButtonStyle}"
+                ToolTipService.ToolTip="{ui:Localized Text='Pause'}">
+                <FontIcon FontSize="12" Glyph="&#xE769;" />
+            </Button>
+            <ProgressBar
+                x:Name="Progress"
+                Grid.Row="1"
+                Grid.ColumnSpan="2"
+                AutomationProperties.Name="{ui:Localized Text='Download Everything'}"
+                Maximum="1" />
+            <TextBlock
+                x:Name="Amount"
+                Grid.Row="2"
+                Grid.ColumnSpan="2"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}" />
+        </Grid>
+        <StackPanel
+            x:Name="Paused"
+            Spacing="8"
+            Visibility="Collapsed">
+            <TextBlock x:Name="Message" Style="{StaticResource CaptionTextBlockStyle}" />
+            <Button
+                AutomationProperties.AutomationId="continue-download"
+                Click="Continue"
+                Content="{ui:Localized Text='Continue'}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

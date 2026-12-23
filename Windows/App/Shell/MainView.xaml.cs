@@ -1,0 +1,131 @@
+using IELTSExpert.Core.Library;
+using IELTSExpert.Core.Localization;
+using IELTSExpert.Core.Navigation;
+using IELTSExpert.Core.Practice;
+using IELTSExpert.Core.Settings;
+using IELTSExpert.Core.Storage;
+using IELTSExpert.Library;
+using IELTSExpert.Shared;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+namespace IELTSExpert.Shell;
+
+/// <summary>A page beside the sidebar.</summary>
+internal interface IMainPage
+{
+    /// <summary>Records or downloads have changed.</summary>
+    void Refresh();
+
+    /// <summary>Gives the keyboard to the most useful control.</summary>
+    void TakeFocus();
+}
+
+public sealed partial class MainView : UserControl
+{
+    private readonly AppModel model;
+    private readonly PracticeContext context;
+    private readonly InfoBadge mistakes = new();
+    private bool isOutdated;
+
+    public MainView(AppModel model, PracticeContext context)
+    {
+        this.model = model;
+        this.context = context;
+        InitializeComponent();
+        Add(L.T("Practice"), (SidebarSection.Listening, "\uE7F6"), (SidebarSection.Reading, "\uE736"), (SidebarSection.Writing, "\uE70F"));
+        Add(L.T("Training"), (SidebarSection.Intensive, "\uE9E9"), (SidebarSection.Spelling, "\uE8AC"), (SidebarSection.Recall, "\uE82D"));
+        Add(L.T("Exam"), (SidebarSection.Mock, "\uE916"));
+        Add(L.T("Records"), (SidebarSection.History, "\uE81C"), (SidebarSection.Mistakes, "\uEA39"));
+        Item(SidebarSection.Mistakes).InfoBadge = mistakes;
+        Status.Content = new SidebarStatus(model);
+        ShowPane();
+        CountMistakes();
+        Navigation.SelectedItem = Item(model.Navigator.Section);
+
+        context.Store.Changed += OnRecordsChanged;
+        this.Follow(model.Settings, name => { if (name is null or nameof(AppSettings.ShowsSidebar)) ShowPane(); });
+        this.Follow(model.Library, name => { if (name is nameof(LibraryModel.DownloadedUnits) or nameof(LibraryModel.IsStreaming)) Refresh(); });
+        Unloaded += (_, _) => { if (!IsLoaded) context.Store.Changed -= OnRecordsChanged; };
+    }
+
+    public LibraryContent Pack => context.Content;
+
+    public bool CanSearch => Page is LibraryPage;
+
+    /// <summary>False while an exercise covers this view.</summary>
+    public bool IsInFront
+    {
+        get;
+        set
+        {
+            var isReturning = value && !field;
+            field = value;
+            Visibility = Controls.Visible(value);
+            if (!isReturning) return;
+            if (isOutdated) Refresh();
+            DispatcherQueue.TryEnqueue(() => Page?.TakeFocus());
+        }
+    }
+
+    private IMainPage? Page => Navigation.Content as IMainPage;
+
+    public void Search(string query) => (Page as LibraryPage)?.Search(query);
+
+    private void Add(string header, params ReadOnlySpan<(SidebarSection Section, string Glyph)> sections)
+    {
+        Navigation.MenuItems.Add(new NavigationViewItemHeader { Content = header });
+        foreach (var (section, glyph) in sections)
+        {
+            var item = new NavigationViewItem { Content = section.Label, Icon = new FontIcon { Glyph = glyph }, Tag = section };
+            AutomationProperties.SetAutomationId(item, section.Identifier);
+            Navigation.MenuItems.Add(item);
+        }
+    }
+
+    private NavigationViewItem Item(SidebarSection section) => Navigation.MenuItems.OfType<NavigationViewItem>().First(item => (SidebarSection)item.Tag == section);
+
+    private void ShowSelection(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (args.SelectedItem is not NavigationViewItem { Tag: SidebarSection section }) return;
+        Navigation.Content = section switch
+        {
+            SidebarSection.Mock or SidebarSection.History or SidebarSection.Mistakes => new MessageView("\uE823", section.Label, "This page follows in a later preview."),
+            _ => new LibraryPage(model, context, section),
+        };
+        model.Navigator.Section = section;
+    }
+
+    // MARK: Changes
+
+    private void OnRecordsChanged(RecordKinds kinds)
+    {
+        if (kinds.HasFlag(RecordKinds.Mistakes)) CountMistakes();
+        // Answers are saved all the time during an exercise, so the list waits until it is visible.
+        if (kinds != RecordKinds.Annotations) Refresh();
+    }
+
+    private void Refresh()
+    {
+        isOutdated = !IsInFront;
+        if (IsInFront) Page?.Refresh();
+    }
+
+    private void CountMistakes()
+    {
+        var count = context.Store.OpenMistakeCount();
+        mistakes.Value = count;
+        mistakes.Visibility = Controls.Visible(count > 0);
+    }
+
+    // MARK: Sidebar
+
+    private void ShowPane()
+    {
+        Navigation.IsPaneOpen = model.Settings.ShowsSidebar;
+        OnPaneChanged(Navigation, null);
+    }
+
+    private void OnPaneChanged(NavigationView sender, object? args) => Status.Visibility = Controls.Visible(sender.IsPaneOpen);
+}

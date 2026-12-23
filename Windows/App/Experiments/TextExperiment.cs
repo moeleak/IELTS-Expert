@@ -29,7 +29,7 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
     private ExamTheme? theme;
     private long nextId;
 
-    public TextExperiment()
+    public TextExperiment(int style)
     {
         var styles = new ComboBox { ItemsSource = new[] { "Exam, black on white", "Exam, yellow on black", "Native" } };
         AutomationProperties.SetAutomationId(styles, "experiment-style");
@@ -45,7 +45,7 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
         grid.Children.Add(log);
         grid.Children.Add(body);
         Content = grid;
-        styles.SelectedIndex = int.Parse(Program.Options["Style"] ?? "0", CultureInfo.InvariantCulture);
+        styles.SelectedIndex = style;
     }
 
     private static TextBlock Status(string id)

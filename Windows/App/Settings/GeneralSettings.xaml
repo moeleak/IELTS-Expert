@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="IELTSExpert.Settings.GeneralSettings"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:IELTSExpert.Shared">
+    <ScrollViewer>
+        <StackPanel Padding="24,16,24,24" Spacing="4">
+            <ui:SettingRow Header="{ui:Localized Text='Language'}">
+                <ComboBox
+                    x:Name="LanguageBox"
+                    MinWidth="160"
+                    AutomationProperties.AutomationId="language"
+                    SelectionChanged="ChooseLanguage" />
+            </ui:SettingRow>
+            <ui:SettingRow
+                x:Name="RestartRow"
+                Header="{ui:Localized Text='Restart the app to use this language.'}"
+                Visibility="Collapsed">
+                <Button
+                    x:Name="RestartButton"
+                    AutomationProperties.AutomationId="restart"
+                    Click="Restart"
+                    Content="{ui:Localized Text='Restart Now'}" />
+            </ui:SettingRow>
+            <ui:SettingRow Description="{ui:Localized Text='Checks at launch and every 24 hours. Never interrupts a practice and never installs anything by itself.'}" Header="{ui:Localized Text='Check for updates automatically'}">
+                <ToggleSwitch
+                    x:Name="UpdateSwitch"
+                    MinWidth="0"
+                    AutomationProperties.AutomationId="check-automatically"
+                    OffContent=""
+                    OnContent=""
+                    Toggled="ChangeUpdateChecks" />
+            </ui:SettingRow>
+            <ui:SettingRow Header="{ui:Localized Text='Version'}">
+                <TextBlock
+                    x:Name="VersionText"
+                    AutomationProperties.AutomationId="version"
+                    IsTextSelectionEnabled="True" />
+            </ui:SettingRow>
+            <ui:SettingRow Header="{ui:Localized Text='Practice Records'}">
+                <Button
+                    AutomationProperties.AutomationId="show-records"
+                    Click="ShowRecords"
+                    Content="{ui:Localized Text='Show in File Explorer'}" />
+            </ui:SettingRow>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The exercises of one section, with filters and columns that sort. -->
+<UserControl
+    x:Class="IELTSExpert.Library.LibraryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:IELTSExpert.Library"
+    xmlns:ui="using:IELTSExpert.Shared">
+    <Grid Padding="24,20,24,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock
+                x:Name="Heading"
+                AutomationProperties.HeadingLevel="Level1"
+                Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock
+                x:Name="Amount"
+                Grid.Column="1"
+                Margin="0,0,0,5"
+                VerticalAlignment="Bottom"
+                AutomationProperties.AutomationId="row-count"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <StackPanel
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="MisspelledButton"
+                    AutomationProperties.AutomationId="practise-misspelled"
+                    Click="PractiseMisspelled"
+                    Content="{ui:Localized Text='Practise Misspelled Words'}"
+                    Visibility="Collapsed" />
+                <DropDownButton
+                    x:Name="FilterButton"
+                    AutomationProperties.AutomationId="filter"
+                    AutomationProperties.Name="{ui:Localized Text='Filter'}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon
+                            x:Name="FilterIcon"
+                            FontSize="16"
+                            Glyph="&#xE71C;" />
+                        <FontIcon
+                            x:Name="ActiveFilterIcon"
+                            FontSize="16"
+                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                            Glyph="&#xE71C;"
+                            Visibility="Collapsed" />
+                        <TextBlock Text="{ui:Localized Text='Filter'}" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout x:Name="FilterMenu" Placement="BottomEdgeAlignedRight" />
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Button
+                    x:Name="StartButton"
+                    AutomationProperties.AutomationId="open-unit"
+                    AutomationProperties.Name="{ui:Localized Text='Start'}"
+                    Click="Start"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}"
+                    ToolTipService.ToolTip="{ui:Localized Text='Open the selected exercise'}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xF5B0;" />
+                        <TextBlock Text="{ui:Localized Text='Start'}" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+        <Grid
+            x:Name="Header"
+            Grid.Row="1"
+            Margin="0,16,0,0"
+            Padding="16,0,12,0"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,0,0,1" />
+        <ListView
+            x:Name="List"
+            Grid.Row="2"
+            Margin="-4,0"
+            Padding="0,4,0,16"
+            AutomationProperties.AutomationId="units"
+            ContainerContentChanging="ShowRow"
+            ContextRequested="ShowMenu"
+            DoubleTapped="OpenTapped"
+            SelectionChanged="OnSelectionChanged"
+            SelectionMode="Single">
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection />
+            </ListView.ItemContainerTransitions>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <local:LibraryRowView />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <ContentPresenter x:Name="Empty" Grid.Row="2" />
+    </Grid>
+</UserControl>

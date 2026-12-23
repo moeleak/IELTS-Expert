@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="IELTSExpert.Settings.PackSettings"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:IELTSExpert.Shared">
+    <ScrollViewer>
+        <StackPanel Padding="24,16,24,24" Spacing="4">
+            <ui:SettingRow x:Name="PackRow">
+                <TextBlock
+                    x:Name="PackVersion"
+                    AutomationProperties.AutomationId="pack-version"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    IsTextSelectionEnabled="True" />
+            </ui:SettingRow>
+            <TextBlock
+                x:Name="OfflineText"
+                Margin="4,8,0,0"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{ui:Localized Text='The offline edition always uses its built-in question pack.'}" />
+            <StackPanel
+                x:Name="Sources"
+                Margin="0,16,0,0"
+                Spacing="4">
+                <ui:SettingRow
+                    x:Name="OnlineRow"
+                    Description="{ui:Localized Text='Each exercise is downloaded when you open it. You can also download everything at once.'}"
+                    Header="{ui:Localized Text='Online Pack'}">
+                    <Grid>
+                        <TextBlock
+                            x:Name="InUseText"
+                            VerticalAlignment="Center"
+                            Text="{ui:Localized Text='In Use'}" />
+                        <Button
+                            x:Name="UseButton"
+                            AutomationProperties.AutomationId="use-online-pack"
+                            Click="UseOnlinePack"
+                            Content="{ui:Localized Text='Use'}" />
+                    </Grid>
+                </ui:SettingRow>
+                <ui:SettingRow x:Name="FileRow" Header="{ui:Localized Text='File on This Computer'}">
+                    <Button
+                        x:Name="ChooseButton"
+                        AutomationProperties.AutomationId="choose-pack"
+                        Click="ChooseFile"
+                        Content="{ui:Localized Text='Choose…'}" />
+                </ui:SettingRow>
+                <TextBlock
+                    x:Name="BusyText"
+                    Margin="4,4,0,0"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{ui:Localized Text='Finish the current practice before opening another question pack.'}" />
+            </StackPanel>
+            <StackPanel
+                x:Name="Downloads"
+                Margin="0,16,0,0"
+                Spacing="4">
+                <ui:SettingRow x:Name="DownloadRow" Header="{ui:Localized Text='Downloaded'}">
+                    <Button
+                        x:Name="DownloadButton"
+                        AutomationProperties.AutomationId="download-everything"
+                        Click="ToggleDownload" />
+                </ui:SettingRow>
+                <ProgressBar
+                    x:Name="Progress"
+                    Margin="0,4"
+                    AutomationProperties.Name="{ui:Localized Text='Download All'}"
+                    Maximum="1" />
+                <TextBlock
+                    x:Name="FailureText"
+                    Margin="4,4,0,0"
+                    AutomationProperties.AutomationId="download-failure"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    TextWrapping="Wrap" />
+                <Button
+                    x:Name="ClearButton"
+                    Margin="0,12,0,0"
+                    AutomationProperties.AutomationId="clear-downloads"
+                    Click="Clear"
+                    Content="{ui:Localized Text='Clear Downloaded Content…'}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

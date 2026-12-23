@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The first screen of the standard edition: where should the questions come from? -->
+<UserControl
+    x:Class="IELTSExpert.Shell.PackChooser"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:IELTSExpert.Shared">
+    <UserControl.Resources>
+        <Style
+            x:Key="CardStyle"
+            BasedOn="{StaticResource DefaultButtonStyle}"
+            TargetType="Button">
+            <Setter Property="Width" Value="280" />
+            <Setter Property="Padding" Value="24" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+        </Style>
+        <Style
+            x:Key="CardTextStyle"
+            BasedOn="{StaticResource BodyTextBlockStyle}"
+            TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel
+        Padding="40"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        Spacing="32">
+        <StackPanel Spacing="8">
+            <FontIcon
+                Margin="0,0,0,8"
+                FontSize="48"
+                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                Glyph="&#xE7B8;" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Style="{StaticResource TitleTextBlockStyle}"
+                Text="{ui:Localized Text='Choose a Question Pack'}" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{ui:Localized Text='You can change this later in Settings.'}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="16">
+            <Button
+                x:Name="OnlineCard"
+                AutomationProperties.AutomationId="pack-online"
+                AutomationProperties.Name="{ui:Localized Text='Online Pack'}"
+                Click="UseOnlinePack"
+                Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <FontIcon
+                        FontSize="32"
+                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                        Glyph="&#xEBD3;" />
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="{ui:Localized Text='Online Pack'}" />
+                    <TextBlock Style="{StaticResource CardTextStyle}" Text="{ui:Localized Text='Each exercise is downloaded when you open it. You can also download everything at once.'}" />
+                </StackPanel>
+            </Button>
+            <Button
+                AutomationProperties.AutomationId="pack-file"
+                AutomationProperties.Name="{ui:Localized Text='File on This Computer'}"
+                Click="ChooseFile"
+                Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <FontIcon
+                        FontSize="32"
+                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                        Glyph="&#xE8B7;" />
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                        Text="{ui:Localized Text='File on This Computer'}" />
+                    <TextBlock Style="{StaticResource CardTextStyle}" Text="{ui:Localized Text='Choose an .ieltspack file, or drag it into this window.'}" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+        <ContentPresenter x:Name="Update" HorizontalAlignment="Center" />
+    </StackPanel>
+</UserControl>
