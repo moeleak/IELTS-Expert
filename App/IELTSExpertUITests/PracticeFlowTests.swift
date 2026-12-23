@@ -174,6 +174,28 @@ final class PracticeFlowTests: XCTestCase {
         return false
     }
 
+    /// Dropping the same option twice follows the group's reuse rule and leaves the menu clickable.
+    func testNativeMatchingDrag() throws {
+        let unit = try unit(.listening) { $0.groups.contains { $0.kind == .matching && $0.questions.count >= 2 } }
+        let group = try XCTUnwrap(unit.groups.first { $0.kind == .matching && $0.questions.count >= 2 })
+        guard case .matching(let matching) = group.body else { return XCTFail("Expected a matching group") }
+        open(unit, in: "sidebar-listening")
+        let first = group.questions[0], second = group.questions[1]
+        element("number-\(first.number)").click()
+        let chip = element("chip-\(first.number)-\(first.answers[0])")
+        let center = CGVector(dx: 0.5, dy: 0.5)
+        for question in [first, second] {
+            let slot = element("slot-\(question.number)")
+            chip.coordinate(withNormalizedOffset: center).click(forDuration: 0.2, thenDragTo: slot.coordinate(withNormalizedOffset: center))
+            XCTAssertEqual(element("number-\(question.number)").value as? String, "Answered")
+        }
+        XCTAssertEqual(element("number-\(first.number)").value as? String, matching.reusable ? "Answered" : "Unanswered")
+        let slot = element("slot-\(second.number)")
+        focus(slot)
+        focus(slot.menuItems["Clear"].firstMatch)
+        XCTAssertEqual(element("number-\(second.number)").value as? String, "Unanswered")
+    }
+
     /// Opens a unit for each question kind and answers one question.
     func testEveryQuestionKindCanBeAnswered() throws {
         for kind in QuestionKind.allCases {

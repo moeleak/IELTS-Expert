@@ -1,3 +1,4 @@
+import AppKit
 import IELTSPackKit
 import SwiftUI
 
@@ -39,12 +40,59 @@ struct OptionSlot: View {
         .tint(isTargeted ? .accentColor : nil)
         .frame(maxWidth: 260, alignment: .leading)
         .fixedSize(horizontal: true, vertical: false)
-        .overlay { if session.current == number || isTargeted { RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 1.5) } }
-        .dropDestination(for: String.self) { items, _ in
-            items.first.flatMap(OptionPayload.init).map { session.place($0, at: number, in: group, reusable: matching.reusable) } ?? false
-        } isTargeted: { isTargeted = $0 }
+        .overlay {
+            if session.current == number || isTargeted { RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 1.5) }
+            OptionDropTarget(isTargeted: $isTargeted) { payload in
+                session.place(payload, at: number, in: group, reusable: matching.reusable)
+            }
+        }
         .accessibilityLabel("Question \(number)")
         .accessibilityIdentifier("slot-\(number)")
+    }
+}
+
+/// SwiftUI's drop animation leaves the dragged row over the newly filled menu.
+/// AppKit can remove the preview as soon as the option lands.
+private struct OptionDropTarget: NSViewRepresentable {
+    @Binding var isTargeted: Bool
+    let place: (OptionPayload) -> Bool
+
+    func makeNSView(context: Context) -> Target {
+        let view = Target()
+        view.registerForDraggedTypes([.string])
+        return view
+    }
+
+    func updateNSView(_ view: Target, context: Context) {
+        view.target = self
+    }
+
+    final class Target: NSView {
+        var target: OptionDropTarget?
+
+        // Leave ordinary clicks to the menu underneath.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+            guard sender.draggingSource != nil else { return [] }
+            target?.isTargeted = true
+            return .copy
+        }
+
+        override func draggingExited(_ sender: NSDraggingInfo?) {
+            target?.isTargeted = false
+        }
+
+        override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+            sender.animatesToDestination = false
+            return true
+        }
+
+        override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+            target?.isTargeted = false
+            guard let text = sender.draggingPasteboard.string(forType: .string), let payload = OptionPayload(text) else { return false }
+            return target?.place(payload) == true
+        }
     }
 }
 
@@ -75,6 +123,8 @@ struct OptionBank: View {
                 .opacity(used.contains(option.label) ? 0.4 : 1)
                 .contentShape(.rect)
                 .draggable(OptionPayload(groupID: group.id, label: option.label).encoded)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("chip-\(group.questions[0].number)-\(option.label)")
             }
             if matching.reusable { Text("Options can be used more than once").font(.caption).foregroundStyle(.secondary) }
         }
