@@ -10,7 +10,7 @@ pub trait ProxyResolver: Send + Sync {
     fn proxy(&self, url: String) -> Option<String>;
 }
 
-/// Asks the app for every new connection, also for those of redirects.
+/// Asks the app for every request, also for those of redirects.
 pub(super) fn from_app(resolver: Arc<dyn ProxyResolver>) -> reqwest::Proxy {
     reqwest::Proxy::custom(move |url| {
         let find = || resolver.proxy(url.to_string());
