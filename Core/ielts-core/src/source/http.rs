@@ -10,6 +10,7 @@ use reqwest::{Client, RequestBuilder, Response, StatusCode, Url};
 
 use super::proxy::{self, ProxyResolver};
 use crate::PackError;
+use crate::error::system_message;
 
 /// Reads from a web server. The tests replace it. Dropping a future ends its request.
 #[async_trait]
@@ -216,5 +217,5 @@ fn network_error(error: reqwest::Error) -> PackError {
     while let Some(source) = cause.source() {
         cause = source;
     }
-    PackError::Network(cause.to_string())
+    PackError::Network(system_message(cause))
 }

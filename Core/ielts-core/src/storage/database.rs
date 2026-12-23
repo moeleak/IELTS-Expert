@@ -3,6 +3,7 @@ use std::{fmt, fs, path::Path, sync::Mutex, time::Duration};
 use rusqlite::{Connection, OpenFlags, Params, Row, Transaction, TransactionBehavior};
 
 use super::RecordRevisions;
+use crate::error::system_message;
 use crate::ffi::lock;
 use crate::localization::text;
 
@@ -86,7 +87,7 @@ impl RecordDatabase {
     #[uniffi::constructor]
     pub fn new(path: String) -> Result<Self, RecordError> {
         if let Some(folder) = Path::new(&path).parent() {
-            fs::create_dir_all(folder).map_err(|error| RecordError::Io(error.to_string()))?;
+            fs::create_dir_all(folder).map_err(|error| RecordError::Io(system_message(&error)))?;
         }
         let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
             | OpenFlags::SQLITE_OPEN_CREATE

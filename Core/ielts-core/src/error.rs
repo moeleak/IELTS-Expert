@@ -84,6 +84,38 @@ impl std::error::Error for PackError {}
 
 impl From<std::io::Error> for PackError {
     fn from(error: std::io::Error) -> Self {
-        Self::Io(error.to_string())
+        Self::Io(system_message(&error))
+    }
+}
+
+/// What the system says about an error, without the number that Rust adds: "(os error 2)" tells users nothing.
+pub(crate) fn system_message(error: &dyn fmt::Display) -> String {
+    let mut text = error.to_string();
+    if let Some((message, number)) = text.rsplit_once(" (os error ")
+        && number
+            .strip_suffix(')')
+            .is_some_and(|number| number.parse::<i32>().is_ok())
+    {
+        text.truncate(message.len());
+    }
+    text
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use super::*;
+
+    #[test]
+    fn errors_of_the_system_have_no_number() {
+        let missing = std::fs::read("missing/file").unwrap_err();
+        assert!(missing.to_string().ends_with(')'));
+        let PackError::Io(message) = PackError::from(missing) else {
+            panic!("another error");
+        };
+        assert!(!message.is_empty() && !message.contains("os error"));
+        let other = io::Error::other("full (os error of a disk)");
+        assert_eq!(system_message(&other), "full (os error of a disk)");
     }
 }

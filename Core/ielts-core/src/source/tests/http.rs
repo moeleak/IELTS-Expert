@@ -1,11 +1,12 @@
 use std::fs;
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use reqwest::{StatusCode, Url};
 
 use crate::PackError;
+use crate::error::system_message;
 use crate::ffi::{call, lock};
 use crate::source::http::{HttpFetcher, HttpFetching, check_part, may_follow};
 use crate::source::proxy::ProxyResolver;
@@ -96,14 +97,14 @@ async fn a_silent_server_is_a_timeout_and_pausing_is_not() {
 #[tokio::test]
 async fn a_server_that_is_not_there_is_a_network_error() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = format!("http://{}/", listener.local_addr().unwrap());
+    let server = listener.local_addr().unwrap();
     drop(listener);
+    let address = format!("http://{server}/");
     let result = Bucket::fetcher().fetch(&address, 100).await;
     // It has the reason of the system and not only that the request failed.
-    let Err(PackError::Network(reason)) = result else {
-        panic!("{result:?}");
-    };
-    assert!(reason.contains("os error"), "{reason}");
+    let reason = TcpStream::connect(server).unwrap_err();
+    let error = PackError::Network(system_message(&reason));
+    assert_eq!(result, Err(error));
 }
 
 struct Recorder {

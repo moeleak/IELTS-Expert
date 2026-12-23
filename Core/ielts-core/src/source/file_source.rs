@@ -6,6 +6,7 @@ use async_trait::async_trait;
 
 use super::{PackFile, PackSource};
 use crate::PackError;
+use crate::error::system_message;
 use crate::ffi::{blocking, lock};
 use crate::format::{PackEntry, PackHeader};
 
@@ -20,8 +21,9 @@ impl FilePackSource {
     pub fn open(path: &Path) -> Result<Self, PackError> {
         let file = PackFile::open(path, File::options().read(true));
         let file = file.and_then(|file| Ok((file.length()?, file)));
-        let (length, file) =
-            file.map_err(|error| PackError::Io(format!("{}: {error}", path.display())))?;
+        let (length, file) = file.map_err(|error| {
+            PackError::Io(format!("{}: {}", path.display(), system_message(&error)))
+        })?;
         Ok(Self {
             file: Mutex::new(Some(file.into())),
             length,
