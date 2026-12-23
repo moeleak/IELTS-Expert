@@ -73,7 +73,52 @@ pub(crate) async fn blocking<T: Send + 'static>(
 }
 
 /// Locks a mutex even if another thread panicked while it held it. The state of an exercise is still better than none.
-#[allow(dead_code)]
 pub(crate) fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn cancelled_work_ends_at_once() {
+        let cancellation = Arc::new(Cancellation::new());
+        assert_eq!(cancellation.run(async { Ok(1) }).await, Ok(1));
+        let waiting = tokio::spawn({
+            let cancellation = cancellation.clone();
+            async move {
+                cancellation
+                    .run(std::future::pending::<Result<(), _>>())
+                    .await
+            }
+        });
+        cancellation.cancel();
+        assert_eq!(waiting.await.unwrap(), Err(PackError::Cancelled));
+        assert_eq!(
+            cancellation.run(async { Ok(1) }).await,
+            Err(PackError::Cancelled)
+        );
+    }
+
+    #[tokio::test]
+    async fn slow_work_that_panics_is_an_error() {
+        assert_eq!(blocking(|| Ok(1)).await, Ok(1));
+        let result: Result<(), _> = blocking(|| panic!("a mistake")).await;
+        assert!(matches!(result, Err(PackError::Io(_))));
+    }
+
+    #[test]
+    fn locks_work_after_a_panic() {
+        let mutex = Mutex::new(1);
+        let panics = || {
+            let _guard = lock(&mutex);
+            panic!("a mistake");
+        };
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(panics)).is_err());
+        *lock(&mutex) += 1;
+        assert_eq!(*lock(&mutex), 2);
+    }
 }
