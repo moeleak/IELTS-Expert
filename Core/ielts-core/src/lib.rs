@@ -7,12 +7,16 @@ uniffi::setup_scaffolding!();
 mod error;
 mod ffi;
 pub mod format;
+pub mod grading;
 pub mod localization;
 pub mod model;
 pub mod navigation;
+pub mod practice;
 pub mod source;
 #[cfg(test)]
 mod testing;
+pub mod text;
+pub mod update;
 
 pub use error::PackError;
 pub use ffi::{Cancellation, Num};

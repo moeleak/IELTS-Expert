@@ -17,6 +17,8 @@ serde_json = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tokio-util = "0.7"
+unicode-normalization = "0.1"
+unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
 uniffi = { workspace = true, features = ["tokio"] }
 uuid = { version = "1", features = ["v4"] }
 
