@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 
 namespace IELTSExpert.Shell;
 
@@ -55,7 +56,6 @@ public sealed partial class MainView : UserControl
         this.Follow(model.Settings, name => { if (name is null or nameof(AppSettings.ShowsSidebar)) ShowPane(); });
         this.Follow(model.Library, name => { if (name is null or nameof(LibraryModel.DownloadedUnits) or nameof(LibraryModel.IsStreaming)) Refresh(); });
         Unloaded += (_, _) => { if (!IsLoaded) context.Store.Changed -= OnRecordsChanged; };
-        SizeChanged += (_, args) => FitHeaders(args.NewSize.Height);
     }
 
     public LibraryContent Pack => context.Content;
@@ -147,14 +147,15 @@ public sealed partial class MainView : UserControl
 
     private void OnPaneChanged(NavigationView sender, object? args) => Status.Visibility = Controls.Visible(sender.IsPaneOpen);
 
-    /// <summary>In the smallest window, all sections only fit with less room above the headers.</summary>
-    private void FitHeaders(double height)
+    /// <summary>In the smallest window, all sections only fit with less room above the headers. The view has to know this before it divides the sidebar.</summary>
+    protected override Size MeasureOverride(Size availableSize)
     {
-        var margin = new Thickness(0, height < 580 ? -9 : 0, 0, 0);
+        var margin = new Thickness(0, availableSize.Height < 580 ? -9 : 0, 0, 0);
         foreach (var header in Navigation.MenuItems.OfType<NavigationViewItemHeader>())
         {
             if (header.Margin != margin) header.Margin = margin;
         }
+        return base.MeasureOverride(availableSize);
     }
 
     /// <summary>
