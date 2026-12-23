@@ -51,6 +51,7 @@ internal sealed partial class PackFile : IDisposable
     {
         try { RandomAccess.Write(handle, data, offset); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw PackException.IO(error); }
+        catch (ObjectDisposedException) { throw new OperationCanceledException(); }
     }
 
     public void Dispose() => handle.Dispose();
@@ -59,6 +60,8 @@ internal sealed partial class PackFile : IDisposable
     {
         try { return action(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { throw PackException.IO(error); }
+        // The pack was closed while something was still reading from it.
+        catch (ObjectDisposedException) { throw new OperationCanceledException(); }
     }
 
     /// <summary>Disks with another file system than NTFS don't support this. The pack still works there, but takes its full size from the start.</summary>

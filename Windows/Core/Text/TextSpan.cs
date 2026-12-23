@@ -16,4 +16,7 @@ public readonly record struct TextSpan(int Start, int Length)
         var start = Math.Max(Start, other.Start);
         return Between(start, Math.Min(End, other.End));
     }
+
+    /// <summary>The smallest range that covers both.</summary>
+    public TextSpan Union(TextSpan other) => Between(Math.Min(Start, other.Start), Math.Max(End, other.End));
 }

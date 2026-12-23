@@ -1,12 +1,52 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "another app is using the speakers or headphones" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扬声器或耳机正被其他程序占用"
+          }
+        }
+      }
+    },
+    "Can’t save your records: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存记录：%@"
+          }
+        }
+      }
+    },
     "Copy" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "复制"
+          }
+        }
+      }
+    },
+    "Follows the layout, colours and controls of the computer-delivered IELTS. Reviews use the Windows style." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "版式、配色和操作仿照雅思机考。复盘使用原生界面。"
+          }
+        }
+      }
+    },
+    "no speakers or headphones were found" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到扬声器或耳机"
           }
         }
       }
@@ -27,6 +67,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "服务器没有及时响应"
+          }
+        }
+      }
+    },
+    "They were saved by a newer version of the app. Update the app first." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录由更高版本的 App 保存，请先更新 App。"
+          }
+        }
+      }
+    },
+    "Uses standard Windows controls and follows the light or dark mode of Windows." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 Windows 标准控件，跟随系统的浅色或深色模式。"
+          }
+        }
+      }
+    },
+    "Windows" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows 原生"
           }
         }
       }

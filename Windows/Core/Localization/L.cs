@@ -38,13 +38,8 @@ public static class L
         return English;
     }
 
-    /// <summary>"A, B and C" in the interface language.</summary>
-    public static string List(IReadOnlyList<string> items)
-    {
-        if (items.Count < 2) return string.Concat(items);
-        var isChinese = Language == Chinese;
-        return string.Join(isChinese ? "、" : ", ", items.Take(items.Count - 1)) + (isChinese ? "和" : " and ") + items[^1];
-    }
+    /// <summary>"A, B, C" in the interface language.</summary>
+    public static string List(IEnumerable<string> items) => string.Join(Language == Chinese ? "、" : ", ", items);
 
     private static string Format(string format, object?[] arguments)
     {

@@ -27,10 +27,10 @@ public partial class LocalizationTests
     [TestMethod]
     public void ListsFollowTheLanguage()
     {
-        Assert.AreEqual("A, B and C", L.List(["A", "B", "C"]));
+        Assert.AreEqual("A, B, C", L.List(["A", "B", "C"]));
         Assert.AreEqual("A", L.List(["A"]));
         L.Language = L.Chinese;
-        Assert.AreEqual("A、B和C", L.List(["A", "B", "C"]));
+        Assert.AreEqual("A、B、C", L.List(["A", "B", "C"]));
     }
 
     [TestMethod]

@@ -178,10 +178,9 @@ public class RemoteTests
         fixture.Publish("1", Enumerable.Range(0, 8).Select(number => ($"media/{number}.mp3", Sample.Media(number, 5 << 20))));
         using var source = await fixture.OpenAsync();
         using var pause = new CancellationTokenSource();
-        var download = source.DownloadAllAsync(cancellation: pause.Token);
-        while (source.MissingBytes == 40 << 20) await Task.Delay(1, TestContext.CancellationToken);
-        await pause.CancelAsync();
-        await Assert.ThrowsAsync<OperationCanceledException>(() => download);
+        // Three files are downloaded at a time, so the first one is complete when a fourth one has begun.
+        await Assert.ThrowsAsync<OperationCanceledException>(() => source.DownloadAllAsync(progress => { if (progress.Received > 15 << 20) pause.Cancel(); }, pause.Token));
+        Assert.IsTrue(source.MissingBytes is > 0 and <= 35 << 20);
         await source.DownloadAllAsync(cancellation: TestContext.CancellationToken);
         Assert.AreEqual(0, source.MissingBytes);
     }

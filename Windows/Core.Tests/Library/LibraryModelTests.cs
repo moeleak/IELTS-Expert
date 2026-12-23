@@ -1,0 +1,206 @@
+using IELTSExpert.Core.Format;
+using IELTSExpert.Core.Library;
+using IELTSExpert.Core.Settings;
+using IELTSExpert.Core.Source;
+using IELTSExpert.Core.Tests.Format;
+using IELTSExpert.Core.Tests.Source;
+
+namespace IELTSExpert.Core.Tests.Library;
+
+/// <summary>Which question pack each edition opens, and what the user can change.</summary>
+[TestClass]
+public sealed class LibraryModelTests : IDisposable
+{
+    private sealed class Offline : IHttpFetcher
+    {
+        public Task<byte[]> FetchAsync(Uri address, long offset, int count, long? total, Action<int>? progress, CancellationToken cancellation) => throw PackException.Network("offline");
+        public Task<byte[]> FetchAsync(Uri address, int limit, CancellationToken cancellation) => throw PackException.Network("offline");
+    }
+
+    private readonly TemporaryDirectory directory = new();
+    private readonly HttpFetcher fetcher = new();
+
+    public void Dispose()
+    {
+        fetcher.Dispose();
+        directory.Dispose();
+    }
+
+    private AppSettings Settings => new(directory["Settings.json"]);
+    private PackLibrary Online => new(new Uri("https://bucket.example.com/"), directory["Packs"], "1.0.0", new Offline());
+
+    private string Pack(string name, string version = "1")
+    {
+        PracticeFixture.WritePack(directory[name], name, version);
+        return directory[name];
+    }
+
+    [TestMethod]
+    public async Task OfflineEditionAlwaysUsesItsOwnPack()
+    {
+        string bundled = Pack("bundled.ieltspack"), other = Pack("other.ieltspack");
+        // Chosen earlier in the standard edition, which shares the settings.
+        using (var standard = new LibraryModel(null, null, Settings)) await standard.OpenCustomPackAsync(other);
+
+        using var library = new LibraryModel(bundled, Online, Settings);
+        Assert.IsTrue(!library.CanChoosePack && library.Online is null && library.CustomPack is null);
+        await library.OpenAsync();
+        Assert.AreEqual("bundled.ieltspack", library.Content?.PackID);
+        await library.OpenCustomPackAsync(other);
+        Assert.AreEqual("bundled.ieltspack", library.Content?.PackID);
+        Assert.IsNotNull(library.Alert);
+        await library.OpenOnlinePackAsync();
+        Assert.AreEqual("bundled.ieltspack", library.Content?.PackID);
+    }
+
+    [TestMethod]
+    public async Task StandardEditionAsksFirstAndRemembersTheFile()
+    {
+        var file = Pack("mine.ieltspack");
+        using (var library = new LibraryModel(null, Online, Settings))
+        {
+            await library.OpenAsync();
+            Assert.IsInstanceOfType<LibraryPhase.Choosing>(library.Phase);
+            await library.OpenCustomPackAsync(file);
+            Assert.AreEqual("mine.ieltspack", library.Content?.PackID);
+            Assert.IsNull(library.OnlinePackVersion);
+            Assert.IsFalse(library.IsStreaming);
+        }
+        using var relaunched = new LibraryModel(null, Online, Settings);
+        await relaunched.OpenAsync();
+        Assert.AreEqual("mine.ieltspack", relaunched.Content?.PackID);
+    }
+
+    [TestMethod]
+    public async Task MissingFileIsReportedInsteadOfUsingAnotherPack()
+    {
+        var file = Pack("mine.ieltspack");
+        using var library = new LibraryModel(null, Online, Settings);
+        await library.OpenCustomPackAsync(file);
+        // The app doesn't prevent the user from moving the file, even while it is open.
+        File.Move(file, directory["elsewhere"]);
+        await library.OpenAsync();
+        Assert.IsInstanceOfType<LibraryPhase.Failed>(library.Phase);
+        Assert.Contains("mine.ieltspack", ((LibraryPhase.Failed)library.Phase).Message);
+    }
+
+    [TestMethod]
+    public async Task DamagedFileDoesNotReplaceTheOneInUse()
+    {
+        var file = Pack("mine.ieltspack");
+        await File.WriteAllTextAsync(directory["text.ieltspack"], "This is not a question pack, but it is long enough to have a header if it were one. It has more than 64 bytes.");
+        using var library = new LibraryModel(null, Online, Settings);
+        await library.OpenCustomPackAsync(file);
+        await library.OpenCustomPackAsync(directory["text.ieltspack"]);
+        Assert.Contains("text.ieltspack", library.Alert!);
+        Assert.AreEqual(("mine.ieltspack", file), (library.Content?.PackID, Settings.CustomPack));
+        Assert.HasCount(2, (await library.Content!.Reader.ExamAsync("r1")).Questions.ToList());
+    }
+
+    [TestMethod]
+    public async Task ChoosingTheOnlinePackIsRememberedAndCanBeChanged()
+    {
+        var file = Pack("mine.ieltspack");
+        using var library = new LibraryModel(null, Online, Settings);
+        await library.OpenCustomPackAsync(file);
+        await library.OpenOnlinePackAsync();
+        // There is no network, but the choice stays, so that trying again uses the online pack.
+        Assert.IsInstanceOfType<LibraryPhase.Failed>(library.Phase);
+        Assert.IsTrue(library.UsesOnlinePack && library.CustomPack is null);
+        using (var relaunched = new LibraryModel(null, Online, Settings)) Assert.IsTrue(relaunched.UsesOnlinePack);
+
+        await library.OpenCustomPackAsync(file);
+        Assert.IsFalse(library.UsesOnlinePack);
+        Assert.AreEqual("mine.ieltspack", library.Content?.PackID);
+        using (var relaunched = new LibraryModel(null, Online, Settings)) Assert.IsFalse(relaunched.UsesOnlinePack);
+    }
+
+    [TestMethod]
+    public async Task WithoutBucketOnlyFilesCanBeOpened()
+    {
+        using var library = new LibraryModel(null, null, Settings);
+        await library.OpenOnlinePackAsync();
+        await library.OpenAsync();
+        Assert.IsInstanceOfType<LibraryPhase.Choosing>(library.Phase);
+    }
+
+    // MARK: Online
+
+    private (RangeServer Server, LibraryModel Library) Serve(Func<string, long?>? freeSpace = null)
+    {
+        Directory.CreateDirectory(directory["bucket"]);
+        Publish("1");
+        var server = new RangeServer(directory["bucket"]);
+        return (server, new LibraryModel(null, new PackLibrary(server.Base, directory["Packs"], "1.0.0", fetcher), Settings, freeSpace));
+    }
+
+    private void Publish(string version)
+    {
+        var file = Path.Combine(directory["bucket"], $"pack-{version}.ieltspack");
+        PracticeFixture.WritePack(file, "online", version);
+        File.WriteAllText(
+            Path.Combine(directory["bucket"], "latest.json"),
+            $$"""{"packID":"online","version":"{{version}}","file":"pack-{{version}}.ieltspack","size":{{new FileInfo(file).Length}},"minimumAppVersion":"1.0.0"}""");
+    }
+
+    [TestMethod]
+    public async Task OnlinePackDownloadsWhatIsNeededAndThenEverything()
+    {
+        var (server, library) = Serve();
+        using var _ = server;
+        using var __ = library;
+        await library.OpenOnlinePackAsync();
+        Assert.AreEqual(("online", "1", true), (library.Content?.PackID, library.OnlinePackVersion, library.IsStreaming));
+        Assert.IsEmpty(library.DownloadedUnits);
+        var missing = library.MissingBytes;
+
+        await library.PrepareAsync(library.Content!.Paths("l1"));
+        Assert.IsTrue(library.DownloadedUnits.SetEquals(["l1"]));
+        Assert.IsTrue(library.MissingBytes > 0 && library.MissingBytes < missing);
+
+        library.StartFullDownload();
+        Assert.IsInstanceOfType<FullDownload.Running>(library.FullDownload);
+        await WaitAsync(() => library.FullDownload is not FullDownload.Running);
+        Assert.IsInstanceOfType<FullDownload.Idle>(library.FullDownload);
+        Assert.AreEqual((0L, false, 4), (library.MissingBytes, library.IsStreaming, library.DownloadedUnits.Count));
+
+        // Everything is on this computer now, so the pack opens without a network.
+        library.Dispose();
+        using var offline = new LibraryModel(null, Online, Settings);
+        await offline.OpenAsync();
+        Assert.AreEqual("online", offline.Content?.PackID);
+    }
+
+    [TestMethod]
+    public async Task NewVersionReplacesTheOldOneWhileItIsOpen()
+    {
+        var (server, library) = Serve();
+        using var _ = server;
+        using var __ = library;
+        await library.OpenOnlinePackAsync();
+        Publish("2");
+        await library.InstallAsync(await library.Online!.LatestReleaseAsync());
+        Assert.AreEqual("2", library.OnlinePackVersion);
+        Assert.IsFalse(Directory.EnumerateFiles(directory["Packs"]).Any(file => Path.GetFileName(file).Contains("pack-1", StringComparison.Ordinal)));
+
+        await library.ClearDownloadsAsync();
+        Assert.AreEqual("2", library.OnlinePackVersion);
+        Assert.IsEmpty(library.DownloadedUnits);
+    }
+
+    [TestMethod]
+    public async Task FullDownloadNeedsEnoughSpace()
+    {
+        var (server, library) = Serve(_ => 100L << 20);
+        using var _ = server;
+        using var __ = library;
+        await library.OpenOnlinePackAsync();
+        library.StartFullDownload();
+        Assert.IsTrue(library.FullDownload is FullDownload.Paused { Message: not null });
+    }
+
+    private static async Task WaitAsync(Func<bool> condition)
+    {
+        for (var attempt = 0; attempt < 500 && !condition(); attempt++) await Task.Delay(20);
+    }
+}
