@@ -4,10 +4,11 @@
 
 # IELTS Expert
 
-**macOS 上的雅思练习与模考软件**
+**macOS 和 Windows 上的雅思练习与模考软件**
 
 [![最新版本](https://img.shields.io/github/v/release/moeleak/IELTS-Expert?label=%E7%89%88%E6%9C%AC)](https://github.com/moeleak/IELTS-Expert/releases/latest)
 ![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?logo=apple)
+![Windows 10 2004+](https://img.shields.io/badge/Windows-10%202004%2B-0078D4)
 [![测试](https://github.com/moeleak/IELTS-Expert/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/moeleak/IELTS-Expert/actions/workflows/build.yml)
 
 [**下载**](https://github.com/moeleak/IELTS-Expert/releases/latest) · [更新日志](CHANGELOG.md) · [开发文档](docs/DEVELOPMENT.md)
@@ -19,7 +20,7 @@
 
 </div>
 
-听力、阅读、写作的练习、精听、错题和全真模考都在一个原生 Mac App 里。题库可以按需下载，也可以用内置完整题库的离线版：
+听力、阅读、写作的练习、精听、错题和全真模考都在一个原生 App 里。题库可以按需下载，也可以用内置完整题库的离线版：
 
 | 听力 | 阅读 | 写作 | 拼写 | 机经回忆 |
 |:---:|:---:|:---:|:---:|:---:|
@@ -29,7 +30,7 @@
 
 ### 仿照机考的做题界面
 
-布局、配色和操作方式仿照雅思机考：底部题号导航、可拖动的分栏、Note / Highlight、笔记面板、三种配色和三档文字大小。喜欢 Mac 风格的话，也可以在设置里换成 macOS 原生界面。
+布局、配色和操作方式仿照雅思机考：底部题号导航、可拖动的分栏、Note / Highlight、笔记面板、三种配色和三档文字大小。喜欢系统风格的话，也可以在设置里换成 macOS 或 Windows 原生界面。
 
 <img src="docs/images/reading-computer.png" alt="机考界面的阅读题，右侧是笔记面板">
 
@@ -66,6 +67,8 @@
 
 ## 安装
 
+### macOS
+
 需要 macOS 15 或更高版本，支持 Apple 芯片和 Intel。两个版本功能相同，在[下载页](https://github.com/moeleak/IELTS-Expert/releases/latest)选一个：
 
 | | 普通版 | 离线版 |
@@ -87,26 +90,45 @@
 
 更新时用新版本替换旧版本即可，两个版本之间也可以互相替换，做题记录会保留。App 每天检查一次新版本，可以在设置中关闭。
 
+### Windows
+
+需要 Windows 10 2004 或更高版本，支持 x64 和 ARM64。安装时不需要管理员权限。两个版本用同一个安装程序，在[下载页](https://github.com/moeleak/IELTS-Expert/releases/latest)选一个：
+
+| | 普通版 | 离线版 |
+|---|---|---|
+| 文件 | `IELTS-Expert-<版本>-Setup.exe` | 同一个 `Setup.exe`，再加 `….ieltspack.001` 和 `….ieltspack.002` |
+| 大小 | 约 100 MB | 约 3.4 GB |
+| 题库 | 打开哪套题就下载哪套，也可以一次全部下载；也能打开本机的题库文件 | 已内置，不联网也能用 |
+
+1. 下载安装程序。离线版要下载**三个**文件，放在同一个文件夹，不要改名。
+2. 打开 `Setup.exe`。软件没有代码签名证书，Windows 会提示“已保护你的电脑”：点“更多信息”，再点“仍要运行”。
+3. 普通版第一次启动时，选“在线题库”。
+
+> **智能应用控制**：如果“Windows 安全中心 → 应用和浏览器控制 → 智能应用控制”是开启的，没有签名的软件无法运行，也没有放行按钮。
+
+更新时运行新版本的 `Setup.exe`。离线版也只需下载这一个文件，已安装的题库会保留。卸载时会删除下载的题库，做题记录仍然保留。
+
 ## 快捷键
 
-| 快捷键 | 作用 |
-|---|---|
-| <kbd>⌘</kbd> <kbd>[</kbd> / <kbd>⌘</kbd> <kbd>]</kbd> | 上一题 / 下一题 |
-| <kbd>⌘</kbd> <kbd>D</kbd> | 标记当前题 |
-| <kbd>⌘</kbd> <kbd>P</kbd> | 播放 / 暂停 |
-| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>←</kbd> / <kbd>→</kbd> | 后退 / 前进 5 秒 |
-| <kbd>⌘</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | 精听：上一句 / 下一句 |
-| <kbd>⌘</kbd> <kbd>R</kbd> | 精听：重听本句 |
-| <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd> | 放大 / 缩小 / 还原文字 |
-| <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>S</kbd> | 显示 / 隐藏边栏 |
+| macOS | Windows | 作用 |
+|---|---|---|
+| <kbd>⌘</kbd> <kbd>[</kbd> / <kbd>]</kbd> | <kbd>Ctrl</kbd> <kbd>[</kbd> / <kbd>]</kbd> | 上一题 / 下一题 |
+| <kbd>⌘</kbd> <kbd>D</kbd> | <kbd>Ctrl</kbd> <kbd>D</kbd> | 标记当前题 |
+| <kbd>⌘</kbd> <kbd>P</kbd> | <kbd>Ctrl</kbd> <kbd>P</kbd> | 播放 / 暂停 |
+| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>←</kbd> / <kbd>→</kbd> | <kbd>Alt</kbd> <kbd>←</kbd> / <kbd>→</kbd> | 后退 / 前进 5 秒 |
+| <kbd>⌘</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | <kbd>Alt</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | 精听：上一句 / 下一句 |
+| <kbd>⌘</kbd> <kbd>R</kbd> | <kbd>Ctrl</kbd> <kbd>R</kbd> | 精听：重听本句 |
+| <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd> | <kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>−</kbd> / <kbd>0</kbd> | 放大 / 缩小 / 还原文字 |
+| <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>S</kbd> | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd> | 显示 / 隐藏边栏 |
+| <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>F</kbd> | <kbd>F11</kbd> | 全屏 |
 
 ## 隐私
 
-做题记录、笔记和作文只保存在这台 Mac 的 `~/Library/Application Support/IELTSExpert`，不会上传。App 只在检查更新和下载在线题库时联网。
+做题记录、笔记和作文只保存在这台电脑上，不会上传。位置在 macOS 上是 `~/Library/Application Support/IELTSExpert`，在 Windows 上是 `%LOCALAPPDATA%\IELTSExpert`。App 只在检查更新和下载在线题库时联网。
 
 ## 开发
 
-App 用 Swift 6 和 SwiftUI 编写，没有第三方依赖。题库使用自定义的单文件格式 [`.ieltspack`](Pack/FORMAT.md)，解析器和打包工具可以在 Linux 和 macOS 上运行。
+macOS 版用 Swift 6 和 SwiftUI 编写，没有第三方依赖。Windows 版用 C# 和 WinUI 3 编写，与 macOS 版共用题库格式、翻译和测试数据。题库使用自定义的单文件格式 [`.ieltspack`](Pack/FORMAT.md)，解析器和打包工具可以在 Linux 和 macOS 上运行。
 
 构建、测试和发布的方法见[开发文档](docs/DEVELOPMENT.md)，提交代码前请先看 [AGENTS.md](AGENTS.md)。
 

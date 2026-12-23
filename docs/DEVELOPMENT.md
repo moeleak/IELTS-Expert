@@ -5,7 +5,8 @@
 ```
 data/    原始题库，只读，不进仓库
 Pack/    .ieltspack 格式、解析器和打包工具（见 Pack/FORMAT.md）
-App/     macOS App
+App/     macOS App，以及两个平台共用的版本号和翻译
+Windows/ Windows App
 docs/    文档和 README 的截图
 build/   所有产物，可随时删除
 ```
@@ -18,7 +19,7 @@ build/   所有产物，可随时删除
 | 题库 | 固定使用内置题库，不能更换 | 可选择本地的 `.ieltspack` 文件，或使用在线题库：按需下载，也可一次下载全部 |
 | 题库更新 | 随 App 更新 | 在线题库在 App 内更新 |
 
-两个版本是同一份程序：App 内有题库包时按离线版运行，否则按普通版运行。在线题库的地址写在 App 里，用户不能修改；没有设置地址时，普通版只能打开本地题库包。两个版本共用做题记录，互相替换安装不会丢失。
+两个版本是同一份程序：App 内有题库包时按离线版运行，否则按普通版运行。Windows 上题库包放在程序目录里。在线题库的地址写在 App 里，用户不能修改；没有设置地址时，普通版只能打开本地题库包。两个版本共用做题记录，互相替换安装不会丢失。
 
 ## 构建
 
@@ -26,11 +27,14 @@ build/   所有产物，可随时删除
 |---|---|---|
 | `make pack` | 由 `data/` 生成题库包和 `latest.json` | Swift 6，Linux 或 Mac |
 | `make sample` | 生成自编内容的小样例包，没有 `data/` 时用于开发和测试 | Swift 6，Linux 或 Mac |
+| `make test-windows-core` | 测试 Windows 版的核心库 | .NET 10，任何系统 |
 | `make test` | 运行测试；在 Mac 上包含 App 单元测试和界面测试 | Mac 部分需要 Xcode 26 或更新版本和已登录的桌面 |
 | `make offline` | 生成离线版 DMG | Mac、Xcode、`build/` 中的题库包 |
 | `make standard` | 生成普通版 DMG | Mac、Xcode |
 | `make release-files` | 生成离线版 DMG，并分成 GitHub 能接受的大小，放在 `build/release/` | 同 `make offline` |
 | `make release` | 同上，并创建 GitHub Release 草稿 | 另需登录 `gh` |
+| `make release-files-windows` | 从 GitHub Actions 下载 Windows 安装程序，并分割题库包，放在 `build/release-windows/` | Linux、已登录的 `gh`、`build/` 中的题库包 |
+| `make release-windows` | 同上，并加到 `make release` 创建的草稿里 | 同上 |
 
 存储桶地址和 GitHub 仓库名在 `App/Config.xcconfig` 中设置，两者都会写入 App，不要在其中放任何密钥。
 
@@ -42,9 +46,25 @@ build/   所有产物，可随时删除
 
 Nix 提供 make、Python 和 gh，版本由 `flake.lock` 固定。Apple 的许可不允许由 Nix 提供 Xcode，所以 Mac 上要先从 App Store 安装 Xcode 并打开一次；环境会自动找到它，不需要运行 `xcode-select`。Linux 上还需要自行安装 Swift 6。
 
+### Windows 版
+
+```
+Windows/
+  Core/        题库、判分、下载、更新、记录和练习规则，不含界面
+  Core.Tests/  核心库的测试，在 Linux、macOS 和 Windows 上都能运行
+  App/         WinUI 3 界面
+  UITests/     界面测试
+  Installer/   安装程序和它的测试
+```
+
+- `Core` 的文件名和结构与 Swift 代码一致，改动一边时请同步另一边。判分、估分、字数、听写等规则的期望值在 `Pack/Tests/Vectors/`，由 Swift 代码生成，两边的测试读同一份文件。
+- 翻译和 Mac 版共用 `App/IELTSExpert/Resources/` 中的文件；Windows 独有的文字放在 `Windows/Core/Resources/Windows.xcstrings`。
+- 界面只能在 Windows 上编译和运行：`dotnet build Windows/App -p:Platform=x64`（或 `ARM64`）。没有 Windows 电脑时，推送后从 GitHub Actions 下载 `IELTS-Expert-Preview-x64` 或 `IELTS-Expert-Preview-arm64`，解压后运行 `IELTSExpert.exe`。
+- 预览版的数据放在单独的 `%LOCALAPPDATA%\IELTSExpert-Preview`，并接受测试用的启动参数，例如 `-PackPath sample.ieltspack -Language en`。正式版不接受这些参数。
+
 ### 测试
 
-界面测试（`make test-ui`）会控制鼠标和键盘，运行时不要使用这台 Mac。开发版和正式版的标识与数据目录不同，测试不会影响已安装的 App、做题记录和设置。
+界面测试（`make test-ui`）会控制鼠标和键盘，运行时不要使用这台 Mac。开发版和正式版的标识与数据目录不同，测试不会影响已安装的 App、做题记录和设置。Windows 的界面测试在 GitHub Actions 上运行，截图可以在那里下载。
 
 每次推送到 `main`，GitHub Actions 都会编译并运行全部测试。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。
 
@@ -52,11 +72,15 @@ Nix 提供 make、Python 和 gh，版本由 `flake.lock` 固定。Apple 的许�
 
 1. 在 `App/Config.xcconfig` 中修改 `MARKETING_VERSION`，并在 `CHANGELOG.md` 中写好同名小节，提交并推送。
 2. 题库有变化时运行 `make pack`。
-3. 在有题库包的 Mac 上运行 `make release`，它会生成离线版 DMG 并创建 Release 草稿。
-4. 在 GitHub 检查草稿，然后正式发布。用户的 App 会在 24 小时内检测到新版本。
+3. 等 GitHub Actions 的两个工作流都通过。
+4. 在有题库包的 Mac 上运行 `make release`，它会生成离线版 DMG 并创建 Release 草稿。
+5. 在有同一个题库包的 Linux 上，切换到同一个提交，运行 `make release-windows`，把 Windows 的文件加到草稿里。
+6. 在 GitHub 检查草稿，然后正式发布。用户的 App 会在 24 小时内检测到新版本。
 
-GitHub 的单个文件不能超过 2 GiB，所以离线版 DMG 由 `hdiutil segment` 分成 `.dmg` 和 `.002.dmgpart` 两个文件。macOS 26 和 27 可以直接双击打开；macOS 15 的 Finder 打不开，只能用 `hdiutil attach`。
+每个 Release 都必须同时有两个平台的文件，因为 App 只在最新的 Release 里找自己的安装包。
+
+GitHub 的单个文件不能超过 2 GiB，所以离线版 DMG 由 `hdiutil segment` 分成 `.dmg` 和 `.002.dmgpart` 两个文件。macOS 26 和 27 可以直接双击打开；macOS 15 的 Finder 打不开，只能用 `hdiutil attach`。Windows 的离线版是普通安装程序加上分成 `.001` 和 `.002` 的题库包，安装时合并成一个文件；安装程序会先核对总大小，缺一份就不安装。
 
 使用在线题库时，还要在发布前把题库包传到存储桶，**最后**上传 `latest.json`；已有文件不要覆盖。存储桶需要公开可读、支持 HTTPS 和 Range 请求；`latest.json` 建议设置 `Cache-Control: no-cache`。设置了存储桶地址后，`make release` 会同时附上普通版。
 
-App 使用 ad-hoc 签名，用户首次打开时需要在“系统设置 → 隐私与安全性”中允许，说明已放在 DMG 里。
+App 使用 ad-hoc 签名，用户首次打开时需要在“系统设置 → 隐私与安全性”中允许，说明已放在 DMG 里。Windows 安装程序没有签名，用户要在提示中点“更多信息 → 仍要运行”；开启了智能应用控制的电脑无法运行。

@@ -13,7 +13,10 @@ Rules for everyone, human or agent, who changes this repository.
   - `Localizable.xcstrings` for the app
   - `PackError.xcstrings` for error messages of the core library, looked up by their English text
   - `InfoPlist.xcstrings` for file type names
+
+  The Windows app reads the same catalogs. Texts that only it uses go to `Windows/Core/Resources/Windows.xcstrings`.
 - The computer-delivered exam style stays in English in every language. Use `Text(verbatim:)` there when the same text is translated elsewhere.
+- `Windows/Core` follows the Swift code file by file. When you change a rule on one side, change the other as well.
 
 ## Boundaries
 
@@ -24,5 +27,6 @@ Rules for everyone, human or agent, who changes this repository.
 ## Checks
 
 - `make test-pack` tests the core library on Linux or macOS.
+- `make test-windows-core` tests the core library of the Windows app on any system. The Windows app itself is built and tested by GitHub Actions.
 - `make test-app` and `make test-ui` need a Mac with Xcode. GitHub Actions runs everything on each push to `main`.
 - `nix develop` provides the tools for these commands, except Xcode.
