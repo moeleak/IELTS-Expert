@@ -377,6 +377,9 @@ final class PracticeFlowTests: XCTestCase {
             if isComputer { element("start-audio").click() }
             element("number-\(numbers[0])").click()
             assertCurrent(0, "click")
+            // The number disappears from the blank with the cursor. In the exam style it isn't part of the field, so see the screenshot.
+            if !isComputer { XCTAssertEqual((0...1).map { element("blank-\(numbers[$0])").placeholderValue ?? "" }, ["", "\(numbers[1])"]) }
+            capture("blank-\(isComputer ? "exam" : "native")")
             window.typeKey(.tab, modifierFlags: [])
             assertCurrent(1, "Tab from an empty field")
             window.typeKey(.tab, modifierFlags: .shift)

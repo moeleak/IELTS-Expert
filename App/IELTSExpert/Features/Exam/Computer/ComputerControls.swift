@@ -79,7 +79,7 @@ struct ExamMark: View {
     }
 }
 
-/// A blank. Shows the bold question number in the centre while empty.
+/// A blank. Shows the bold question number in the centre while it is empty and doesn't have the cursor.
 struct ExamBlank: View {
     @Environment(\.examTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -100,7 +100,7 @@ struct ExamBlank: View {
                 .padding(.horizontal, 8)
                 .frame(width: 140 * theme.scale, height: 24 * theme.scale)
                 .background(theme[\.background], in: .rect(cornerRadius: 3))
-                .overlay { if session.responses[number] == nil { Text("\(number)").font(theme.font(weight: .bold)).allowsHitTesting(false).accessibilityHidden(true) } }
+                .overlay { if session.responses[number] == nil, !isFocused { Text("\(number)").font(theme.font(weight: .bold)).allowsHitTesting(false).accessibilityHidden(true) } }
                 .overlay {
                     RoundedRectangle(cornerRadius: 3)
                         .strokeBorder(session.current == number ? theme[\.accent] : theme[\.control], lineWidth: session.current == number ? 2 : 1)

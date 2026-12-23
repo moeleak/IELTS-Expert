@@ -1,7 +1,7 @@
 import IELTSPackKit
 import SwiftUI
 
-/// The text field of a blank. Shows the result and the correct answer during review.
+/// The text field of a blank. Shows the question number until it gets the cursor, and the result and the correct answer during review.
 struct BlankField: View {
     @Environment(ExamSession.self) private var session
     @Environment(\.examTheme) private var theme
@@ -13,7 +13,7 @@ struct BlankField: View {
     }
 
     private var field: some View {
-        TextField("\(number)", text: Binding(get: { session.responses[number] ?? "" }, set: { session.type($0, in: number, hasCursor: isFocused) }))
+        TextField("", text: Binding(get: { session.responses[number] ?? "" }, set: { session.type($0, in: number, hasCursor: isFocused) }), prompt: isFocused ? nil : Text("\(number)"))
             .textFieldStyle(.plain)
             .multilineTextAlignment(.center)
             .autocorrectionDisabled()
