@@ -3,13 +3,15 @@
 <UserControl
     x:Class="IELTSExpert.Shell.MainView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:IELTSExpert.Shared">
     <NavigationView
         x:Name="Navigation"
         IsBackButtonVisible="Collapsed"
         IsPaneToggleButtonVisible="False"
         IsSettingsVisible="False"
         IsTitleBarAutoPaddingEnabled="False"
+        ItemInvoked="Invoke"
         OpenPaneLength="232"
         PaneClosed="OnPaneChanged"
         PaneDisplayMode="Left"
@@ -18,5 +20,17 @@
         <NavigationView.PaneFooter>
             <ContentPresenter x:Name="Status" />
         </NavigationView.PaneFooter>
+        <!-- The own item of the view is in the language of Windows and has no identifier. This one opens a window, so it is never selected. -->
+        <NavigationView.FooterMenuItems>
+            <NavigationViewItem
+                x:Name="SettingsItem"
+                AutomationProperties.AutomationId="settings"
+                Content="{ui:Localized Text='Settings'}"
+                SelectsOnInvoked="False">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE713;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+        </NavigationView.FooterMenuItems>
     </NavigationView>
 </UserControl>

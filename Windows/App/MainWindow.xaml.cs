@@ -152,6 +152,8 @@ public sealed partial class MainWindow : Window
             });
         }
         AppTitleBar.IsPaneToggleButtonVisible = main is { IsInFront: true };
+        // The sidebar has its own item for the settings.
+        SettingsButton.Visibility = Controls.Visible(main is not { IsInFront: true });
         ShowSearch();
         ShowTitleBar();
     }

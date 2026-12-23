@@ -103,6 +103,11 @@ public sealed partial class MainView : UserControl
         model.Navigator.Section = section;
     }
 
+    private void Invoke(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer == SettingsItem) App.Current.ShowSettings(model);
+    }
+
     // MARK: Changes
 
     private void OnRecordsChanged(RecordKinds kinds)
