@@ -54,12 +54,15 @@ import Testing
         output.close()
     }
 
+    /// Nothing else runs on the main actor meanwhile.
+    private func keepBusy(for seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+
     @Test func movingBackAtTheEndGoesOn() async throws {
         let received = Received()
         let output = try await makeOutput(recording(0.3), received)
         output.play()
-        // Keeps the main thread busy, so that the end is reported after the library has moved.
-        Thread.sleep(forTimeInterval: 0.6)
+        // The end is reported after the library has moved.
+        keepBusy(for: 0.6)
         #expect(output.position() == output.duration())
         output.setPosition(seconds: 0)
         #expect(output.position() < 0.2)

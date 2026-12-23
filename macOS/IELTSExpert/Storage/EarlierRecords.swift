@@ -62,7 +62,7 @@ enum EarlierRecords {
             spelling: context.fetch(FetchDescriptor<SpellingRecord>()).map(\.imported))
     }
 
-    private static func subject(_ name: String) -> IELTSCore.Subject {
+    nonisolated private static func subject(_ name: String) -> IELTSCore.Subject {
         switch name {
         case "listening": .listening
         case "writing": .writing

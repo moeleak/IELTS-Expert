@@ -137,6 +137,10 @@ import Testing
         container.mainContext.insert(IELTSExpert.SpellingRecord(packID: "pack", unitID: "s1", itemID: "s1-1"))
         try container.mainContext.save()
 
+        // TEMPORARY: keeps the file for the repository.
+        try? FileManager.default.createDirectory(atPath: "/tmp/records-fixture", withIntermediateDirectories: true)
+        for (name, data) in try contents() { try data.write(to: URL(filePath: "/tmp/records-fixture/\(name)")) }
+
         let read = try EarlierRecords.read(store)
         let first = try #require(read.attempts.first)
         #expect(first.id == attempt.id && first.subject == .listening && first.unitIds == ["l1", "l2"] && first.responses == [1: "A", 2: "two"] && first.flagged == [2])
