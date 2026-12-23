@@ -6,5 +6,6 @@
 DerivedData/
 xcuserdata/
 *.xcuserstate
+.direnv/
 .DS_Store
 __pycache__/

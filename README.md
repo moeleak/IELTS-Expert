@@ -39,6 +39,14 @@ build/   所有产物，可随时删除
 | `make standard` | 生成普通版 DMG；没有设置存储桶地址时，只能打开本地题库包 | Mac、Xcode 26 |
 | `make release` | 生成普通版 DMG，并创建 GitHub Release 草稿 | 推送版本标签时由 GitHub Actions 自动运行 |
 
+### Nix 开发环境
+
+装了 Nix（启用 flakes）的机器可以运行 `nix develop` 进入开发环境；用 direnv 的话，运行一次 `direnv allow`，之后进入目录时自动启用。
+
+Nix 提供 make、Python 和 gh，版本由 `flake.lock` 固定。Apple 的许可不允许由 Nix 提供 Xcode，所以 Mac 上要先从 App Store 安装 Xcode 并打开一次；环境会自动找到它，不需要运行 `xcode-select`。Linux 上还需要自行安装 Swift 6。
+
+界面测试（`make test-ui`）会控制鼠标和键盘，运行时不要使用这台 Mac。
+
 没有 Xcode 的 Mac 也能打包：从 GitHub Actions 下载 `IELTS-Expert-app` 并解压，再运行 `make offline APP="<路径>/IELTS Expert.app"`。
 
 每次推送到 `main`，GitHub Actions 都会编译并运行全部测试。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。

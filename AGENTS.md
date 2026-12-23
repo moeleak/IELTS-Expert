@@ -24,3 +24,4 @@ Rules for everyone, human or agent, who changes this repository.
 
 - `make test-pack` tests the core library on Linux or macOS.
 - `make test-app` and `make test-ui` need a Mac with Xcode. GitHub Actions runs everything on each push to `main`.
+- `nix develop` provides the tools for these commands, except Xcode.

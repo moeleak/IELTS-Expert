@@ -81,11 +81,12 @@ endif
 
 # The make 3.81 that ships with macOS ignores .SHELLFLAGS, so repeat the set inside the recipe.
 # $(1) output file  $(2) question pack to include, may be empty
+# /bin/cp can clone files; the cp of Nix, which may come first in PATH, can't.
 # With a Developer ID, replace "--sign -" with the certificate name, add --options runtime, then run notarytool and stapler on the DMG.
 define make_dmg
 	set -euo pipefail; stage=$$(mktemp -d build/stage.XXXXXX); trap 'rm -rf "$$stage"' EXIT; \
-	cp -Rc "$(APP)" "$$stage/"; \
-	if [[ -n "$(2)" ]]; then cp -c "$(2)" "$$stage/IELTS Expert.app/Contents/Resources/IELTS-Expert.ieltspack"; fi; \
+	/bin/cp -Rc "$(APP)" "$$stage/"; \
+	if [[ -n "$(2)" ]]; then /bin/cp -c "$(2)" "$$stage/IELTS Expert.app/Contents/Resources/IELTS-Expert.ieltspack"; fi; \
 	codesign --force --sign - "$$stage/IELTS Expert.app"; \
 	codesign --verify --deep --strict "$$stage/IELTS Expert.app"; \
 	ln -s /Applications "$$stage/Applications"; \
