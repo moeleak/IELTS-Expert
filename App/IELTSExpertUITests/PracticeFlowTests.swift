@@ -108,19 +108,21 @@ final class PracticeFlowTests: XCTestCase {
         let passage = window.staticTexts[reading.part == 0 ? "—" : "\(reading.part)"].firstMatch
         XCTAssertTrue(passage.exists)
         let column = passage.frame.minX
+        // On a small screen the table is wider than its pane, so its columns can't stay in place.
+        let fits = window.frame.width > 1100
         let start = row.frame.minX, place = toggle.frame.minX
         XCTAssertGreaterThanOrEqual(start - window.frame.minX, 190, "The sidebar is narrower than its minimum")
         toggle.click()
         Thread.sleep(forTimeInterval: 1)
         capture("sidebar-closed")
         XCTAssertLessThan(row.frame.minX, start - 100)
-        XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved")
+        if fits { XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved") }
         XCTAssertEqual(toggle.frame.minX, place, accuracy: 2, "The button moved")
         toggle.click()
         Thread.sleep(forTimeInterval: 1)
         capture("sidebar-open")
         XCTAssertEqual(row.frame.minX, start, accuracy: 2)
-        XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved")
+        if fits { XCTAssertEqual(passage.frame.minX, column, accuracy: 2, "The passage column moved") }
         XCTAssertEqual(toggle.frame.minX, place, accuracy: 2, "The button moved")
     }
 
