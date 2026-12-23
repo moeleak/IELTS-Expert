@@ -35,9 +35,9 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
 #if PREVIEW
-        if (options["Page"] is { } page)
+        if (options["Page"] is not null)
         {
-            new Experiments.ExperimentWindow(page, options).Activate();
+            new TestPages.TestWindow(options).Activate();
             return;
         }
 #endif

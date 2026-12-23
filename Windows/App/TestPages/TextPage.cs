@@ -13,15 +13,15 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
-namespace IELTSExpert.Experiments;
+namespace IELTSExpert.TestPages;
 
-/// <summary>Tries out annotatable text with blanks and gaps, long enough to notice slow layout and scrolling.</summary>
-public sealed partial class TextExperiment : UserControl, IAnnotationActions
+/// <summary>Annotatable text with blanks and gaps, long enough to notice slow layout and scrolling. The UI tests open it with <c>-Page Text -Style 1</c>; release builds don't contain it.</summary>
+public sealed partial class TextPage : UserControl, IAnnotationActions
 {
     private const int Copies = 100;
     private static readonly string[] Options = ["a printing press", "two reading rooms", "the old town hall", "a garden behind the building"];
 
-    private readonly TextBlock status = Status("experiment-status"), log = Status("experiment-log"), trace = Status("experiment-trace");
+    private readonly TextBlock status = Status("page-status"), log = Status("page-log"), trace = Status("page-trace");
     private readonly ContentControl body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, IsTabStop = false };
     private readonly Dictionary<string, List<AnnotationMark>> marks = [];
     private readonly Dictionary<string, AnnotatedText> texts = [];
@@ -30,13 +30,13 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
     private ExamTheme? theme;
     private long nextId;
 
-    public TextExperiment(int style)
+    public TextPage(int style)
     {
         var styles = new ComboBox { ItemsSource = new[] { "Exam, black on white", "Exam, yellow on black", "Native" } };
-        AutomationProperties.SetAutomationId(styles, "experiment-style");
+        AutomationProperties.SetAutomationId(styles, "page-style");
         styles.SelectionChanged += (_, _) => Build(styles.SelectedIndex);
         var scroll = new Button { Content = "Scroll through the text" };
-        AutomationProperties.SetAutomationId(scroll, "experiment-scroll");
+        AutomationProperties.SetAutomationId(scroll, "page-scroll");
         scroll.Click += async (_, _) => await MeasureScrollingAsync();
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { styles, scroll, status, trace } };
         var grid = new Grid { Padding = new Thickness(16), RowSpacing = 8, RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto }, new() } };
@@ -83,12 +83,12 @@ public sealed partial class TextExperiment : UserControl, IAnnotationActions
             column.Children.Add(text);
         }
         viewer = new ScrollViewer { Content = column, IsTabStop = false };
-        AutomationProperties.SetAutomationId(viewer, "experiment-scroller");
+        AutomationProperties.SetAutomationId(viewer, "page-scroller");
         AutomationProperties.SetName(viewer, "Text");
         var bank = new StackPanel { Spacing = 9, Padding = new Thickness(16), Width = 240 };
         foreach (var option in Options) bank.Children.Add(Chip(option, look, drag));
         var clicks = 0;
-        var clickable = new AnnotatedText(new TextContent("This text can be clicked like an option, and a part of it can be selected."), look, "option") { Annotations = this, Identifier = "experiment-option" };
+        var clickable = new AnnotatedText(new TextContent("This text can be clicked like an option, and a part of it can be selected."), look, "option") { Annotations = this, Identifier = "page-option" };
         clickable.Clicked = () => log.Text = $"clicked {++clicks}";
         texts["option"] = clickable;
         bank.Children.Add(clickable);

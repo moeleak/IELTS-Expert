@@ -37,6 +37,6 @@
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
   <ItemGroup Condition="'$(IsPreview)' != 'true'">
-    <Compile Remove="Experiments/**" />
+    <Compile Remove="TestPages/**" />
   </ItemGroup>
 </Project>

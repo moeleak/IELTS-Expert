@@ -1,6 +1,7 @@
 # Installs, changes and removes the app without showing windows, and checks the result after each step.
 param([Parameter(Mandatory)] [string] $Setup, [Parameter(Mandatory)] [string] $Pack)
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
 $work = Join-Path ([IO.Path]::GetTempPath()) "setup-test"
 $folder = Join-Path $env:LOCALAPPDATA 'Programs\IELTS Expert'
@@ -18,6 +19,20 @@ function Invoke-Setup([string] $Step, [string] $Path = $Setup, [int] $Expected =
 }
 
 function Assert([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message }; Write-Host "  ok: $Message" }
+
+# Starts the installed app and waits until a control is on the screen.
+function Assert-Shows([string] $Id, [string] $Message) {
+    $app = Start-Process $exe -PassThru
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, $Id)
+    $found = $null
+    for ($i = 0; $i -lt 60 -and -not $found -and -not $app.HasExited; $i++) {
+        Start-Sleep -Milliseconds 500
+        $app.Refresh()
+        if ($app.MainWindowHandle -ne 0) { $found = [Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle).FindFirst([Windows.Automation.TreeScope]::Descendants, $condition) }
+    }
+    if (-not $app.HasExited) { Stop-Process $app; $app.WaitForExit() }
+    Assert ($null -ne $found) $Message
+}
 
 # The parts of the offline edition, next to a copy of Setup.
 function New-Offline([string] $Folder, [int] $Parts) {
@@ -40,14 +55,11 @@ Invoke-Setup 'standard'
 Assert (Test-Path $exe) 'the app is installed'
 Assert (-not (Test-Path $installed)) 'the standard edition has no pack'
 Assert ((Get-ItemProperty 'HKCU:\Software\Classes\IELTSExpert.Pack\shell\open\command').'(default)' -eq "`"$exe`" `"%1`"") 'packs open with the app'
-$app = Start-Process $exe -PassThru
-Start-Sleep 8
-Assert (-not $app.HasExited) 'the installed app starts'
-Stop-Process $app
-$app.WaitForExit()
+Assert-Shows 'pack-file' 'the standard edition asks for a pack'
 
 Invoke-Setup 'offline' $offline
 Assert ((Get-FileHash $installed).Hash -eq (Get-FileHash $Pack).Hash) 'the parts are joined to the same pack'
+Assert-Shows 'sidebar-listening' 'the offline edition opens its pack'
 
 Invoke-Setup 'incomplete-upgrade' $incomplete -Expected 1
 Assert ((Get-FileHash $installed).Hash -eq (Get-FileHash $Pack).Hash) 'an incomplete upgrade changes nothing'
@@ -61,6 +73,7 @@ Assert (Test-Path $installed) 'updating the app alone keeps the pack'
 
 Invoke-Setup 'switch-to-online' -Options '/TASKS=removepack'
 Assert (-not (Test-Path $installed)) 'the pack can be removed'
+Assert-Shows 'pack-file' 'without the pack it is the standard edition'
 
 New-Item -ItemType Directory -Force (Join-Path $records 'Packs') | Out-Null
 Set-Content (Join-Path $records 'Packs\online.ieltspack') 'pack'
