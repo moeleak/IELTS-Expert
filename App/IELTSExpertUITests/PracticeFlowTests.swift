@@ -281,6 +281,45 @@ final class PracticeFlowTests: XCTestCase {
 
     // MARK: Exam style
 
+    /// A heading can move between passage gaps and back to its original space in the other pane.
+    func testComputerMatchingDrag() throws {
+        relaunchInComputerStyle()
+        func hasHeadings(_ group: QuestionGroup) -> Bool {
+            guard case .matching(let matching) = group.body else { return false }
+            return matching.headings && !matching.reusable && group.questions.count >= 2 && group.questions.allSatisfy { $0.paragraph != nil }
+        }
+        let unit = try unit(.reading) { $0.groups.contains(where: hasHeadings) }
+        let group = try XCTUnwrap(unit.groups.first(where: hasHeadings))
+        let first = group.questions[0], second = group.questions[1]
+        open(unit, in: "sidebar-reading")
+        let chip = element("chip-\(first.number)-\(first.answers[0])")
+        let center = CGVector(dx: 0.5, dy: 0.5)
+        // The chip disappears after the drop, so keep its position relative to the window.
+        let frame = chip.frame, bounds = window.frame
+        let bank = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX - bounds.minX, dy: frame.midY - bounds.minY))
+        let from = element("slot-\(first.number)"), to = element("slot-\(second.number)")
+        let firstMarker = element("number-\(first.number)"), secondMarker = element("number-\(second.number)")
+
+        chip.click(forDuration: 0.2, thenDragTo: from)
+        XCTAssertEqual(firstMarker.value as? String, "Answered")
+        XCTAssertFalse(chip.exists)
+        from.click(forDuration: 0.2, thenDragTo: firstMarker)
+        XCTAssertEqual(firstMarker.value as? String, "Answered", "Dropping outside the gaps keeps the answer")
+        from.click(forDuration: 0.2, thenDragTo: to)
+        XCTAssertEqual(firstMarker.value as? String, "Unanswered")
+        XCTAssertEqual(secondMarker.value as? String, "Answered")
+        to.coordinate(withNormalizedOffset: center).click(forDuration: 0.2, thenDragTo: bank)
+        XCTAssertEqual(secondMarker.value as? String, "Unanswered")
+        XCTAssertTrue(chip.exists)
+
+        chip.click()
+        from.click()
+        XCTAssertEqual(firstMarker.value as? String, "Answered")
+        from.rightClick()
+        focus(app.menuItems["Remove"].firstMatch)
+        XCTAssertEqual(firstMarker.value as? String, "Unanswered")
+    }
+
     /// Opens a unit for each question kind, answers it and takes a screenshot.
     func testComputerStyleAnswersEveryQuestionKind() throws {
         relaunchInComputerStyle()
@@ -622,8 +661,10 @@ final class PracticeFlowTests: XCTestCase {
             for y in 0..<image.pixelsHigh {
                 guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
                 let (red, green, blue) = (color.redComponent, color.greenComponent, color.blueComponent)
-                // Dark red in the exam style, light yellow in the native one.
-                if isComputerStyle ? abs(red - 0.49) < 0.12 && abs(green - 0.29) < 0.12 && abs(blue - 0.35) < 0.12 : red > 0.9 && green > 0.8 && blue < 0.8 { count += 1 }
+                // Native yellow is translucent. Its brightness depends on the light or dark background.
+                let yellow = (0...0.15).contains(red - green) && green - blue > 0.14
+                let darkRed = abs(red - 0.49) < 0.12 && abs(green - 0.29) < 0.12 && abs(blue - 0.35) < 0.12
+                if isComputerStyle ? darkRed : yellow { count += 1 }
             }
         }
         return count > 100
