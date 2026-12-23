@@ -1325,6 +1325,16 @@
         }
       }
     },
+    "Hide Sidebar" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏边栏"
+          }
+        }
+      }
+    },
     "Highlight" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2521,6 +2531,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示或隐藏解析"
+          }
+        }
+      }
+    },
+    "Show Sidebar" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示边栏"
           }
         }
       }

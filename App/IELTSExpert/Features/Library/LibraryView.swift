@@ -10,6 +10,7 @@ struct LibraryView: View {
     @Query private var spellings: [SpellingRecord]
     @State private var filter = LibraryFilter()
     @State private var selection: String?
+    @State private var sizing = SidebarTableSizing()
     @State private var sortOrder = [KeyPathComparator(\LibraryRow.part), KeyPathComparator(\LibraryRow.title)]
 
     let section: SidebarSection
@@ -19,6 +20,7 @@ struct LibraryView: View {
         let all = rows
         let shown = all.filter(filter.includes).sorted(using: sortOrder)
         table(shown)
+            .slidesWithSidebar(sizing)
             .overlay {
                 if shown.isEmpty {
                     if filter.isActive {
@@ -43,6 +45,7 @@ struct LibraryView: View {
                     if !row.titleZh.isEmpty { Text(row.titleZh).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 .padding(.vertical, 3)
+                .background { sizing.anchor }
                 .accessibilityIdentifier("unit-\(row.id)")
             }
             .width(min: 220, ideal: 340)

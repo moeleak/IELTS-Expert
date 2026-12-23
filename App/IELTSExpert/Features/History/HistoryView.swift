@@ -23,6 +23,7 @@ struct HistoryView: View {
     @Query private var attempts: [Attempt]
     @Query private var essays: [Essay]
     @State private var selection: RowID?
+    @State private var sizing = SidebarTableSizing()
     @State private var openedEssay: Essay?
     @State private var pendingDeletion: RowID?
     let content: LibraryContent
@@ -31,7 +32,7 @@ struct HistoryView: View {
         let rows = rows
         Table(rows, selection: $selection) {
             TableColumn("Date") { Text($0.date.formatted(date: .abbreviated, time: .shortened)).monospacedDigit() }.width(min: 120, ideal: 150)
-            TableColumn("Exercise") { Text($0.title).lineLimit(1) }.width(min: 200, ideal: 320)
+            TableColumn("Exercise") { Text($0.title).lineLimit(1).background { sizing.anchor } }.width(min: 200, ideal: 320)
             TableColumn("Type") { Text($0.kind).foregroundStyle(.secondary) }.width(min: 70, ideal: 90)
             TableColumn("Score") { Text($0.result).monospacedDigit() }.width(min: 70, ideal: 90)
             TableColumn("Band") { Text($0.band).monospacedDigit() }.width(min: 50, ideal: 60)
@@ -46,6 +47,7 @@ struct HistoryView: View {
         } primaryAction: { ids in
             if let id = ids.first { open(id) }
         }
+        .slidesWithSidebar(sizing)
         .overlay {
             if rows.isEmpty { ContentUnavailableView("No Records Yet", systemImage: "clock.arrow.circlepath", description: Text("Practices and mock exams appear here once you start them.")) }
         }

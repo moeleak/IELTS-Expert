@@ -16,6 +16,7 @@ struct AppCommands: Commands {
     @AppStorage(ExamTextSize.key) private var examTextSize = ExamTextSize.regular
 
     var body: some Commands {
+        SidebarCommands()
         CommandGroup(after: .appInfo) {
             Button("Check for Updates…") { Task { await UpdateAlert.check(updates, installedPack: library.onlinePackVersion) } }
                 .disabled(updates.isChecking || navigator.activity != nil)

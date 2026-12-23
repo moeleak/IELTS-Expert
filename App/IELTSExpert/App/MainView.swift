@@ -9,18 +9,21 @@ struct MainView: View {
 
     var body: some View {
         @Bindable var navigator = navigator
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $navigator.columns) {
             List(selection: $navigator.section) {
                 Section("Practice") { rows([.listening, .reading, .writing]) }
                 Section("Training") { rows([.intensive, .spelling, .recall]) }
                 Section("Exam") { rows([.mock]) }
                 Section("Records") { rows([.history, .mistakes]) }
             }
-            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 280)
             .safeAreaInset(edge: .bottom) { SidebarStatus() }
+            .toolbar(removing: .sidebarToggle)
+            // Has to come last, because removing the button drops the widths that were set before it.
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 280)
         } detail: {
             detail.navigationTitle((navigator.section ?? .listening).label)
         }
+        .background { SidebarButton(columns: $navigator.columns) }
     }
 
     private func rows(_ sections: [SidebarSection]) -> some View {

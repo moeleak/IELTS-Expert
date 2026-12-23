@@ -1,6 +1,5 @@
-import Foundation
 import IELTSPackKit
-import Observation
+import SwiftUI
 
 nonisolated enum SidebarSection: String, Hashable, CaseIterable {
     case listening, reading, writing
@@ -56,6 +55,8 @@ nonisolated enum Activity: Hashable {
 @Observable
 final class Navigator {
     var section: SidebarSection? = .listening
+    /// Kept here, because the main view is created again after each exercise.
+    var columns = NavigationSplitViewVisibility.all
     private(set) var activity: Activity?
 
     func open(_ activity: Activity) { self.activity = activity }
