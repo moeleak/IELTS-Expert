@@ -24,6 +24,7 @@ public sealed class AppDriver : IDisposable
     private readonly UIA3Automation automation = new();
     private readonly Application app;
     private readonly TestContext context;
+    private readonly Process process;
 
     public AppDriver(TestContext context, params string[] options)
         : this(context, Application.Launch(Start(options)))
@@ -36,6 +37,10 @@ public sealed class AppDriver : IDisposable
         this.app = app;
         Window = app.GetMainWindow(automation, Patience) ?? throw new TimeoutException("The window didn't open");
         Window.Focus();
+        // The object that started the app doesn't report how it ended.
+        process = Process.GetProcessById(app.ProcessId);
+        // Windows only reports the code to those who asked for access before the end.
+        _ = process.SafeHandle;
     }
 
     public Window Window { get; }
@@ -57,7 +62,7 @@ public sealed class AppDriver : IDisposable
     {
         Window.Close();
         Wait(() => app.HasExited ? "ended" : null, () => "The app didn't end", mayEnd: true);
-        Assert.AreEqual(0, app.ExitCode);
+        Assert.AreEqual(0, process.ExitCode);
     }
 
     /// <summary>Waits until the app has started itself again.</summary>
@@ -77,6 +82,7 @@ public sealed class AppDriver : IDisposable
         }
         if (!app.HasExited) app.Kill();
         app.Dispose();
+        process.Dispose();
         automation.Dispose();
     }
 
@@ -133,7 +139,7 @@ public sealed class AppDriver : IDisposable
         var watch = Stopwatch.StartNew();
         while (true)
         {
-            if (!mayEnd && app.HasExited) throw new InvalidOperationException($"The app ended with code {app.ExitCode:X8}");
+            if (!mayEnd && app.HasExited) throw new InvalidOperationException($"The app ended with code {process.ExitCode:X8}");
             if (find() is { } result) return result;
             if (watch.Elapsed > Patience) throw new TimeoutException(message());
             Thread.Sleep(50);
@@ -150,6 +156,8 @@ public sealed class AppDriver : IDisposable
     public void Click(Point point)
     {
         Mouse.MoveTo(point);
+        // A menu misses a click in the same moment as the pointer arrives. No hand is that fast.
+        Thread.Sleep(50);
         Mouse.Click(point);
     }
 
