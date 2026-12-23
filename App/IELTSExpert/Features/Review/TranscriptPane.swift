@@ -41,7 +41,7 @@ private struct SentenceRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text((Double(sentence.start) / 1000).clock)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(isPlaying ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(.secondary)
                     .frame(minWidth: 32, alignment: .trailing)
                 Text(sentence.text).frame(maxWidth: .infinity, alignment: .leading)
             }
