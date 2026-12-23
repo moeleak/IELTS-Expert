@@ -14,12 +14,17 @@ PACK = build/$(shell sed -n 's/.*"file" *: *"\([^"]*\)".*/\1/p' build/latest.jso
 
 OFFLINE_DMG := build/IELTS-Expert-Offline-$(VERSION).dmg
 STANDARD_DMG := build/IELTS-Expert-$(VERSION).dmg
-XCODEBUILD := xcodebuild -project App/IELTSExpert.xcodeproj -scheme IELTSExpert -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=-
+XCODEBUILD := xcodebuild -project App/IELTSExpert.xcodeproj -scheme IELTSExpert -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- $(XCODEBUILD_FLAGS)
+# Extra build settings, such as Xcode's compilation cache on GitHub Actions.
+XCODEBUILD_FLAGS ?=
+# PREBUILT_TESTS=1 runs the products of "make build-tests", possibly from another machine, without building anything.
+PREBUILT_TESTS ?=
+RUN_TESTS = $(if $(PREBUILT_TESTS),xcodebuild test-without-building -xctestrun $(wildcard build/DerivedData/Build/Products/*.xctestrun),$(XCODEBUILD) test) -destination 'platform=macOS'
 # Set APP=<path> to package an app that is already built; Xcode is not needed then.
 BUILT_APP := build/DerivedData/Build/Products/Release/IELTS Expert.app
 APP ?= $(BUILT_APP)
 
-.PHONY: help pack sample test test-pack test-app test-ui app offline standard release version require-mac require-pack require-bucket
+.PHONY: help pack sample test test-pack build-tests test-app test-ui app offline standard release version require-mac require-pack require-bucket
 
 help:
 	@echo "make pack      build the question pack and latest.json from data/ (PACK_VERSION=$(PACK_VERSION))"
@@ -43,17 +48,21 @@ test: test-pack $(if $(filter Darwin,$(shell uname)),test-app test-ui)
 test-pack:
 	"$(SWIFT)" test --package-path Pack
 
+build-tests: require-mac
+	$(XCODEBUILD) -destination 'platform=macOS' build-for-testing
+
 test-app: require-mac
 	rm -rf build/UnitTests.xcresult
-	$(XCODEBUILD) -destination 'platform=macOS' -only-testing:IELTSExpertTests -resultBundlePath build/UnitTests.xcresult test
+	$(RUN_TESTS) -only-testing:IELTSExpertTests -resultBundlePath build/UnitTests.xcresult
 
 # UI tests control the mouse and keyboard and use the sample pack by default; set TEST_PACK to test a real pack.
 # UI_TESTS runs only the given tests, for example UI_TESTS="testTrainingModules".
+# A test that takes longer than five minutes hangs. Xcode then records what every process was doing and goes on with the next test.
 TEST_PACK ?= $(SAMPLE)
 UI_TESTS ?=
-test-ui: require-mac $(if $(filter $(SAMPLE),$(TEST_PACK)),sample)
+test-ui: require-mac $(if $(PREBUILT_TESTS),,$(if $(filter $(SAMPLE),$(TEST_PACK)),sample))
 	rm -rf build/UITests.xcresult
-	TEST_RUNNER_PACK_PATH="$(abspath $(TEST_PACK))" $(XCODEBUILD) -destination 'platform=macOS' $(if $(UI_TESTS),$(UI_TESTS:%=-only-testing:IELTSExpertUITests/PracticeFlowTests/%),-only-testing:IELTSExpertUITests) -resultBundlePath build/UITests.xcresult test
+	TEST_RUNNER_PACK_PATH="$(abspath $(TEST_PACK))" $(RUN_TESTS) $(if $(UI_TESTS),$(UI_TESTS:%=-only-testing:IELTSExpertUITests/PracticeFlowTests/%),-only-testing:IELTSExpertUITests) -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -resultBundlePath build/UITests.xcresult
 
 require-mac:
 	@[[ "$$(uname)" == Darwin ]] || { echo "This step needs a Mac"; exit 1; }
