@@ -36,7 +36,7 @@ pub fn try_delete(path: &Path) {
 
 /// Replaces a small file in one step, so that a power failure leaves either the old or the new content.
 pub fn write_atomically(path: &Path, data: &[u8]) -> io::Result<()> {
-    let (mut file, temporary) = TemporaryFile::create_for(path)?;
+    let (temporary, mut file) = TemporaryFile::create_for(path)?;
     file.write_all(data)?;
     file.sync_all()?;
     drop(file);
@@ -48,12 +48,13 @@ pub fn write_atomically(path: &Path, data: &[u8]) -> io::Result<()> {
 pub struct TemporaryFile(PathBuf);
 
 impl TemporaryFile {
-    pub fn create_for(destination: &Path) -> io::Result<(File, Self)> {
+    /// The file comes last, so that it is closed first.
+    pub fn create_for(destination: &Path) -> io::Result<(Self, File)> {
         let name = destination.file_name().unwrap_or_default();
         let name = format!(".{}.{}.tmp", name.display(), Uuid::new_v4().simple());
         let path = destination.with_file_name(name);
         let file = File::create_new(&path)?;
-        Ok((file, Self(path)))
+        Ok((Self(path), file))
     }
 
     pub fn replace(self, destination: &Path) -> io::Result<()> {

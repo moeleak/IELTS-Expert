@@ -36,6 +36,7 @@ pub struct WritingTask {
     pub image: Option<String>,
 }
 
+#[uniffi::export]
 impl WritingTask {
     pub fn minutes(&self) -> Num {
         if self.task == 1 { 20 } else { 40 }

@@ -14,8 +14,9 @@ pub use catalog::{
     WritingSummary,
 };
 pub use exam_unit::{
-    AnswerOption, ExamUnit, Explanation, ExplanationKind, MatchingContent, ParagraphRole, Passage,
-    PassageParagraph, PassageSentence, Question, QuestionBody, QuestionGroup,
+    AnswerOption, EvidenceRange, ExamUnit, Explanation, ExplanationKind, MatchingContent,
+    ParagraphRole, Passage, PassageParagraph, PassageSentence, Question, QuestionBody,
+    QuestionGroup,
 };
 pub use practice::{
     RecallDocument, RecallEntry, RecallSection, SpellingItem, SpellingSet, WritingCategory,

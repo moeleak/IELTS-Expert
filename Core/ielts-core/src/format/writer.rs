@@ -25,7 +25,7 @@ pub struct PackWriter {
 impl PackWriter {
     pub fn new(destination: impl Into<PathBuf>) -> Result<Self, PackError> {
         let destination = destination.into();
-        let (file, temporary) = TemporaryFile::create_for(&destination)?;
+        let (temporary, file) = TemporaryFile::create_for(&destination)?;
         let mut file = BufWriter::new(file);
         file.write_all(&[0; PackHeader::SIZE])?;
         Ok(Self {

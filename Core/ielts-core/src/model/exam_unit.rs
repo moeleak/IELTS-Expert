@@ -156,12 +156,19 @@ pub struct Question {
     pub paragraph: Option<Num>,
 }
 
+/// The indexes of the first and the last sentence with the answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct EvidenceRange {
+    pub first: Num,
+    pub last: Num,
+}
+
+#[uniffi::export]
 impl Question {
-    /// The first and the last sentence with the answer.
-    pub fn evidence_range(&self) -> Option<(Num, Num)> {
+    pub fn evidence_range(&self) -> Option<EvidenceRange> {
         let evidence = self.evidence.as_deref()?;
         let (first, last) = (*evidence.first()?, *evidence.last()?);
-        (first <= last).then_some((first, last))
+        (first <= last).then_some(EvidenceRange { first, last })
     }
 }
 
@@ -205,7 +212,8 @@ mod tests {
         let group: QuestionGroup = from_str(GROUP).unwrap();
         assert_eq!(group.kind(), QuestionKind::Completion);
         assert_eq!(group.image(), Some("media/x.png"));
-        assert_eq!(group.questions[0].evidence_range(), Some((2, 4)));
+        let evidence = EvidenceRange { first: 2, last: 4 };
+        assert_eq!(group.questions[0].evidence_range(), Some(evidence));
         let QuestionBody::Completion { content, .. } = &group.body else {
             panic!("not a completion");
         };
@@ -310,6 +318,7 @@ mod tests {
             (Some(vec![4, 3]), None),
         ] {
             question.evidence = evidence;
+            let range = range.map(|(first, last)| EvidenceRange { first, last });
             assert_eq!(question.evidence_range(), range);
         }
     }
