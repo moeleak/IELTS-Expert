@@ -141,6 +141,16 @@
         }
       }
     },
+    "Not saved yet. Free up some space on the disk." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未保存，请腾出一些磁盘空间。"
+          }
+        }
+      }
+    },
     "Select All" : {
       "localizations" : {
         "zh-Hans" : {
@@ -237,6 +247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Windows 原生"
+          }
+        }
+      }
+    },
+    "Your essay" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的作文"
           }
         }
       }

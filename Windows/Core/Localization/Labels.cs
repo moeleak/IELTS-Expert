@@ -92,6 +92,11 @@ public static class Labels
         return value.ToString(value >= 99.95 ? "0" : value >= 9.995 ? "0.#" : "0.##", L.Culture) + " " + units[unit];
     }
 
+    /// <summary>Day and time in the time zone of the computer.</summary>
+    public static string ShortDate(DateTimeOffset date) => date.ToLocalTime().ToString("g", L.Culture);
+
+    public static string LongDate(DateTimeOffset date) => date.ToLocalTime().ToString("f", L.Culture);
+
     public static string Band(double band) => band.ToString("0.0", L.Culture);
 
     public static string DateAndTime(DateTimeOffset date) => date.ToLocalTime().ToString(L.Language == L.Chinese ? "yyyy年M月d日 HH:mm" : "d MMM yyyy HH:mm", L.Culture);

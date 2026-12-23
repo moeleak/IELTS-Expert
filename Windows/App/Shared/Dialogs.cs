@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using IELTSExpert.Core.Localization;
 using Microsoft.UI.Xaml;
@@ -47,6 +48,30 @@ internal static class Dialogs
         CloseButtonText = L.T("Continue Exam"),
         DefaultButton = ContentDialogButton.Primary,
     };
+
+    /// <summary>Shows a dialog about an exercise. It closes by itself when the exercise ends, for example because the time is up, since there is nothing left to ask then.</summary>
+    /// <param name="update">Brings the dialog up to date when the exercise changes.</param>
+    public static async Task<ContentDialogResult> ShowUntilAsync(this ContentDialog dialog, FrameworkElement owner, INotifyPropertyChanged exercise, Func<bool> hasEnded, Action? update = null)
+    {
+        void OnChanged(object? sender, PropertyChangedEventArgs args)
+        {
+            update?.Invoke();
+            if (hasEnded()) dialog.Hide();
+        }
+        exercise.PropertyChanged += OnChanged;
+        var result = await dialog.ShowAsync(owner);
+        exercise.PropertyChanged -= OnChanged;
+        return hasEnded() ? ContentDialogResult.None : result;
+    }
+
+    /// <summary>A large ring with the progress in the middle.</summary>
+    /// <param name="progress">From 0 to 1.</param>
+    public static Grid Ring(double progress, string label)
+    {
+        var text = new TextBlock { Text = label, Style = Styles.Find("SubtitleTextBlockStyle"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(text, "submit-progress");
+        return new Grid { HorizontalAlignment = HorizontalAlignment.Center, Children = { new ProgressRing { Width = 92, Height = 92, IsIndeterminate = false, Maximum = 1, Value = progress }, text } };
+    }
 
     /// <summary>A dialog covers the window, so nothing below it may react to the keyboard.</summary>
     public static bool IsOpen(XamlRoot window) => VisualTreeHelper.GetOpenPopupsForXamlRoot(window).Any(popup => popup.Child is ContentDialog);

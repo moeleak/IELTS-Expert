@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using CommunityToolkit.WinUI.Controls;
 using IELTSExpert.Core.Localization;
 using IELTSExpert.Core.Practice;
@@ -22,7 +21,7 @@ internal static class ExamDialogs
         AutomationProperties.SetAutomationId(time, "dialog-message");
         void ShowTime() => time.Text = session.Remaining is { } remaining ? L.T("%@ remaining", Clock.Text(remaining)) : L.T("Time used: %@", Clock.Text(session.Elapsed));
         ShowTime();
-        var column = new StackPanel { Spacing = 16, MinWidth = 320, Children = { Ring(total - missing.Count, total), time } };
+        var column = new StackPanel { Spacing = 16, MinWidth = 320, Children = { Dialogs.Ring((double)(total - missing.Count) / Math.Max(1, total), $"{total - missing.Count}/{total}"), time } };
         var dialog = new ContentDialog
         {
             Title = missing.Count == 0 ? L.T("All questions answered") : L.T("%lld unanswered", missing.Count),
@@ -40,10 +39,7 @@ internal static class ExamDialogs
         if (missing.Count > 0) column.Children.Add(Chips(L.T("Not answered"), missing, "\uEA3A", GoTo));
         if (session.Flagged.Count > 0) column.Children.Add(Chips(L.T("Flagged"), session.Flagged.Order(), "\uEB4B", GoTo));
 
-        void Update(object? sender, PropertyChangedEventArgs args) { if (args.PropertyName == nameof(ExamSession.Elapsed)) ShowTime(); }
-        session.PropertyChanged += Update;
-        var result = await dialog.ShowDuringAsync(session, owner);
-        session.PropertyChanged -= Update;
+        var result = await dialog.ShowUntilAsync(owner, session, () => session.IsReview, ShowTime);
         if (target is { } chosen) session.GoTo(chosen);
         else if (result == ContentDialogResult.Primary) run.Submit();
     }
@@ -52,7 +48,7 @@ internal static class ExamDialogs
     /// <returns>Whether to leave now.</returns>
     public static async Task<bool> ConfirmLeavingAsync(ExamRun run, FrameworkElement owner)
     {
-        switch (await Dialogs.LeavingMock(L.T("Save it to continue from this point later in History."), L.T("Save and Leave")).ShowDuringAsync(run.Session, owner))
+        switch (await Dialogs.LeavingMock(L.T("Save it to continue from this point later in History."), L.T("Save and Leave")).ShowUntilAsync(owner, run.Session, () => run.Session.IsReview))
         {
             case ContentDialogResult.Primary: return true;
             case ContentDialogResult.Secondary:
@@ -60,23 +56,6 @@ internal static class ExamDialogs
                 return true;
             default: return false;
         }
-    }
-
-    /// <summary>The time may run out while a dialog is open. The answers are submitted then, and there is nothing left to ask.</summary>
-    private static async Task<ContentDialogResult> ShowDuringAsync(this ContentDialog dialog, ExamSession session, FrameworkElement owner)
-    {
-        void Close(object? sender, PropertyChangedEventArgs args) { if (session.IsReview) dialog.Hide(); }
-        session.PropertyChanged += Close;
-        var result = await dialog.ShowAsync(owner);
-        session.PropertyChanged -= Close;
-        return session.IsReview ? ContentDialogResult.None : result;
-    }
-
-    private static Grid Ring(int answered, int total)
-    {
-        var text = new TextBlock { Text = $"{answered}/{total}", Style = Styles.Find("SubtitleTextBlockStyle"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetAutomationId(text, "submit-progress");
-        return new Grid { HorizontalAlignment = HorizontalAlignment.Center, Children = { new ProgressRing { Width = 92, Height = 92, IsIndeterminate = false, Maximum = Math.Max(1, total), Value = answered }, text } };
     }
 
     private static StackPanel Chips(string title, IEnumerable<int> numbers, string glyph, Action<int> clicked)

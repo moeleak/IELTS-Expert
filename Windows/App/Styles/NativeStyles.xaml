@@ -199,6 +199,39 @@
         <Setter Property="BorderBrush" Value="{ThemeResource SystemFillColorCriticalBrush}" />
     </Style>
 
+    <!-- An essay fills its pane like a page of paper. -->
+    <Style x:Key="EssayStyle" BasedOn="{StaticResource ExamTextBoxStyle}" TargetType="TextBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="24,20" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+
+    <!-- The missing word of a spelling drill, on a coloured line -->
+    <Style x:Key="SpellingFieldStyle" BasedOn="{StaticResource ExamTextBoxStyle}" TargetType="TextBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style x:Key="AccentLineStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+    </Style>
+    <Style x:Key="CorrectLineStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+    </Style>
+    <Style x:Key="WrongLineStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+    </Style>
+
+    <!-- What hides a sentence to recall -->
+    <Style x:Key="RecallCoverStyle" BasedOn="{StaticResource PlainButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource ControlAltFillColorQuarternaryBrush}" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
     <!-- A sentence in intensive listening. Its text can't be selected, so the colour of the selection is free for the word that is spoken. -->
     <Style x:Key="SentenceTextStyle" TargetType="RichTextBlock">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />

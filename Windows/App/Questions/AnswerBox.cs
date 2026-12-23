@@ -19,7 +19,7 @@ public sealed partial class AnswerBox : TextBox
         TextCompositionEnded += (_, _) => isComposing = false;
     }
 
-    /// <summary>Return was pressed, but not to choose a candidate of an input method.</summary>
+    /// <summary>Return was pressed, but not to choose a candidate of an input method. A field with several lines needs Ctrl, too.</summary>
     public event Action? Submitted;
 
     /// <summary>The text with the line breaks that are stored. Windows uses others in its fields.</summary>
@@ -29,13 +29,23 @@ public sealed partial class AnswerBox : TextBox
         set { if (Answer != value) Text = value; }
     }
 
+    private static bool IsControlDown => InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+
     public bool HasCursor => FocusState != Microsoft.UI.Xaml.FocusState.Unfocused;
+
+    protected override void OnPreviewKeyDown(KeyRoutedEventArgs args)
+    {
+        base.OnPreviewKeyDown(args);
+        // Before the field makes a new line of it.
+        if (args.Key != VirtualKey.Enter || !AcceptsReturn || !IsControlDown) return;
+        args.Handled = true;
+        if (!isComposing) Submitted?.Invoke();
+    }
 
     protected override void OnKeyDown(KeyRoutedEventArgs args)
     {
         // With Ctrl, it is a shortcut of the screen.
-        var isShortcut = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
-        if (args.Key == VirtualKey.Enter && !AcceptsReturn && !isShortcut)
+        if (args.Key == VirtualKey.Enter && !AcceptsReturn && !IsControlDown)
         {
             args.Handled = true;
             if (!isComposing) Submitted?.Invoke();

@@ -18,13 +18,19 @@ internal sealed partial class DictationField : UserControl
         AutomationProperties.SetAutomationId(box, "dictation-field");
         AutomationProperties.SetName(box, prompt);
         box.TextChanged += (_, _) => changed(box.Answer);
-        box.Submitted += check;
+        void Check()
+        {
+            // The field reports its text a moment after typing.
+            changed(box.Answer);
+            check();
+        }
+        box.Submitted += Check;
         box.Loaded += (_, _) =>
         {
             box.Focus(FocusState.Programmatic);
             box.SelectionStart = box.Text.Length;
         };
-        var button = Controls.Button(L.T("Check"), check, id: "dictation-check");
+        var button = Controls.Button(L.T("Check"), Check, id: "dictation-check");
         button.VerticalAlignment = VerticalAlignment.Top;
         Grid.SetColumn(button, 1);
         Content = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new(), new() { Width = GridLength.Auto } }, Children = { box, button } };

@@ -6,7 +6,10 @@ using IELTSExpert.Core.Practice;
 using IELTSExpert.Core.Source;
 using IELTSExpert.Exam;
 using IELTSExpert.Intensive;
+using IELTSExpert.Recall;
 using IELTSExpert.Shared;
+using IELTSExpert.Spelling;
+using IELTSExpert.Writing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -115,24 +118,13 @@ public sealed partial class ActivityView : UserControl, IDisposable
         }
     }
 
-    // The other screens follow with the next steps.
     private FrameworkElement Screen(object run) => run switch
     {
         ExamRun exam => new ExamScreen(exam, context.Content.Reader, model.Settings, model.Navigator),
+        WritingRun writing => new WritingScreen(writing, context.Content.Reader, model.Settings, model.Navigator.Close),
+        SpellingRun spelling => new SpellingScreen(spelling, model.Library, model.Navigator.Close),
+        RecallDocument document => new RecallScreen(document, model.Settings, model.Navigator.Close),
         IntensiveRun intensive => new IntensiveScreen(intensive, model.Settings, model.Navigator.Close),
-        _ => new PendingScreen(run, BackButton()),
+        _ => throw new ArgumentOutOfRangeException(nameof(run)),
     };
-
-    private sealed partial class PendingScreen : UserControl, IDisposable
-    {
-        private readonly object run;
-
-        public PendingScreen(object run, Button back)
-        {
-            this.run = run;
-            Content = new MessageView("\uE823", run switch { SpellingRun spelling => spelling.Title, _ => run.GetType().Name }, "This exercise follows in a later preview.", back);
-        }
-
-        public void Dispose() => (run as IDisposable)?.Dispose();
-    }
 }
