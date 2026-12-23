@@ -63,6 +63,7 @@ public sealed partial class MainWindow : Window
         TitleBarLayout.Follow(this, AppTitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         this.FollowTheme(Root);
+        Root.AddHandler(UIElement.PointerMovedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) => PointerTrace.Add($"moved above {args.OriginalSource?.GetType().Name} at {args.GetCurrentPoint(null).Position}, generated {args.IsGenerated}")), true);
         // Chinese characters need the right font also when they stand in an English text.
         Root.Language = L.Culture.Name;
         AppTitleBar.Subtitle = BuildInfo.IsPreview ? $"Preview {BuildInfo.Version}" : "";

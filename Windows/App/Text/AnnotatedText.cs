@@ -91,12 +91,14 @@ public sealed partial class AnnotatedText : UserControl
         // Already on entering, because WinUI shows the cursor of the control before it reports the first movement.
         block.PointerEntered += (sender, args) =>
         {
+            PointerTrace.Add($"{Anchor} entered, generated {args.IsGenerated}");
             ShowCursor(sender, args);
             block.EffectiveViewportChanged += OnMoved;
         };
         block.AddHandler(PointerMovedEvent, new PointerEventHandler(ShowCursor), true);
-        block.PointerExited += (_, _) =>
+        block.PointerExited += (_, args) =>
         {
+            PointerTrace.Add($"{Anchor} exited, generated {args.IsGenerated}");
             block.EffectiveViewportChanged -= OnMoved;
             hovered = null;
             ShowCursor(isText: false);
@@ -277,6 +279,7 @@ public sealed partial class AnnotatedText : UserControl
     private void ShowCursor(bool isText)
     {
         var next = isText ? Cursors.Text : Cursors.Arrow;
+        PointerTrace.Add($"{Anchor} text {isText}, changes {!ReferenceEquals(next, cursor)}, hovered {hovered}");
         if (ReferenceEquals(next, cursor)) return;
         cursor = next;
         block.ShowCursor(next);
