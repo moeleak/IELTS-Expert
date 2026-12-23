@@ -15,7 +15,7 @@ public class ExperimentTests
     {
         var app = new AppDriver(TestContext, "-Page", "Text", "-Style", $"{style}");
         app.WaitForText("experiment-status", text => text.Contains("appeared", StringComparison.Ordinal));
-        TestContext.WriteLine(app.Find("experiment-status").Name);
+        TestContext.WriteLine(app.Text("experiment-status"));
         app.Screenshot("start");
         return app;
     }
@@ -157,8 +157,18 @@ public class ExperimentTests
         using var app = OpenText(style);
         app.Click("experiment-scroll");
         app.WaitForText("experiment-log", text => text.StartsWith("scrolled", StringComparison.Ordinal));
-        TestContext.WriteLine(app.Find("experiment-log").Name);
+        TestContext.WriteLine(app.Text("experiment-log"));
         app.Screenshot($"end-{style}");
+    }
+
+    [TestMethod]
+    public void LineHeightsAreMeasured()
+    {
+        using var app = new AppDriver(TestContext, "-Page", "Layout");
+        app.Window.Patterns.Window.Pattern.SetWindowVisualState(FlaUI.Core.Definitions.WindowVisualState.Maximized);
+        app.WaitForText("experiment-log", text => text.EndsWith("end", StringComparison.Ordinal));
+        TestContext.WriteLine(app.Text("experiment-log"));
+        app.Screenshot("layout");
     }
 
     /// <summary>The machines of GitHub have no sound output, so this shows what happens without one.</summary>
@@ -169,7 +179,7 @@ public class ExperimentTests
         app.WaitForText("experiment-status", text => text.EndsWith("/ 8.00 s", StringComparison.Ordinal));
         app.Click("play-part");
         Thread.Sleep(4000);
-        TestContext.WriteLine($"{app.Find("experiment-status").Name}; {app.Find("experiment-log").Name}");
+        TestContext.WriteLine($"{app.Text("experiment-status")}; {app.Text("experiment-log")}");
         app.Screenshot("sound");
     }
 }

@@ -6,7 +6,9 @@ using System.Text;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
+using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
 
 namespace IELTSExpert.UITests;
@@ -57,8 +59,11 @@ public sealed class AppDriver : IDisposable
     public void WaitForText(string id, Func<string, bool> matches, [CallerArgumentExpression(nameof(matches))] string expected = "")
     {
         var text = "";
-        Wait(() => matches(text = Find(id).Name) ? id : null, () => $"{id} shows “{text}” instead of {expected}");
+        Wait(() => matches(text = Text(id)) ? id : null, () => $"{id} shows “{text}” instead of {expected}");
     }
+
+    /// <summary>The name of an element. A text that is still empty has none.</summary>
+    public string Text(string id) => Find(id).Properties.Name.ValueOrDefault ?? "";
 
     public void WaitForText(string id, string text) => WaitForText(id, current => current == text, $"“{text}”");
 
@@ -101,18 +106,43 @@ public sealed class AppDriver : IDisposable
         Thread.Sleep(100);
         for (var step = 1; step <= steps; step++)
         {
-            Mouse.Position = new Point(from.X + (to.X - from.X) * step / steps, from.Y + (to.Y - from.Y) * step / steps);
+            Move(new Point(from.X + (to.X - from.X) * step / steps, from.Y + (to.Y - from.Y) * step / steps));
             Thread.Sleep(20);
         }
         Thread.Sleep(100);
         Mouse.Up();
     }
 
+    /// <summary>Moves the pointer like a real mouse. An app in the middle of a click doesn't notice when only the position of the cursor is set.</summary>
+    private static void Move(Point point)
+    {
+        var screen = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
+        var move = new MOUSEINPUT
+        {
+            dx = (point.X * 65536 + 32768) / screen.Width,
+            dy = (point.Y * 65536 + 32768) / screen.Height,
+            dwFlags = MouseEventFlags.MOUSEEVENTF_MOVE | MouseEventFlags.MOUSEEVENTF_ABSOLUTE,
+        };
+        if (User32.SendInput(1, [new INPUT { type = InputType.INPUT_MOUSE, u = new INPUTUNION { mi = move } }], INPUT.Size) == 0) throw new InvalidOperationException("The mouse can't be moved");
+    }
+
     /// <summary>The place of some words in a text.</summary>
     public Rectangle Words(string id, string words)
     {
-        var range = Find(id).Patterns.Text.Pattern.DocumentRange.FindText(words, backward: false, ignoreCase: false) ?? throw new InvalidOperationException($"{id} doesn't contain “{words}”");
-        return range.GetBoundingRectangles() is [var first, ..] ? first : throw new InvalidOperationException($"“{words}” isn't visible");
+        // WinUI can't search in a text. Its ranges count the controls between the words in their own way, so look around the expected place.
+        var document = Find(id).Patterns.Text.Pattern.DocumentRange;
+        var text = document.GetText(-1);
+        var index = text.IndexOf(words, StringComparison.Ordinal);
+        if (index < 0) throw new InvalidOperationException($"{id} contains “{text}”, but not “{words}”");
+        foreach (var offset in Enumerable.Range(0, 20).SelectMany(distance => new[] { index + distance, index - distance }).Where(offset => offset >= 0))
+        {
+            var range = document.Clone();
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint.Start, TextUnit.Character, offset);
+            range.MoveEndpointByRange(TextPatternRangeEndpoint.End, range, TextPatternRangeEndpoint.Start);
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint.End, TextUnit.Character, words.Length);
+            if (range.GetText(-1) == words) return range.GetBoundingRectangles() is [var first, ..] ? first : throw new InvalidOperationException($"“{words}” isn't visible");
+        }
+        throw new InvalidOperationException($"“{words}” wasn't found in “{text}”");
     }
 
     // MARK: Screenshots

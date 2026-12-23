@@ -18,6 +18,7 @@ public sealed partial class MainWindow : Window
         AppTitleBar.Subtitle = BuildInfo.IsPreview ? $"Preview {BuildInfo.Version}" : "";
 #if PREVIEW
         AddPage("Text", "\uE8D2", () => new Experiments.TextExperiment());
+        AddPage("Layout", "\uE8A1", () => new Experiments.LayoutExperiment());
         AddPage("Audio", "\uE767", () => new Experiments.AudioExperiment());
         var first = Program.Options["Page"] is { } name ? Navigation.MenuItems.OfType<NavigationViewItem>().First(item => (string)item.Content == name) : Navigation.MenuItems[0];
         Navigation.SelectedItem = first;
