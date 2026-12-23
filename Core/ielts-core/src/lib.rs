@@ -4,6 +4,7 @@
 
 uniffi::setup_scaffolding!();
 
+pub mod app;
 mod error;
 mod ffi;
 pub mod format;

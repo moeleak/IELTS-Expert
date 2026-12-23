@@ -71,6 +71,12 @@ impl LibraryContent {
         }
     }
 
+    /// For an app that loads an exercise from this pack. The exercise takes a lease of its own.
+    #[uniffi::method(name = "lease")]
+    pub fn shared_lease(self: Arc<Self>) -> Arc<ContentLease> {
+        Arc::new(self.lease())
+    }
+
     /// A picture or a sound.
     #[uniffi::method(default(cancellation = None))]
     pub async fn data(
@@ -207,6 +213,7 @@ impl LibraryContent {
 }
 
 /// The content for an exercise. Drop it at the end of the exercise.
+#[derive(uniffi::Object)]
 pub struct ContentLease(Arc<LibraryContent>);
 
 impl Deref for ContentLease {

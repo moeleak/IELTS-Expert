@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use tempfile::TempDir;
 
-use super::{PACK_ID, RangeServer, file_names, write_pack_with_catalog};
+use super::{PACK_ID, RangeServer, file_names, write_pack_with_catalog, write_practice_pack};
 use crate::model::{Catalog, json};
-use crate::source::{HttpFetcher, PackLibrary, ProxyResolver, RemotePackSource};
+use crate::source::{HttpFetcher, HttpFetching, PackLibrary, ProxyResolver, RemotePackSource};
 use crate::update::PackRelease;
 
 /// A server for question packs and a folder for downloads.
@@ -73,23 +73,39 @@ impl Bucket {
             .iter()
             .map(|(path, data)| (path.as_str(), data.clone()))
             .collect();
-        let header = write_pack_with_catalog(&self.file(&file), version, &media, catalog);
+        write_pack_with_catalog(&self.file(&file), version, &media, catalog);
+        self.announce(version, file, minimum_app_version);
+    }
+
+    /// Adds a pack with exercises and makes it the latest one.
+    pub fn publish_practice(&self, version: &str) {
+        let file = format!("pack-{version}.ieltspack");
+        write_practice_pack(&self.file(&file), PACK_ID, version);
+        self.announce(version, file, "1.0.0");
+    }
+
+    fn announce(&self, version: &str, file: String, minimum_app_version: &str) {
         let release = PackRelease {
             pack_id: PACK_ID.into(),
             version: version.into(),
+            size: fs::metadata(self.file(&file)).unwrap().len(),
             file,
-            size: header.file_length,
             minimum_app_version: minimum_app_version.into(),
         };
         fs::write(self.file(PackRelease::FILE_NAME), json::write(&release)).unwrap();
     }
 
     pub fn library(&self) -> PackLibrary {
+        self.library_with(self.fetcher.clone())
+    }
+
+    /// The library with another connection to the server.
+    pub fn library_with(&self, fetcher: Arc<dyn HttpFetching>) -> PackLibrary {
         let mut library = PackLibrary::with_fetcher(
             self.server.address(),
             self.downloads(),
             "1.0.0".into(),
-            self.fetcher.clone(),
+            fetcher,
         );
         library.retry_delay = RETRY_DELAY;
         library

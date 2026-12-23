@@ -1,8 +1,10 @@
 //! Helpers for the tests of several modules.
 
+mod app;
 mod bucket;
 mod practice_pack;
 mod range_server;
+mod slow_fetcher;
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -14,9 +16,11 @@ use crate::model::{
     QuestionBody, QuestionGroup, Subject, json,
 };
 
+pub use app::{FixedSpace, MemoryPreferences, until};
 pub use bucket::Bucket;
 pub use practice_pack::{sound, write_practice_pack};
 pub use range_server::{Fault, RangeServer};
+pub use slow_fetcher::SlowFetcher;
 
 pub const PACK_ID: &str = "test.pack";
 
