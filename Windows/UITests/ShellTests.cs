@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text.Json.Nodes;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
@@ -197,7 +198,18 @@ public class ShellTests
             app.WaitUntil(() => app.Window.BoundingRectangle.Width == place.Width);
             app.Close();
         }
-        using (var app = OpenSample()) Assert.AreEqual(place, app.Window.BoundingRectangle);
+        using (var app = OpenSample())
+        {
+            Assert.AreEqual(place, app.Window.BoundingRectangle);
+            app.Close();
+        }
+
+        // After Windows was set to a bigger zoom, the window grows with its contents and stays above the taskbar.
+        var file = Path.Combine(support, "Settings.json");
+        var settings = JsonNode.Parse(File.ReadAllText(file))!;
+        settings["WindowPlacement"] = $"800,300,1800,940,0,{96 * DisplayScale.Current() / 150}";
+        File.WriteAllText(file, settings.ToJsonString());
+        using (var app = OpenSample()) Assert.AreEqual(new Rectangle(420, 1080 - Scaled(48) - 960, 1500, 960), app.Window.BoundingRectangle);
     }
 
     // MARK: Question packs

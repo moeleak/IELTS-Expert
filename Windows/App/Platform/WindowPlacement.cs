@@ -25,7 +25,7 @@ internal static partial class WindowPlacement
     public static void Restore(Window window, string? saved, int width, int height)
     {
         var handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
-        RectInt32 Area() => DisplayArea.GetFromWindowId(window.AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        DisplayArea Display() => DisplayArea.GetFromWindowId(window.AppWindow.Id, DisplayAreaFallback.Nearest);
         if (Parse(saved) is [var left, var top, var right, var bottom, var isMaximized, .. var rest] && right > left && bottom > top)
         {
             var placement = new Native { Length = Marshal.SizeOf<Native>(), ShowCommand = Hide, Left = left, Top = top, Right = right, Bottom = bottom };
@@ -37,9 +37,14 @@ internal static partial class WindowPlacement
                 var change = rest is [> 0 and var then] ? (double)now / then : 1;
                 if (now != before || change != 1)
                 {
-                    var screen = Area();
-                    placement.Right = left + Math.Min((int)Math.Round((right - left) * change), screen.Width);
-                    placement.Bottom = top + Math.Min((int)Math.Round((bottom - top) * change), screen.Height);
+                    // A bigger window also has to move, or its buttons would be outside the screen. The place counts from the taskbar if that is on the left or at the top.
+                    var (screen, free) = (Display().OuterBounds, Display().WorkArea);
+                    var newWidth = Math.Min((int)Math.Round((right - left) * change), free.Width);
+                    var newHeight = Math.Min((int)Math.Round((bottom - top) * change), free.Height);
+                    placement.Left = Math.Clamp(left, screen.X, screen.X + free.Width - newWidth);
+                    placement.Top = Math.Clamp(top, screen.Y, screen.Y + free.Height - newHeight);
+                    placement.Right = placement.Left + newWidth;
+                    placement.Bottom = placement.Top + newHeight;
                     SetWindowPlacement(handle, placement);
                 }
                 if (isMaximized == 1 && window.AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
@@ -47,7 +52,7 @@ internal static partial class WindowPlacement
             }
         }
         var zoom = GetDpiForWindow(handle) / 96.0;
-        var area = Area();
+        var area = Display().WorkArea;
         var size = new SizeInt32(Math.Min((int)(width * zoom), area.Width), Math.Min((int)(height * zoom), area.Height));
         window.AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height));
     }
