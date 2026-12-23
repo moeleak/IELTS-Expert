@@ -247,6 +247,22 @@ async fn discarding_forgets_what_waits_for_room() {
     assert!(fixture.store.attempts().is_empty());
 }
 
+/// The first time that this record reaches the disk is long after the submission.
+#[tokio::test]
+async fn discarding_also_removes_an_attempt_that_was_saved_late() {
+    let fixture = Fixture::new().await;
+    let run = fixture.mock(Subject::Reading).await;
+    fixture.block_writes();
+    run.start();
+    run.submit();
+    fixture.allow_writes();
+    fixture.advance(10.0);
+    assert!(run.state().is_saved && fixture.attempt().is_submitted());
+    run.discard();
+    run.close();
+    assert!(fixture.store.attempts().is_empty());
+}
+
 #[tokio::test]
 async fn mistake_opens_as_review_without_record() {
     let fixture = Fixture::new().await;
