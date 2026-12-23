@@ -19,6 +19,8 @@ public sealed record HistoryRow
     public Attempt? Attempt { get; init; }
     public Essay? Essay { get; init; }
 
+    public Guid Id => Attempt?.Id ?? Essay!.Id;
+
     /// <summary>The newest first.</summary>
     public static IReadOnlyList<HistoryRow> Read(LibraryContent content, RecordStore store)
     {

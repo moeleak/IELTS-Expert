@@ -1,10 +1,14 @@
 using IELTSExpert.Core.Library;
 using IELTSExpert.Core.Localization;
+using IELTSExpert.Core.Model;
 using IELTSExpert.Core.Navigation;
 using IELTSExpert.Core.Practice;
 using IELTSExpert.Core.Settings;
 using IELTSExpert.Core.Storage;
+using IELTSExpert.History;
 using IELTSExpert.Library;
+using IELTSExpert.Mistakes;
+using IELTSExpert.Mock;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -34,7 +38,7 @@ public sealed partial class MainView : UserControl
         this.model = model;
         this.context = context;
         InitializeComponent();
-        Add(L.T("Practice"), (SidebarSection.Listening, "\uE7F6"), (SidebarSection.Reading, "\uE736"), (SidebarSection.Writing, "\uE70F"));
+        Add(L.T("Practice"), (SidebarSection.Listening, Subject.Listening.Glyph), (SidebarSection.Reading, Subject.Reading.Glyph), (SidebarSection.Writing, Subject.Writing.Glyph));
         Add(L.T("Training"), (SidebarSection.Intensive, "\uE9E9"), (SidebarSection.Spelling, "\uE8AC"), (SidebarSection.Recall, "\uE82D"));
         Add(L.T("Exam"), (SidebarSection.Mock, "\uE916"));
         Add(L.T("Records"), (SidebarSection.History, "\uE81C"), (SidebarSection.Mistakes, "\uEA39"));
@@ -91,7 +95,9 @@ public sealed partial class MainView : UserControl
         if (args.SelectedItem is not NavigationViewItem { Tag: SidebarSection section }) return;
         Navigation.Content = section switch
         {
-            SidebarSection.Mock or SidebarSection.History or SidebarSection.Mistakes => new MessageView("\uE823", section.Label, "This page follows in a later preview."),
+            SidebarSection.Mock => new MockPage(model.Navigator, context),
+            SidebarSection.History => new HistoryPage(model.Navigator, context),
+            SidebarSection.Mistakes => new MistakesPage(model.Navigator, context),
             _ => new LibraryPage(model, context, section),
         };
         model.Navigator.Section = section;

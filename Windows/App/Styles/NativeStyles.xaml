@@ -305,6 +305,15 @@
         <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBackgroundBrush}" />
     </Style>
 
+    <!-- One of several things on a page -->
+    <Style x:Key="CardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+        <Setter Property="Padding" Value="20,16,20,20" />
+    </Style>
+
     <!-- Areas of a screen -->
     <Style x:Key="PaneStyle" TargetType="Grid">
         <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}" />

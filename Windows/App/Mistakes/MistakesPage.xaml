@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Questions that were answered wrong, grouped by exercise. -->
+<UserControl
+    x:Class="IELTSExpert.Mistakes.MistakesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:IELTSExpert.Mistakes"
+    xmlns:ui="using:IELTSExpert.Shared">
+    <Grid Padding="24,20,24,0" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock
+                x:Name="Heading"
+                AutomationProperties.HeadingLevel="Level1"
+                Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock
+                x:Name="Amount"
+                Grid.Column="1"
+                Margin="0,0,0,5"
+                VerticalAlignment="Bottom"
+                AutomationProperties.AutomationId="mistake-count"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <StackPanel
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="16">
+                <SelectorBar
+                    x:Name="Subjects"
+                    AutomationProperties.Name="{ui:Localized Text='Subject'}"
+                    SelectionChanged="OnSubjectChanged" />
+                <CheckBox
+                    x:Name="Mastered"
+                    AutomationProperties.AutomationId="include-mastered"
+                    Click="OnMasteredChanged"
+                    Content="{ui:Localized Text='Include Mastered'}"
+                    ToolTipService.ToolTip="{ui:Localized Text='Include mastered questions'}" />
+            </StackPanel>
+        </Grid>
+        <ListView
+            x:Name="List"
+            Grid.Row="1"
+            Margin="-4,0"
+            Padding="0,0,0,16"
+            AutomationProperties.AutomationId="mistakes"
+            ContainerContentChanging="ShowRow"
+            SelectionMode="Single">
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection />
+            </ListView.ItemContainerTransitions>
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <!-- The page has no background of its own that could hide the rows below a fixed header. -->
+                    <ItemsStackPanel AreStickyGroupHeadersEnabled="False" />
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+            <ListView.GroupStyle>
+                <GroupStyle HidesIfEmpty="True">
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate>
+                            <local:MistakeHeader />
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                    <GroupStyle.HeaderContainerStyle>
+                        <Style TargetType="ListViewHeaderItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </GroupStyle.HeaderContainerStyle>
+                </GroupStyle>
+            </ListView.GroupStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <local:MistakeRowView />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <ContentPresenter x:Name="Empty" Grid.Row="1" />
+    </Grid>
+</UserControl>

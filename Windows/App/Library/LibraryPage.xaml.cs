@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using IELTSExpert.Core.Library;
 using IELTSExpert.Core.Localization;
 using IELTSExpert.Core.Navigation;
@@ -9,8 +8,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Windows.System;
 
 namespace IELTSExpert.Library;
 
@@ -21,9 +18,8 @@ public sealed partial class LibraryPage : UserControl, IMainPage
     private readonly SidebarSection section;
     private readonly List<(LibraryColumn Column, FontIcon Arrow)> arrows = [];
 
-    /// <summary>All rows of the section, and those that match the filters in the chosen order.</summary>
+    /// <summary>All rows of the section, also those that the filters hide.</summary>
     private IReadOnlyList<LibraryRow> all = [];
-    private ObservableCollection<LibraryRow> shown = [];
     private LibraryFilter filter = new();
     private LibraryOrder order = new();
 
@@ -45,8 +41,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         Grid.SetColumn(downloaded, Header.ColumnDefinitions.Count - 1);
         Header.Children.Add(downloaded);
         FilterMenu.Opening += (_, _) => FillFilterMenu();
-        // The list handles Enter by itself, but does nothing with it.
-        List.AddHandler(KeyDownEvent, new KeyEventHandler(OpenWithEnter), true);
+        List.HandleRows(row => Open((LibraryRow)row), row => Menu((LibraryRow)row));
         Refresh();
     }
 
@@ -72,33 +67,12 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         Update();
     }
 
-    public void TakeFocus()
-    {
-        if (Selected is { } row && List.ContainerFromItem(row) is Control container) container.Focus(FocusState.Programmatic);
-        else List.Focus(FocusState.Programmatic);
-    }
+    public void TakeFocus() => List.FocusRows();
 
     private void Update()
     {
         List<LibraryRow> rows = [.. all.Where(filter.Includes).Order(order)];
-        if (rows.Select(row => row.Id).SequenceEqual(shown.Select(row => row.Id)))
-        {
-            // Replacing only what has changed keeps the place in the list.
-            var selected = List.SelectedIndex;
-            for (var index = 0; index < rows.Count; index++)
-            {
-                if (!LibraryRowView.AreEqual(rows[index], shown[index])) shown[index] = rows[index];
-            }
-            List.SelectedIndex = selected;
-        }
-        else
-        {
-            var selected = Selected?.Id;
-            shown = [.. rows];
-            List.ItemsSource = shown;
-            List.SelectedItem = shown.FirstOrDefault(row => row.Id == selected);
-            if (List.SelectedItem is { } item) List.ScrollIntoView(item);
-        }
+        List.ShowRows(rows, row => row.Id, LibraryRowView.AreEqual);
         Amount.Text = rows.Count == all.Count ? L.T("%lld sets", all.Count) : L.T("%lld of %lld sets", rows.Count, all.Count);
         FilterIcon.Visibility = Controls.Visible(!filter.IsActive);
         ActiveFilterIcon.Visibility = Controls.Visible(filter.IsActive);
@@ -223,36 +197,16 @@ public sealed partial class LibraryPage : UserControl, IMainPage
 
     private void PractiseMisspelled(object sender, RoutedEventArgs args) => model.Navigator.Open(new Activity.SpellingMistakes());
 
-    private void OpenTapped(object sender, DoubleTappedRoutedEventArgs args) => Open(RowAt(args.OriginalSource));
-
-    private void OpenWithEnter(object sender, KeyRoutedEventArgs args)
-    {
-        if (args.Key == VirtualKey.Enter && RowAt(args.OriginalSource) is { } row) Open(row);
-    }
-
     private void Open(LibraryRow? row)
     {
         if (row is not null) model.Navigator.Open(Activity.ForUnit(row.Id, section));
     }
 
-    private LibraryRow? RowAt(object source)
+    private MenuFlyout Menu(LibraryRow row)
     {
-        for (var element = source as DependencyObject; element is not null; element = VisualTreeHelper.GetParent(element))
-        {
-            if (element is ListViewItem item) return List.ItemFromContainer(item) as LibraryRow;
-        }
-        return null;
-    }
-
-    private void ShowMenu(UIElement sender, ContextRequestedEventArgs args)
-    {
-        if (RowAt(args.OriginalSource) is not { } row) return;
-        args.Handled = true;
-        List.SelectedItem = row;
         var menu = new MenuFlyout { Items = { Controls.MenuItem(L.T("Open"), () => Open(row), "menu-open") } };
         if (section == SidebarSection.Listening) menu.Items.Add(Controls.MenuItem(L.T("Intensive Listening"), () => model.Navigator.Open(new Activity.Intensive(row.Id)), "menu-intensive"));
         if (section == SidebarSection.Intensive) menu.Items.Add(Controls.MenuItem(L.T("Practise"), () => model.Navigator.Open(new Activity.Practice(row.Id)), "menu-practise"));
-        if (args.TryGetPosition(List, out var position)) menu.ShowAt(List, position);
-        else menu.ShowAt((FrameworkElement)List.ContainerFromItem(row));
+        return menu;
     }
 }
