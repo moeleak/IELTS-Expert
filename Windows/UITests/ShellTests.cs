@@ -80,6 +80,13 @@ public class ShellTests
         app.ClickMenu("Part");
         app.ClickMenu("Part 3");
         app.WaitForText("row-count", "1 of 4 sets");
+        // A screen reader selects the settings instead of clicking them. The list has to stay as it is.
+        app.Find("settings").Patterns.SelectionItem.Pattern.Select();
+        app.Find("settings-general");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.ALT, VirtualKeyShort.F4);
+        app.WaitUntilGone("settings-general");
+        Assert.AreEqual("1 of 4 sets", app.Text("row-count"));
+        Assert.IsTrue(app.IsSelected("sidebar-listening"));
         app.Click("filter");
         Thread.Sleep(400);
         app.Screenshot("filter");
