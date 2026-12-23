@@ -36,8 +36,12 @@ enum AppConfiguration {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
             return FileManager.default.temporaryDirectory.appending(path: "IELTSExpertTests-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
         }
+        // Together with its own bundle identifier, this keeps a development build away from the records and settings of the installed app.
+        let name = "IELTSExpert Debug"
+        #else
+        let name = "IELTSExpert"
         #endif
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "IELTSExpert", directoryHint: .isDirectory)
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: name, directoryHint: .isDirectory)
     }()
 
     static var packDirectory: URL { supportDirectory.appending(path: "Packs", directoryHint: .isDirectory) }

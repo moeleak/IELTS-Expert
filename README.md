@@ -45,7 +45,7 @@ build/   所有产物，可随时删除
 
 Nix 提供 make、Python 和 gh，版本由 `flake.lock` 固定。Apple 的许可不允许由 Nix 提供 Xcode，所以 Mac 上要先从 App Store 安装 Xcode 并打开一次；环境会自动找到它，不需要运行 `xcode-select`。Linux 上还需要自行安装 Swift 6。
 
-界面测试（`make test-ui`）会控制鼠标和键盘，运行时不要使用这台 Mac。
+界面测试（`make test-ui`）会控制鼠标和键盘，运行时不要使用这台 Mac。开发版和正式版的标识与数据目录不同，测试不会影响已安装的 App、做题记录和设置。
 
 没有 Xcode 的 Mac 也能打包：从 GitHub Actions 下载 `IELTS-Expert-app` 并解压，再运行 `make offline APP="<路径>/IELTS Expert.app"`。
 

@@ -334,7 +334,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ieltsexpert.IELTSExpert;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ieltsexpert.IELTSExpert.debug;
 				PRODUCT_MODULE_NAME = IELTSExpert;
 				PRODUCT_NAME = "IELTS Expert";
 				SWIFT_EMIT_LOC_STRINGS = NO;
