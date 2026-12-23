@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
@@ -78,7 +79,7 @@ public sealed class AppDriver : IDisposable
         if (context.CurrentTestOutcome is not UnitTestOutcome.Passed)
         {
             Screenshot("failure");
-            if (!app.HasExited) File.WriteAllText(Path.Combine(Screenshots, $"{context.TestName}-elements.txt"), Describe(Window));
+            if (!app.HasExited) File.WriteAllText(Path.Combine(Screenshots, $"{context.TestName}-elements.txt"), $"In front: {Foreground()}\n{Describe(Window)}");
         }
         if (!app.HasExited) app.Kill();
         app.Dispose();
@@ -156,15 +157,24 @@ public sealed class AppDriver : IDisposable
     public void Click(Point point)
     {
         Mouse.MoveTo(point);
-        // A menu misses a click in the same moment as the pointer arrives. No hand is that fast.
-        Thread.Sleep(50);
-        Mouse.Click(point);
+        Press();
     }
 
     public void DoubleClick(Point point)
     {
         Mouse.MoveTo(point);
-        Mouse.DoubleClick(point);
+        Press();
+        Press();
+    }
+
+    /// <summary>Clicks where the pointer is.</summary>
+    private static void Press()
+    {
+        // WinUI sometimes misses a click in the same moment as the pointer arrives, or one that ends when it begins. No hand is that fast.
+        Thread.Sleep(50);
+        Mouse.Down();
+        Thread.Sleep(50);
+        Mouse.Up();
     }
 
     /// <summary>Moves like a hand, because the app has to see the way between both points.</summary>
@@ -224,6 +234,19 @@ public sealed class AppDriver : IDisposable
         image.ToFile(Path.Combine(Screenshots, $"{context.TestName}-{name}.png"));
     }
 
+    /// <summary>The window that receives the keyboard. Another one than the app's explains why a test failed.</summary>
+    private string Foreground()
+    {
+        var handle = GetForegroundWindow();
+        if (handle == 0) return "nothing";
+        var window = automation.FromHandle(handle).Properties;
+        return $"“{window.Name.ValueOrDefault}” {window.ClassName.ValueOrDefault} of process {window.ProcessId.ValueOrDefault}, the app is {app.ProcessId}";
+    }
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint GetForegroundWindow();
+
     private static string Describe(AutomationElement root)
     {
         var text = new StringBuilder();
@@ -234,7 +257,7 @@ public sealed class AppDriver : IDisposable
             if (depth < 30 && text.Length < 200_000) foreach (var child in element.FindAllChildren()) Add(child, depth + 1);
         }
         try { Add(root, 0); }
-        catch (System.Runtime.InteropServices.COMException error) { text.AppendLine(error.Message); }
+        catch (COMException error) { text.AppendLine(error.Message); }
         return text.ToString();
     }
 }
