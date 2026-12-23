@@ -17,11 +17,11 @@ internal sealed partial class SubmitButton : UserControl
         IsTabStop = false;
         var button = new Button
         {
-            Style = Styles.Find("AccentButtonStyle"),
             Height = 32,
             AllowFocusOnInteraction = false,
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new Grid { Width = 16, Children = { ring, check } }, new TextBlock { Text = title } } },
         };
+        button.MakeProminent();
         // On the button, the ring needs the colour of the text.
         ring.SetBinding(ForegroundProperty, new Microsoft.UI.Xaml.Data.Binding { Source = button, Path = new PropertyPath("Foreground") });
         ring.Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(70, 128, 128, 128));

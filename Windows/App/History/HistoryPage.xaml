@@ -37,8 +37,7 @@
                     AutomationProperties.AutomationId="open-record"
                     Click="OpenSelected"
                     Content="{ui:Localized Text='Open'}"
-                    IsEnabled="False"
-                    Style="{StaticResource AccentButtonStyle}" />
+                    IsEnabled="False" />
             </StackPanel>
         </Grid>
         <Grid

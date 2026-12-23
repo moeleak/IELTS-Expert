@@ -64,7 +64,6 @@
                     AutomationProperties.Name="{ui:Localized Text='Start'}"
                     Click="Start"
                     IsEnabled="False"
-                    Style="{StaticResource AccentButtonStyle}"
                     ToolTipService.ToolTip="{ui:Localized Text='Open the selected exercise'}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontSize="14" Glyph="&#xF5B0;" />

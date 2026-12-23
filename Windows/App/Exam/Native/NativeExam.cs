@@ -46,7 +46,7 @@ internal sealed partial class NativeExam : UserControl, IDisposable
         IsTabStop = false;
         header = new ScreenHeader(run.Title, leave);
         submit = new SubmitButton(L.T("Submit"), Submit);
-        explanations = new ToggleButton { Height = 32, AllowFocusOnInteraction = false, IsChecked = true, Content = L.T("Explanation") };
+        explanations = new ToggleButton { Height = 32, AllowFocusOnInteraction = false, IsChecked = true, Content = L.T("Explanation") }.WithoutFlash();
         explanations.Click += (_, _) => ShowPanel();
         AutomationProperties.SetAutomationId(explanations, "toggle-explanations");
         ToolTipService.SetToolTip(explanations, L.T("Show or hide explanations"));

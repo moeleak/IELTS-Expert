@@ -1,3 +1,4 @@
+using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -44,6 +45,8 @@ internal sealed partial class OptionCheckBox : CheckBox, IOptionToggle
 /// <summary>A letter of the native appearance, to locate paragraphs and places on a map.</summary>
 internal sealed partial class OptionLetter : ToggleButton, IOptionToggle
 {
+    public OptionLetter() => this.WithoutFlash();
+
     public Action? Chosen { get; set; }
 
     public void Show(bool isChosen) => IsChecked = isChosen;

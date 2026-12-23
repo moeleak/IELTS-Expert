@@ -32,6 +32,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         this.context = context;
         this.section = section;
         InitializeComponent();
+        StartButton.MakeProminent();
         Heading.Text = section.Label;
         AutomationProperties.SetName(List, section.Label);
         foreach (var column in LibraryRowView.CreateColumns()) Header.ColumnDefinitions.Add(column);
@@ -210,7 +211,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
     {
         var menu = new MenuFlyout { Items = { Controls.MenuItem(L.T("Open"), () => Open(row), "menu-open") } };
         if (section == SidebarSection.Listening) menu.Items.Add(Controls.MenuItem(L.T("Intensive Listening"), () => model.Navigator.Open(new Activity.Intensive(row.Id)), "menu-intensive"));
-        if (section == SidebarSection.Intensive) menu.Items.Add(Controls.MenuItem(L.T("Practise"), () => model.Navigator.Open(new Activity.Practice(row.Id)), "menu-practise"));
+        if (section == SidebarSection.Intensive) menu.Items.Add(Controls.MenuItem(L.T("Practise"), () => model.Navigator.Open(new Activity.Exercise(row.Id)), "menu-practise"));
         return menu;
     }
 }

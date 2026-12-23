@@ -22,6 +22,7 @@ public sealed partial class HistoryPage : UserControl, IMainPage
         this.navigator = navigator;
         this.context = context;
         InitializeComponent();
+        OpenButton.MakeProminent();
         Heading.Text = SidebarSection.History.Label;
         AutomationProperties.SetName(List, SidebarSection.History.Label);
         foreach (var column in HistoryRowView.CreateColumns()) Header.ColumnDefinitions.Add(column);

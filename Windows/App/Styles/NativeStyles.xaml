@@ -74,6 +74,16 @@
     </Style>
 
     <!-- Buttons that show their own colours. Under the pointer they become a little darker, whatever their colour is. -->
+    <Style x:Key="DisabledAccentButtonStyle" BasedOn="{StaticResource AccentButtonStyle}" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource AccentButtonBackgroundDisabled}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource AccentButtonBorderBrushDisabled}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorDisabledBrush}" />
+    </Style>
+    <Style x:Key="CheckedToggleButtonStyle" BasedOn="{StaticResource DefaultToggleButtonStyle}" TargetType="ToggleButton">
+        <Setter Property="Background" Value="{ThemeResource ToggleButtonBackgroundChecked}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource ToggleButtonBorderBrushChecked}" />
+        <Setter Property="Foreground" Value="{ThemeResource ToggleButtonForegroundChecked}" />
+    </Style>
     <Style x:Key="PlainButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
