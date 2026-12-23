@@ -24,6 +24,6 @@ internal static class WritingTaskView
             annotations.Register(text);
             column.Children.Add(text);
         }
-        if (task.Image is { } image) column.Children.Add(new PackImage(reader, image, corner: theme is null ? 8 : 0) { HorizontalAlignment = HorizontalAlignment.Left });
+        if (task.Image is { } image) column.Children.Add(new PackImage(reader, image, corner: theme is null ? 8 : 0, isZoomable: false));
     }
 }

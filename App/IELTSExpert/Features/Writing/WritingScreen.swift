@@ -88,7 +88,7 @@ private struct NativeWritingView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Spend about \(run.task.minutes) minutes and write at least \(run.task.minimumWords) words").font(.callout).foregroundStyle(.secondary)
                 ForEach(Array(run.task.prompt.enumerated()), id: \.offset) { AnnotatedText($0.element, anchor: "prompt/\($0.offset)") }
-                if let image = run.task.image { PackImage(path: image).id(image) }
+                if let image = run.task.image { PackImage(path: image, isZoomable: false).id(image) }
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)

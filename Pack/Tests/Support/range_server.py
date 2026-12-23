@@ -3,8 +3,8 @@
 
 Usage: range_server.py <directory> [port]    Picks a free port by default and prints "PORT <port>" once it runs.
 
-GET /__fault?mode=<mode>&count=<n>          Makes the next n file requests fail in this way:
-  none | ignore-range | truncate | corrupt | status-503 | status-404 | wrong-total
+GET /__fault?mode=<mode>&count=<n>          Makes the next n file requests fail in this way, or take two seconds:
+  none | ignore-range | truncate | corrupt | status-503 | status-404 | wrong-total | slow
 GET /__log                                  Returns and clears the request log.
 """
 import json, os, re, signal, sys, threading, time
@@ -48,6 +48,8 @@ class Handler(BaseHTTPRequestHandler):
             log.append([url.path, wanted])
             mode = fault["mode"] if fault["count"] > 0 else "none"
             fault["count"] -= 1
+        if mode == "slow":
+            time.sleep(2)
         path = os.path.realpath(os.path.join(root, unquote(url.path).lstrip("/")))
         if mode.startswith("status-"):
             return self.reply(int(mode[7:]))

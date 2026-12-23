@@ -39,7 +39,7 @@ internal static class GroupView
         return view;
     }
 
-    private static PackImage Image(QuestionContext context, string path) => new(context.Reader, path, corner: context.Theme is null ? 8 : 0) { MaxWidth = 640, MaxHeight = context.Theme is null ? 520 : double.PositiveInfinity, HorizontalAlignment = HorizontalAlignment.Left };
+    private static PackImage Image(QuestionContext context, string path) => new(context.Reader, path, corner: context.Theme is null ? 8 : 0) { MaxWidth = 640, MaxHeight = context.Theme is null ? 520 : double.PositiveInfinity };
 
     private static IEnumerable<FrameworkElement> Body(QuestionContext context, QuestionGroup group)
     {

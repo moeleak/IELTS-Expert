@@ -41,7 +41,7 @@ private struct WritingPrompt: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 ForEach(Array(task.prompt.enumerated()), id: \.offset) { AnnotatedText($0.element, anchor: "prompt/\($0.offset)", style: TextStyle(isBold: true)) }
-                if let image = task.image { PackImage(path: image).id(image) }
+                if let image = task.image { PackImage(path: image, isZoomable: false).id(image) }
             }
             .padding(.leading, 16)
             .padding(.trailing, 32)

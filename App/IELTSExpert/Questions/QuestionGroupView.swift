@@ -128,7 +128,7 @@ struct QuestionGroupView: View {
     }
 }
 
-/// An image from the pack; click to enlarge.
+/// An image from the pack.
 struct PackImage: View {
     @Environment(\.examTheme) private var theme
     @Environment(LibraryModel.self) private var library
@@ -136,19 +136,20 @@ struct PackImage: View {
     @State private var error: String?
     @State private var isZoomed = false
     let path: String
+    /// Whether a click enlarges it.
+    var isZoomable = true
 
     var body: some View {
         Group {
             if let image {
-                Button { isZoomed = true } label: {
-                    Image(nsImage: image).resizable().scaledToFit()
-                        .frame(maxWidth: image.size.width, maxHeight: image.size.height)
-                        .background(.white)
-                        .clipShape(.rect(cornerRadius: theme == nil ? 8 : 0))
+                if isZoomable {
+                    Button { isZoomed = true } label: { picture(image) }
+                        .buttonStyle(.plain)
+                        .help("Click to enlarge")
+                        .accessibilityLabel("Question image")
+                } else {
+                    picture(image).accessibilityLabel("Question image")
                 }
-                .buttonStyle(.plain)
-                .help("Click to enlarge")
-                .accessibilityLabel("Question image")
             } else if let error {
                 ContentUnavailableView("Can’t Show Image", systemImage: "photo", description: Text(error))
             } else {
@@ -165,6 +166,13 @@ struct PackImage: View {
         .sheet(isPresented: $isZoomed) {
             if let image { ZoomedImage(image: image) }
         }
+    }
+
+    private func picture(_ image: NSImage) -> some View {
+        Image(nsImage: image).resizable().scaledToFit()
+            .frame(maxWidth: image.size.width, maxHeight: image.size.height)
+            .background(.white)
+            .clipShape(.rect(cornerRadius: theme == nil ? 8 : 0))
     }
 }
 

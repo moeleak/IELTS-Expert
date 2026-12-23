@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using IELTSExpert.Core.Format;
 using IELTSExpert.Core.Localization;
@@ -12,27 +13,64 @@ using Windows.Storage.Streams;
 
 namespace IELTSExpert.Questions;
 
-/// <summary>An image from the question pack; click to enlarge.</summary>
+/// <summary>An image from the question pack.</summary>
 internal sealed partial class PackImage : UserControl
 {
+    /// <summary>Pictures that are still in use, so that a page in another text size has them at once and doesn't move.</summary>
+    private static readonly ConditionalWeakTable<PackReader, Dictionary<string, WeakReference<BitmapImage>>> Known = [];
+
     private readonly PackReader reader;
     private readonly string path;
+    /// <summary>It is stretched to whatever size it gets, so it needs both.</summary>
+    private readonly ProgressRing ring = new() { Width = 32, Height = 32, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private readonly double corner;
+    private readonly bool isZoomable;
 
     /// <param name="corner">The radius of the corners.</param>
-    public PackImage(PackReader reader, string path, double corner)
+    /// <param name="isZoomable">Whether a click enlarges it.</param>
+    public PackImage(PackReader reader, string path, double corner, bool isZoomable = true)
     {
+        this.isZoomable = isZoomable;
         this.reader = reader;
         this.path = path;
         this.corner = corner;
         IsTabStop = false;
-        Content = new ProgressRing { MinHeight = 160, Width = 32 };
-        Loaded += ShowAsync;
+        if (Known.GetOrCreateValue(reader).TryGetValue(path, out var known) && known.TryGetTarget(out var image))
+        {
+            Show(image);
+            return;
+        }
+        AutomationProperties.SetAutomationId(ring, "image-loading");
+        AutomationProperties.SetName(ring, L.T("Question image"));
+        // Keeps some room for the picture.
+        Content = new Grid { Height = 160, Children = { ring } };
+        Loaded += LoadAsync;
     }
 
-    private async void ShowAsync(object sender, RoutedEventArgs args)
+    private void Show(BitmapImage image)
     {
-        Loaded -= ShowAsync;
+        // A picture is never larger than it is by itself, so that it stays sharp.
+        var view = new Image { Source = image, Stretch = Stretch.Uniform };
+        var picture = new Border { Child = view, Background = new SolidColorBrush(Colors.White), CornerRadius = new CornerRadius(corner), MaxWidth = image.PixelWidth, MaxHeight = image.PixelHeight, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var content = isZoomable ? (FrameworkElement)ZoomButton(picture, image) : picture;
+        var named = isZoomable ? content : view;
+        AutomationProperties.SetName(named, L.T("Question image"));
+        AutomationProperties.SetAutomationId(named, "question-image");
+        HorizontalAlignment = HorizontalAlignment.Left;
+        Content = content;
+    }
+
+    /// <summary>The ring would only flicker when the picture comes from this computer.</summary>
+    private async void ShowRingAsync()
+    {
+        await Task.Delay(300);
+        ring.Visibility = Visibility.Visible;
+    }
+
+    private async void LoadAsync(object sender, RoutedEventArgs args)
+    {
+        Loaded -= LoadAsync;
+        ShowRingAsync();
         try
         {
             using var stream = new InMemoryRandomAccessStream();
@@ -40,7 +78,8 @@ internal sealed partial class PackImage : UserControl
             stream.Seek(0);
             var image = new BitmapImage();
             await image.SetSourceAsync(stream);
-            Content = Preview(image);
+            Known.GetOrCreateValue(reader)[path] = new WeakReference<BitmapImage>(image);
+            Show(image);
         }
         catch (OperationCanceledException) { }
         catch (PackException error) { ShowFailure(error.Message); }
@@ -50,13 +89,12 @@ internal sealed partial class PackImage : UserControl
 
     private void ShowFailure(string message) => Content = new MessageView("\uE783", L.T("Can’t Show Image"), message);
 
-    private Button Preview(BitmapImage image)
+    private Button ZoomButton(Border picture, BitmapImage image)
     {
         var button = new Button
         {
             Style = Styles.Find("PlainButtonStyle"),
-            // A picture is never larger than it is by itself, so that it stays sharp.
-            Content = new Border { Child = new Image { Source = image, Stretch = Stretch.Uniform }, Background = new SolidColorBrush(Colors.White), CornerRadius = new CornerRadius(corner), MaxWidth = image.PixelWidth, MaxHeight = image.PixelHeight },
+            Content = picture,
             CornerRadius = new CornerRadius(corner),
             // Lines up with the text.
             Padding = default,
@@ -65,8 +103,6 @@ internal sealed partial class PackImage : UserControl
             AllowFocusOnInteraction = false,
         };
         ToolTipService.SetToolTip(button, L.T("Click to enlarge"));
-        AutomationProperties.SetName(button, L.T("Question image"));
-        AutomationProperties.SetAutomationId(button, "question-image");
         button.Click += async (_, _) => await EnlargeAsync(image);
         return button;
     }
