@@ -38,7 +38,6 @@ public final class LibraryModel: Synced {
 
     @ObservationIgnored private var revision: UInt64?
     @ObservationIgnored private var contentRevision: UInt64?
-    @ObservationIgnored private var content_: LibraryContent?
     @ObservationIgnored private var list = Cache<ListKey, LibraryList>()
 
     private struct ListKey: Equatable {
