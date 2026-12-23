@@ -1,3 +1,4 @@
+import AppKit
 import IELTSPackKit
 import XCTest
 
@@ -422,6 +423,70 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(close.waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 1)
         XCTAssert(close.exists)
+    }
+
+    /// The options cover the whole exam, so nothing below may change the mouse pointer or receive what is typed. Afterwards typing goes on where it stopped.
+    func testOptionsCoverTheExam() throws {
+        relaunchInComputerStyle()
+        let unit = try unit(.reading) { $0.groups.contains { $0.kind == .completion } }
+        open(unit, in: "sidebar-reading")
+        let number = try XCTUnwrap(unit.groups.first { $0.kind == .completion }?.questions.first).number
+        let blank = "blank-\(number)"
+        element("number-\(number)").click()
+        let places = [center(of: element("passage").textViews.element(boundBy: 1)), center(of: element(blank))]
+        let arrow = pointer(at: center(of: element("exam-options")))
+        for place in places { XCTAssertNotEqual(pointer(at: place), arrow, "text has the pointer of buttons") }
+        focus(element(blank))
+        window.typeKey("a", modifierFlags: [])
+
+        element("exam-options").click()
+        XCTAssert(element("close-options").waitForExistence(timeout: 5))
+        for place in places { XCTAssertEqual(pointer(at: place), arrow, "the text below the options sets the pointer") }
+        window.typeKey("b", modifierFlags: [])
+        capture("exam-options-cover")
+        window.typeKey(.escape, modifierFlags: [])
+        XCTAssert(element("close-options").waitForNonExistence(timeout: 5))
+        window.typeKey("c", modifierFlags: [])
+        XCTAssertEqual(element(blank).value as? String, "ac")
+        XCTAssertNotEqual(pointer(at: places[0]), arrow)
+
+        // The cursor stays in the blank when another question becomes the current one. Giving it back must not change that.
+        let other = element("number-\(try XCTUnwrap(unit.groups.first { $0.kind != .completion }?.questions.first).number)")
+        other.click()
+        element("exam-options").click()
+        element("close-options").click()
+        XCTAssert(element("close-options").waitForNonExistence(timeout: 5))
+        XCTAssert(other.isSelected, "the options changed the current question")
+        exitComputerStyle()
+
+        let writing = catalog.writing[0]
+        open(id: writing.id, title: writing.title, in: "sidebar-writing")
+        XCTAssert(element("essay").waitForExistence(timeout: 10))
+        let essay = center(of: element("essay"))
+        focus(element("essay"))
+        window.typeKey("a", modifierFlags: [])
+        element("exam-options").click()
+        XCTAssert(element("close-options").waitForExistence(timeout: 5))
+        XCTAssertEqual(pointer(at: essay), arrow, "the essay below the options sets the pointer")
+        window.typeKey("b", modifierFlags: [])
+        element("close-options").click()
+        XCTAssert(element("close-options").waitForNonExistence(timeout: 5))
+        window.typeKey("c", modifierFlags: [])
+        XCTAssertEqual(element("essay").value as? String, "ac")
+        exitComputerStyle()
+    }
+
+    /// A fixed place in the window, which stays the same when the element moves or disappears.
+    private func center(of element: XCUIElement) -> XCUICoordinate {
+        window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: element.frame.midX - window.frame.minX, dy: element.frame.midY - window.frame.minY))
+    }
+
+    /// Identifies the mouse pointer by its hot spot. Comes from a little further left, because the pointer only changes when the mouse moves.
+    private func pointer(at place: XCUICoordinate) -> NSPoint? {
+        place.withOffset(CGVector(dx: -12, dy: 0)).hover()
+        place.hover()
+        Thread.sleep(forTimeInterval: 0.5)
+        return NSCursor.currentSystem?.hotSpot
     }
 
     private func addNote(toText index: Int, typing text: String?) {

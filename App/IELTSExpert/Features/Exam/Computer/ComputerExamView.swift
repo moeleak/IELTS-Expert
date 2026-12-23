@@ -30,6 +30,7 @@ struct ComputerExamView: View {
         } navigation: {
             PartNavigation(session: session, isSubmitting: $isSubmitting)
         }
+        .disabled(isWaiting)
         .overlay { if isWaiting { ListeningStart(isMock: session.isMock, onStart: onStart, onExit: onExit) } }
     }
 

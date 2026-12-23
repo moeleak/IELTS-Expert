@@ -78,7 +78,7 @@ jobs:
           - name: sections
             tests: testEverySectionOpensInBothAppearancesAndLanguages testTrainingModules testAppearanceCanBeChosenInSettings testLanguageCanBeChosenInSettings testOptionTextCanBeClickedAndSelected
           - name: exam-style
-            tests: testComputerStyleAnswersEveryQuestionKind testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus
+            tests: testComputerStyleAnswersEveryQuestionKind testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

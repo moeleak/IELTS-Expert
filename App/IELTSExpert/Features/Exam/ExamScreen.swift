@@ -24,8 +24,9 @@ struct ExamScreen: View {
         }
         .environment(session)
         .navigationTitle(run.title)
-        .focusedSceneValue(\.examRun, run)
-        .focusedSceneValue(\.audioPlayer, run.isLiveMock ? nil : run.audio)
+        // The menu commands must not work behind the notice that waits for Play.
+        .focusedSceneValue(\.examRun, isWaiting ? nil : run)
+        .focusedSceneValue(\.audioPlayer, isWaiting || run.isLiveMock ? nil : run.audio)
         .task(id: isWaiting) {
             guard !isWaiting else { return }
             hasStarted = true

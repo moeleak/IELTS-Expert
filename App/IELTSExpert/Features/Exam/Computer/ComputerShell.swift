@@ -28,6 +28,7 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
     @State private var notes = ExamNotes()
     @State private var showsOptions = false
     @State private var showsMessages = false
+    @State private var coveredFocus: CoveredFocus?
 
     /// Whether the submission page is showing.
     @Binding var isSubmitting: Bool
@@ -60,6 +61,16 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
             }
             if notes.isPresented { notesPanel }
         }
+        // Text views and fields react to the mouse and keyboard even below another view. Moving them out of the window stops that and, unlike removing them, keeps their state.
+        .offset(x: showsOptions ? 100_000 : 0)
+        .disabled(showsOptions)
+        .accessibilityHidden(showsOptions)
+        .onChange(of: showsOptions) {
+            guard !showsOptions, let focus = coveredFocus else { return }
+            coveredFocus = nil
+            // The fields are enabled again only after this update.
+            Task { focus.restore() }
+        }
         .overlay(alignment: .topTrailing) { if showsMessages { messages } }
         .overlay { if showsOptions { ExamOptions(isPresented: $showsOptions, textSize: $textSize, contrast: $contrast, onSubmissionPage: { isSubmitting = true }, onExit: onExit) } }
         .font(theme.font())
@@ -88,7 +99,11 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
             Spacer(minLength: 8)
             Image(systemName: "wifi").font(.system(size: 18, weight: .semibold)).frame(width: 54, height: 56).accessibilityLabel("Connected")
             HeaderButton(title: "Messages", symbol: "bell") { showsMessages.toggle() }
-            HeaderButton(title: "Options", symbol: "line.3.horizontal") { showsOptions = true }
+            HeaderButton(title: "Options", symbol: "line.3.horizontal") {
+                // First, so that a blank is already disabled when it loses the cursor.
+                showsOptions = true
+                coveredFocus = CoveredFocus(takingFrom: NSApp.keyWindow)
+            }
                 .accessibilityIdentifier("exam-options")
             if !isSubmitting {
                 HeaderButton(title: notes.isPresented ? "Hide notes" : "Show notes", symbol: "square.and.pencil") { notes.isPresented.toggle() }
@@ -143,8 +158,31 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
             ArrowButton(title: "Previous", symbol: "arrow.left", fill: theme[\.previousButton], action: isSubmitting ? { isSubmitting = false } : previous)
             ArrowButton(title: "Next", symbol: "arrow.right", fill: theme[\.button], action: isSubmitting ? nil : next)
         }
+        // The text below would otherwise set its own pointer.
+        .contentShape(.rect)
+        .onContinuousHover { if case .active = $0 { NSCursor.arrow.set() } }
         .padding(.trailing, 32)
         .padding(.bottom, 34)
+    }
+}
+
+/// The field or editor that had the cursor before the options covered it.
+private struct CoveredFocus {
+    private weak var view: NSView?
+    private let selection: NSRange
+
+    /// Takes the focus away, because a text editor would keep it even when disabled. Nil if nothing is being edited.
+    init?(takingFrom window: NSWindow?) {
+        guard let window, let text = window.firstResponder as? NSTextView, text.isEditable else { return nil }
+        // All fields of a window share one text view for editing.
+        view = text.isFieldEditor ? text.delegate as? NSView : text
+        selection = text.selectedRange()
+        window.makeFirstResponder(nil)
+    }
+
+    func restore() {
+        guard let view, let window = view.window, window.makeFirstResponder(view) else { return }
+        (window.firstResponder as? NSTextView)?.setSelectedRange(selection)
     }
 }
 
