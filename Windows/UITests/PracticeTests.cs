@@ -211,7 +211,9 @@ public class PracticeTests
         app.Click("sidebar-listening");
         app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());
         app.Find("questions");
-        app.Click(appearance == Computer ? "start-audio" : "play-pause");
+        // Without speakers the player fails as soon as it has loaded the sound.
+        Thread.Sleep(1000);
+        app.Click(appearance == Computer ? "start-audio" : app.Has("retry-audio") ? "retry-audio" : "play-pause");
         var failure = "";
         app.WaitUntil(() => (failure = app.Has("audio-failure") ? app.Text("audio-failure") : "").Length > 0 || app.Has("audio-time") && app.Text("audio-time") is not ("0:00" or ""));
         app.Screenshot("sound");
