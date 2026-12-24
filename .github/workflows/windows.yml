@@ -32,86 +32,224 @@ defaults:
     working-directory: Windows
 
 jobs:
-  measure:
-    name: Measure
-    runs-on: windows-2025
-    timeout-minutes: 20
-    permissions: { contents: read, actions: read }
+  core:
+    name: Core tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04 }
+          - { os: windows-2025, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
     steps:
-      - uses: actions/download-artifact@v8
-        with: { name: IELTS-Expert-Preview-x64, path: build/new, run-id: 51472780352, github-token: "${{ github.token }}" }
-      - uses: actions/download-artifact@v8
-        with: { name: IELTS-Expert-Preview-x64, path: build/old, run-id: 51373315693, github-token: "${{ github.token }}" }
-      - uses: actions/download-artifact@v8
-        with: { name: windows-sample-pack, path: build/sample, run-id: 51472780352, github-token: "${{ github.token }}" }
-      - name: Measure
-        working-directory: build
+      - uses: actions/checkout@v7
+      # The crates that the library uses. Its own code is always built, because every file looks new after a checkout.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-windows-tests-${{ matrix.os }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - run: dotnet build Bridge.Tests
+      # Nothing may depend on the language of the system. Turkish has its own rules for the letter i.
+      - run: dotnet test --project Bridge.Tests --no-build
+        env: { TEST_CULTURE: en-US }
+      - run: dotnet test --project Bridge.Tests --no-build
+        env: { TEST_CULTURE: zh-CN }
+      - run: dotnet test --project Bridge.Tests --no-build
+        env: { TEST_CULTURE: tr-TR }
+      # The other workflow does the same on Linux.
+      - name: Test the core library by itself
+        if: runner.os == 'Windows'
+        working-directory: Core
+        run: cargo test --package ielts-core --target ${{ matrix.target }}
+
+  sample:
+    name: Sample pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-windows-sample-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - run: make sample
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-sample-pack
+          path: build/sample
+
+  app:
+    name: App (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: x64, os: windows-2025 }
+          - { platform: arm64, os: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ matrix.platform }}-${{ hashFiles('Windows/Directory.Packages.props') }}
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-windows-release-${{ matrix.platform }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - name: Build
         run: |
-          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          foreach ($configuration in 'Preview', 'Release') {
+            dotnet publish App -c $configuration -r win-${{ matrix.platform }} -p:Platform=${{ matrix.platform }} -o ../build/windows/$configuration
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      # Nothing else has to be installed, so it may only need libraries that belong to Windows.
+      - name: Check the core library
+        run: |
+          $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          $needed = & $dumpbin /nologo /dependents ../build/windows/Release/ielts_core.dll | Select-String '^\s+(\S+\.dll)$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+          if (-not $needed) { throw 'dumpbin found no libraries' }
+          "It needs $($needed -join ', ')"
+          $foreign = $needed | Where-Object { $_ -match '^(vcruntime|msvcp|concrt)' -or ($_ -notlike 'api-ms-win-*' -and -not (Test-Path "$env:SystemRoot\System32\$_")) }
+          if ($foreign) { throw "These don't belong to Windows: $($foreign -join ', ')" }
+      - name: Check the products
+        run: |
+          foreach ($configuration in 'Preview', 'Release') {
+            $folder = Resolve-Path ../build/windows/$configuration
+            Get-ChildItem $folder -Filter *.pri | Format-Table Name, Length
+            if (-not (Test-Path $folder/IELTSExpert.pri) -and -not (Test-Path $folder/resources.pri)) { throw "The resource file is missing in $configuration" }
+            $app = Start-Process $folder/IELTSExpert.exe -PassThru
+            Start-Sleep 10
+            $app.Refresh()
+            if ($app.HasExited) { throw ('{0} ended with code {1:X8}' -f $configuration, $app.ExitCode) }
+            "$configuration runs, window '$($app.MainWindowTitle)', $([int] ($app.WorkingSet64 / 1MB)) MB"
+            Stop-Process $app
+            "{0:N0} MB in {1} files" -f ((Get-ChildItem $folder -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), (Get-ChildItem $folder -Recurse -File).Count
+          }
+      # Once for all groups of tests, because they use the core library, too.
+      - name: Build the UI tests
+        if: matrix.platform == 'x64'
+        run: dotnet publish UITests -c Release -o ../build/windows/UITests
+      - name: Show crashes
+        if: failure()
+        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2 } -MaxEvents 10 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
+      - uses: actions/upload-artifact@v7
+        if: matrix.platform == 'x64'
+        with:
+          name: ui-tests
+          path: build/windows/UITests
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IELTS-Expert-Preview-${{ matrix.platform }}
+          path: build/windows/Preview
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-${{ matrix.platform }}
+          path: build/windows/Release
+
+  ui:
+    name: UI tests (${{ matrix.group }})
+    needs: [app, sample]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: practice
+            filter: FullyQualifiedName~PracticeTests
+          - group: modules
+            filter: FullyQualifiedName~ModuleTests|FullyQualifiedName~IntensiveTests
+          # Everything else, so that no test is forgotten.
+          - group: shell
+            filter: FullyQualifiedName!~PracticeTests&FullyQualifiedName!~ModuleTests&FullyQualifiedName!~IntensiveTests
+          # Most laptops show everything larger.
+          - group: scaled-125
+            filter: TestCategory=Scaled
+            scale: 125
+          - group: scaled-150
+            filter: TestCategory=Scaled
+            scale: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: IELTS-Expert-Preview-x64
+          path: build/app
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-sample-pack
+          path: build/sample
+      - uses: actions/download-artifact@v8
+        with:
+          name: ui-tests
+          path: build/ui-tests
+      - name: Prepare the desktop
+        run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          $pack = (Resolve-Path sample/sample.ieltspack).Path
-          $byId = [System.Windows.Automation.AutomationElement]::AutomationIdProperty
-          $row = [System.Windows.Automation.OrCondition]::new([System.Windows.Automation.PropertyCondition]::new($byId, 'unit-sample-r1'), [System.Windows.Automation.PropertyCondition]::new($byId, 'unit-sample-l1'))
-          Add-Type -Namespace Native -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, nuint extra); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(nint window);'
-          function Find($root, $id) {
-            $condition = [System.Windows.Automation.PropertyCondition]::new($byId, $id)
-            foreach ($attempt in 1..400) { if ($found = $root.FindFirst('Descendants', $condition)) { return $found }; Start-Sleep -Milliseconds 25 }
-            throw "$id didn't appear"
-          }
-          function Click($element, $times) {
-            $box = $element.Current.BoundingRectangle
-            [Native.Mouse]::SetCursorPos([int] ($box.X + $box.Width / 2), [int] ($box.Y + $box.Height / 2)) | Out-Null
-            Start-Sleep -Milliseconds 100
-            foreach ($click in 1..$times) { [Native.Mouse]::mouse_event(2, 0, 0, 0, 0); [Native.Mouse]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 60 }
-          }
-          function Used($app, $seconds) {
-            $app.Refresh(); $before = $app.TotalProcessorTime.TotalMilliseconds
-            Start-Sleep $seconds
-            $app.Refresh(); $app.TotalProcessorTime.TotalMilliseconds - $before
-          }
-          $results = foreach ($round in 0..3) {
-            foreach ($version in 'old', 'new') {
-              $support = Join-Path $env:RUNNER_TEMP "support-$version-$round"
-              $watch = [System.Diagnostics.Stopwatch]::StartNew()
-              $app = Start-Process (Resolve-Path "$version/IELTSExpert.exe") -PassThru -ArgumentList '-SupportDirectory', $support, '-UpdateChecks', 'NO', '-SilentAudio', '1', '-PackPath', $pack, '-Language', 'en', '-ExamAppearance', 'native'
-              while ($true) { $app.Refresh(); if ($app.MainWindowHandle -ne 0) { break }; if ($app.HasExited) { throw "$version ended" }; Start-Sleep -Milliseconds 2 }
-              $window = $watch.ElapsedMilliseconds
-              $element = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
-              while (-not $element.FindFirst('Descendants', $row)) { if ($watch.ElapsedMilliseconds -gt 30000) { throw "$version shows no list" }; Start-Sleep -Milliseconds 5 }
-              $list = $watch.ElapsedMilliseconds
-              Start-Sleep 5; $app.Refresh(); $used = [int] $app.TotalProcessorTime.TotalMilliseconds
-              $idle = Used $app 5
-              $workingSet = [int] ($app.WorkingSet64 / 1MB); $private = [int] ($app.PrivateMemorySize64 / 1MB); $threads = $app.Threads.Count
-              [Native.Mouse]::SetForegroundWindow($app.MainWindowHandle) | Out-Null
-              $target = Find $element 'sidebar-mock'
-              $watch.Restart()
-              Click $target 1
-              Find $element 'start-listening' | Out-Null
-              $mock = $watch.ElapsedMilliseconds - 160
-              Start-Sleep 1
-              Click (Find $element 'sidebar-listening') 1
-              Start-Sleep 1
-              $watch.Restart()
-              Click (Find $element 'unit-sample-l1') 2
-              $play = Find $element 'play-pause'
-              $open = $watch.ElapsedMilliseconds
-              Start-Sleep 3
-              if ($play.Current.Name -eq 'Pause') { Click (Find $element 'play-pause') 1; Start-Sleep 1 }
-              $paused = 0
-              # The track has 8 seconds, so it has ended before the next click.
-              $parts = foreach ($part in 1..7) { Click (Find $element 'play-pause') 1; Start-Sleep 1; Used $app 5; Start-Sleep 4 }
-              $playing = $parts[6]
-              $name = (Find $element 'play-pause').Current.Name
-              [pscustomobject]@{ round = $round; version = $version; window = $window; list = $list; used = $used; idle = $idle; workingSet = $workingSet; private = $private; threads = $threads; mock = $mock; open = $open; paused = $paused; playing = $playing; parts = ($parts | ForEach-Object { [int] $_ }) -join '/'; state = $name; after = [int] ($app.PrivateMemorySize64 / 1MB) }
-              Stop-Process $app; $app.WaitForExit()
-            }
-          }
-          $results | Format-Table * | Out-String -Width 200
-          foreach ($group in $results | Where-Object round -gt 0 | Group-Object version) {
-            $line = foreach ($name in 'window', 'list', 'used', 'idle', 'workingSet', 'private', 'threads', 'mock', 'open', 'paused', 'playing', 'after') { $sorted = @($group.Group.$name | Sort-Object); "$name $($sorted[$sorted.Count / 2])" }
-            "MEDIAN $($group.Name): $($line -join ', ')"
-          }
-          foreach ($version in 'old', 'new') { $files = Get-ChildItem $version -Recurse -File; "SIZE $version`: {0:N1} MB in {1} files" -f (($files | Measure-Object Length -Sum).Sum / 1MB), $files.Count }
-          $old = Get-ChildItem old -Recurse -File | ForEach-Object { [pscustomobject]@{ Name = $_.FullName.Substring((Resolve-Path old).Path.Length); Length = $_.Length } }
-          $new = Get-ChildItem new -Recurse -File | ForEach-Object { [pscustomobject]@{ Name = $_.FullName.Substring((Resolve-Path new).Path.Length); Length = $_.Length } }
-          Compare-Object $old $new -Property Name, Length | Sort-Object Name | Format-Table | Out-String -Width 200
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\IELTSExpert.exe'
+          New-Item $key -Force | Out-Null
+          New-ItemProperty $key DumpFolder -Value (New-Item -ItemType Directory -Force ../build/screenshots).FullName -PropertyType ExpandString | Out-Null
+          New-ItemProperty $key DumpType -Value 1 -PropertyType DWord | Out-Null
+      - run: ../build/ui-tests/IELTSExpert.UITests.exe --filter '${{ matrix.filter }}' --output Detailed --report-trx --results-directory ../build/screenshots
+        env:
+          APP_PATH: ${{ github.workspace }}\build\app\IELTSExpert.exe
+          PACK_PATH: ${{ github.workspace }}\build\sample\sample.ieltspack
+          SCREENSHOTS: ${{ github.workspace }}\build\screenshots
+          DISPLAY_SCALE: ${{ matrix.scale }}
+      - name: Show crashes
+        if: failure()
+        run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2 } -MaxEvents 10 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-screenshots-${{ matrix.group }}
+          path: build/screenshots
+
+  installer:
+    name: Installer
+    needs: [app, sample]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      INNO: innosetup-7.1.1-x64.exe
+      INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: windows-*
+          path: build/artifacts
+      - name: Get Inno Setup
+        run: |
+          gh release download is-7_1_1 --repo jrsoftware/issrc --pattern $env:INNO --dir $env:RUNNER_TEMP
+          $file = Join-Path $env:RUNNER_TEMP $env:INNO
+          if ((Get-FileHash $file).Hash -ne $env:INNO_SHA256) { throw 'Inno Setup has an unexpected checksum' }
+          Start-Process $file -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\inno" -Wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build
+        run: |
+          $version = [regex]::Match((Get-Content ../Shared/Config.xcconfig -Raw), '(?m)^MARKETING_VERSION *= *(\S+)').Groups[1].Value
+          $artifacts = Resolve-Path ../build/artifacts
+          & "$env:RUNNER_TEMP\inno\ISCC.exe" /Q "/DAppVersion=$version" "/DX64=$artifacts\windows-release-x64" "/DARM64=$artifacts\windows-release-arm64" /O..\build\installer Installer\IELTSExpert.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem ../build/installer | Format-Table Name, Length
+      - name: Test
+        run: ./Installer/test.ps1 -Setup (Resolve-Path ../build/installer/*.exe) -Pack (Resolve-Path ../build/artifacts/windows-sample-pack/sample.ieltspack)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IELTS-Expert-Setup
+          path: build/installer
