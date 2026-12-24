@@ -224,6 +224,25 @@ public class PracticeTests
         Assert.AreEqual(typed.Width, app.Ink(first).Width, 3);
     }
 
+    /// <summary>A column is as wide as its widest text, and at 125% or 150% the borders are rounded to whole points of the screen.</summary>
+    [TestMethod, TestCategory("Scaled")]
+    [DataRow(Native)]
+    [DataRow(Computer)]
+    public void WordsInTablesAreNotBroken(string appearance)
+    {
+        static Block.Table? Table(QuestionGroup group) => (group.Body as QuestionBody.Completion)?.Content[0] as Block.Table;
+        var unit = Unit(Subject.Reading, unit => unit.Groups.Any(group => Table(group) is not null));
+        var group = unit.Groups.First(group => Table(group) is not null);
+        using var app = Start(appearance);
+        Open(app, unit);
+        app.Click($"number-{group.Questions[^1].Number}");
+        Thread.Sleep(600);
+        app.Screenshot(appearance);
+        // The first column has one word in every row.
+        var heights = Table(group)!.Content.Rows.Select((_, row) => app.Place($"{group.Id}/content/0/{row}.0/0").Height).ToList();
+        Assert.IsLessThan(1.5 * heights.Min(), heights.Max(), string.Join(", ", heights));
+    }
+
     /// <summary>All other tests use an output that is silent. The machines that run them may have no speakers, and then the app has to say so.</summary>
     [TestMethod]
     [DataRow(Native)]
