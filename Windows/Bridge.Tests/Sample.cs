@@ -50,10 +50,15 @@ internal sealed class Sample : IDisposable
         System.IO.File.Copy(File, file);
         Assert.IsNull(await sample.Library.OpenCustomPackAsync(file));
         var content = sample.Library.Content!;
-        sample.Store = new RecordStore(sample.database, content.PackId());
+        sample.Store = sample.CreateStore();
         sample.Context = new PracticeContext(content, sample.Store, sample.CreateOutput, sample.Time);
         return sample;
     }
+
+    /// <summary>The same records once more.</summary>
+    public RecordStore CreateStore() => new(database, Library.Content!.PackId());
+
+    public void DamageRecords() => Script("for t in ('attempts', 'mistakes'): db.execute(f'DROP TABLE {t}')");
 
     /// <summary>From now on saving fails, as on a full disk.</summary>
     public void BlockWrites() => Script("for t in ('attempts', 'essays'):\n for c in ('INSERT', 'UPDATE'): db.execute(f\"CREATE TRIGGER block_{t}_{c} BEFORE {c} ON {t} BEGIN SELECT RAISE(ABORT, 'full'); END\")");

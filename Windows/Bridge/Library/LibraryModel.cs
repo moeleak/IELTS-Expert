@@ -100,7 +100,7 @@ public sealed class LibraryModel : CoreMirror<CoreLibraryModel, LibraryState>, I
 
     /// <summary>The units of a section with their records, as they are now.</summary>
     public LibraryList List(SidebarSection section, PracticeContext context) =>
-        new(Ask(core => core.Rows(section, context.Content, context.Store.Core), null) ?? throw new ObjectDisposedException(nameof(LibraryModel)));
+        new(context.Store.Call(records => Ask(core => core.Rows(section, context.Content, records), null)) ?? throw new ObjectDisposedException(nameof(LibraryModel)));
 
     /// <summary>Stops everything and closes the pack. Call it when the app closes.</summary>
     public void Dispose() => Close(core => core.Close());
