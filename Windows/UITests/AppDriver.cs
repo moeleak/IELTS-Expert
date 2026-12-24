@@ -211,6 +211,37 @@ public sealed class AppDriver : IDisposable
         Assert.AreEqual(left.Left - window.Left, window.Right - right.Right, 16, $"{first} {left} and {last} {right} in the window {window}");
     }
 
+    /// <summary>Checks that the words on a button are completely visible. When they are cut off, they fill all the room between its margins.</summary>
+    public void AssertNotCut(string id)
+    {
+        const double Margin = 15;
+        var (button, words) = (Place(id), Ink(id));
+        var room = Math.Min(words.Left - button.Left, button.Right - words.Right) * 100.0 / DisplayScale.Current();
+        Assert.IsGreaterThanOrEqualTo(Margin, room, $"{id} {button} has the words {words}");
+    }
+
+    /// <summary>The place of everything that is drawn on a button or in a field, inside of its border.</summary>
+    public Rectangle Ink(string id)
+    {
+        const int Border = 4;
+        var area = Rectangle.Inflate(Place(id), -Border, -Border);
+        using var image = new Bitmap(area.Width, area.Height);
+        using (var graphics = Graphics.FromImage(image)) graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
+        var background = image.GetPixel(0, area.Height / 2);
+        var ink = Rectangle.Empty;
+        for (var y = 0; y < image.Height; y++)
+        {
+            for (var x = 0; x < image.Width; x++)
+            {
+                var color = image.GetPixel(x, y);
+                if (Math.Abs(color.R - background.R) + Math.Abs(color.G - background.G) + Math.Abs(color.B - background.B) < 120) continue;
+                var point = new Rectangle(area.X + x, area.Y + y, 1, 1);
+                ink = ink.IsEmpty ? point : Rectangle.Union(ink, point);
+            }
+        }
+        return ink;
+    }
+
     // MARK: Mouse and keyboard
 
     public void Click(string id) => Click(Place(id).Center());

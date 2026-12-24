@@ -201,6 +201,29 @@ public class PracticeTests
         }
     }
 
+    [TestMethod]
+    [DataRow(Native)]
+    [DataRow(Computer)]
+    public void AnswersLookTheSameWhenAPracticeIsOpenedAgain(string appearance)
+    {
+        var (unit, group) = Example(QuestionKind.Completion);
+        var (first, second) = ($"blank-{group.Questions[0].Number}", $"blank-{group.Questions[1].Number}");
+        using var app = Start(appearance);
+        Open(app, unit);
+        app.ClickInto(first);
+        Keyboard.Type("one");
+        app.ClickInto(second);
+        app.WaitForFocus(second);
+        app.Screenshot($"{appearance}-typed");
+        var typed = app.Ink(first);
+        Close(app);
+        Open(app, unit);
+        app.WaitUntil(() => app.Value(first) == "one");
+        app.Screenshot($"{appearance}-again");
+        // The number of the question belongs to an empty blank.
+        Assert.AreEqual(typed.Width, app.Ink(first).Width, 3);
+    }
+
     /// <summary>All other tests use an output that is silent. The machines that run them may have no speakers, and then the app has to say so.</summary>
     [TestMethod]
     [DataRow(Native)]
