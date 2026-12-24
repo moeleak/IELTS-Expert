@@ -10,14 +10,15 @@ jobs:
   repeat:
     name: Repeat one test, ${{ matrix.name }}
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: main, ref: origin/main }
-          - { name: before, ref: 7eb975e94 }
-          - { name: after, ref: 45e18eb98 }
+          - { name: main-4, ref: origin/main, load: 4 }
+          - { name: main-12, ref: origin/main, load: 12 }
+          - { name: port-4, ref: 45e18eb98, load: 4 }
+          - { name: port-12, ref: 45e18eb98, load: 12 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,7 +27,10 @@ jobs:
       - run: |
           sed -i '' 's/^        capture("evidence-.*$/&; if evidence != "" { return }/' macOS/IELTSExpertUITests/PracticeFlowTests.swift
           git diff
-      - run: make test-ui UI_TESTS=testListeningFromAnswerToReview XCODEBUILD_FLAGS="-test-iterations 14"
+      - run: |
+          make build-tests sample
+          for ((i = 0; i < ${{ matrix.load }}; i++)); do yes > /dev/null & done
+          make test-ui UI_TESTS=testListeningFromAnswerToReview XCODEBUILD_FLAGS="-test-iterations 20"
       - if: always()
         run: xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots
       - uses: actions/upload-artifact@v7
