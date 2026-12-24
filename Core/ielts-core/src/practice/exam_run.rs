@@ -443,7 +443,12 @@ impl ExamRun {
     }
 
     fn save_attempt(&self, state: &mut State, is_forced: bool) {
-        if state.is_closed || state.is_discarded {
+        if state.is_closed {
+            return;
+        }
+        // They belong to the unit and stay when the attempt is discarded.
+        self.notes.save();
+        if state.is_discarded {
             return;
         }
         let (Some(attempt), Some(answers)) =

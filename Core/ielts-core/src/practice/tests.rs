@@ -255,7 +255,7 @@ impl Fixture {
 
     fn triggers() -> impl Iterator<Item = (&'static str, &'static str)> {
         let changes = ["INSERT", "UPDATE"];
-        let tables = ["attempts", "essays"].into_iter();
+        let tables = ["attempts", "essays", "annotations"].into_iter();
         tables.flat_map(move |table| changes.map(|change| (table, change)))
     }
 }

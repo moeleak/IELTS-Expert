@@ -58,6 +58,8 @@ struct State {
     clock: PracticeClock,
     /// The time of the clock when the text has to be saved.
     save_time: Option<f64>,
+    /// The last attempt to save the drafts didn't work, so they are different from those on the disk.
+    has_failed: bool,
     submission: PersistentWrite,
     /// Whether the version on the screen was the last one that had to wait in [`Self::submission`].
     is_waiting: bool,
@@ -229,6 +231,8 @@ impl WritingRun {
 impl WritingRun {
     /// In seconds.
     const SAVE_DELAY: f64 = 1.0;
+    /// After a failure, for example because the disk is full.
+    const RETRY_DELAY: f64 = 10.0;
 
     /// There has to be at least one task.
     pub fn new(
@@ -270,6 +274,7 @@ impl WritingRun {
                 texts,
                 clock: practice_clock,
                 save_time: None,
+                has_failed: false,
                 submission: PersistentWrite::default(),
                 is_waiting: false,
                 content: Some(content),
@@ -279,11 +284,18 @@ impl WritingRun {
 
     fn save_essays(&self, state: &mut State) {
         state.save_time = None;
-        if state.is_submitted || state.is_discarded || state.content.is_none() {
+        if state.content.is_none() {
+            return;
+        }
+        self.notes.save();
+        if state.is_submitted || state.is_discarded {
             return;
         }
         let changed = self.update(state);
-        self.store.save_essays(&changed);
+        state.has_failed = !self.store.save_essays(&changed);
+        if state.has_failed {
+            state.save_time = Some(self.clock.elapsed() + Self::RETRY_DELAY);
+        }
     }
 
     fn submit_essays(&self, state: &mut State) {
@@ -316,7 +328,9 @@ impl WritingRun {
             .zip(self.tasks.iter())
         {
             let is_current = match essay {
-                Some(essay) => essay.text == *text && essay.elapsed == state.elapsed,
+                Some(essay) => {
+                    !state.has_failed && essay.text == *text && essay.elapsed == state.elapsed
+                }
                 None => text.is_empty(),
             };
             if is_current {

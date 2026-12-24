@@ -63,6 +63,29 @@ async fn practice_may_go_over_time_but_the_mock_exam_ends() {
     assert_eq!(mock.state().texts[0], "Chart");
 }
 
+/// Nobody has to press another key for that.
+#[tokio::test]
+async fn draft_is_saved_once_there_is_room() {
+    let fixture = Fixture::new().await;
+    let draft = || fixture.store.draft("w1".into()).unwrap();
+    let run = fixture.writing(false, &["w1"]).await;
+    run.write("One".into(), 0);
+    fixture.block_writes();
+    fixture.advance(30.0);
+    assert!(fixture.store.essays().is_empty());
+    fixture.allow_writes();
+    fixture.advance(10.0);
+    assert_eq!(draft().text, "One");
+
+    // Not even the clock has moved on.
+    run.write("One two".into(), 0);
+    fixture.block_writes();
+    run.save();
+    fixture.allow_writes();
+    run.close();
+    assert_eq!(draft().text, "One two");
+}
+
 #[tokio::test]
 async fn finished_version_is_saved_once_there_is_room() {
     let fixture = Fixture::new().await;

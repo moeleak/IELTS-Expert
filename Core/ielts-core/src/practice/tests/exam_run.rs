@@ -455,3 +455,61 @@ async fn notes_panel_opens_for_new_notes_and_closes_after_the_last_one() {
     annotate(5, 5, None);
     assert!(notes.state().is_presented, "it can be open without notes");
 }
+
+/// Nothing that somebody types disappears from the panel because the disk is full.
+#[tokio::test]
+async fn notes_are_saved_once_there_is_room() {
+    let fixture = Fixture::new().await;
+    let annotate = |unit: &str, start| {
+        let range = TextSpan { start, length: 4 };
+        let (text, note) = ("Bees above the streets".to_string(), Some(String::new()));
+        let store = &fixture.store;
+        store.annotate(unit.into(), "title".into(), range, text, note)
+    };
+    let saved = |unit: &str| -> Vec<_> {
+        let annotations = fixture.store.annotations(unit.into()).into_iter();
+        annotations.filter_map(|item| item.note).collect()
+    };
+    let [first, second] = [0, 5].map(|start| annotate("r1", start).unwrap());
+    let run = fixture.practice("r1").await;
+    run.start();
+    let notes = run.notes();
+    let mut changes = Changes::of(|| notes.revision());
+    let shown = || -> Vec<_> {
+        let items = notes.state().items.into_iter();
+        items.filter_map(|item| item.annotation.note).collect()
+    };
+    fixture.block_writes();
+    notes.write(first, "W".into());
+    notes.write(first, "Wh".into());
+    notes.write(second, "On".into());
+    assert_eq!(changes.take(), 3);
+    assert_eq!(shown(), ["Wh", "On"]);
+    // Others read the notes again when one of them was deleted.
+    notes.delete(second);
+    assert_eq!(shown(), ["Wh"]);
+    assert_eq!(saved("r1"), [""]);
+    fixture.advance(30.0);
+    assert_eq!(saved("r1"), [""]);
+    fixture.allow_writes();
+    fixture.advance(10.0);
+    assert_eq!(
+        (saved("r1"), shown()),
+        (vec!["Wh".into()], vec!["Wh".into()])
+    );
+
+    // The last chance.
+    fixture.block_writes();
+    notes.write(first, "Why".into());
+    fixture.allow_writes();
+    run.close();
+    assert_eq!(saved("r1"), ["Why"]);
+
+    let writing = fixture.writing(false, &["w1"]).await;
+    let id = annotate("w1", 0).unwrap();
+    fixture.block_writes();
+    writing.notes().write(id, "Because".into());
+    fixture.allow_writes();
+    writing.close();
+    assert_eq!(saved("w1"), ["Because"]);
+}

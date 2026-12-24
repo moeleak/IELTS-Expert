@@ -1,3 +1,4 @@
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use crate::ffi::lock;
@@ -37,6 +38,8 @@ struct State {
     revision: u64,
     /// The revision of the notes in the store that were read.
     read: Option<u64>,
+    /// What was typed, but couldn't be saved yet.
+    unsaved: BTreeMap<i64, String>,
 }
 
 #[uniffi::export]
@@ -74,14 +77,16 @@ impl ExamNotes {
     pub fn write(&self, id: i64, text: String) {
         let mut state = lock(&self.state);
         self.refresh(&mut state);
-        let mut items = state.shown.items.iter();
+        let mut items = state.shown.items.iter_mut();
         // The field of a note may report its text once more after the note was deleted.
         let Some(item) = items.find(|item| item.annotation.id == id) else {
             return;
         };
         if item.annotation.note.as_ref() != Some(&text) {
-            self.store.update_note(id, Some(text));
-            self.refresh(&mut state);
+            item.annotation.note = Some(text.clone());
+            state.revision += 1;
+            state.unsaved.insert(id, text);
+            self.save_all(&mut state);
         }
     }
 
@@ -97,6 +102,26 @@ impl ExamNotes {
             store,
             state: Mutex::default(),
         }
+    }
+
+    /// Tries again to save what is only in the panel, for example because the disk was full.
+    pub(super) fn save(&self) {
+        let mut state = lock(&self.state);
+        if !state.unsaved.is_empty() {
+            // Some of the notes may have been deleted.
+            self.refresh(&mut state);
+            self.save_all(&mut state);
+        }
+    }
+
+    fn save_all(&self, state: &mut State) {
+        while let Some((id, text)) = state.unsaved.pop_first() {
+            if !self.store.update_note(id, Some(text.clone())) {
+                state.unsaved.insert(id, text);
+                return;
+            }
+        }
+        self.refresh(state);
     }
 
     fn change(&self, action: impl FnOnce(&mut ExamNotesState)) {
@@ -115,10 +140,17 @@ impl ExamNotes {
             return;
         }
         let is_first = state.read.replace(revision).is_none();
-        let items = match &self.sources {
+        let mut items = match &self.sources {
             Sources::Exam(units) => read_notes(units.iter().map(NoteSource::from), &self.store),
             Sources::Writing(tasks) => read_notes(tasks.iter().map(NoteSource::from), &self.store),
         };
+        let ids: BTreeSet<_> = items.iter().map(|item| item.annotation.id).collect();
+        state.unsaved.retain(|id, _| ids.contains(id));
+        for item in &mut items {
+            if let Some(text) = state.unsaved.get(&item.annotation.id) {
+                item.annotation.note = Some(text.clone());
+            }
+        }
         if items == state.shown.items {
             return;
         }
