@@ -179,5 +179,6 @@ public final class LibraryList {
         hasMisspelledWords = core.hasMisspelledWords()
     }
 
-    public func rows(filter: LibraryFilter, order: LibraryOrder) -> [LibraryRow] { core.arranged(filter: filter, order: order).map { rows[$0] } }
+    /// Rows that are equal in the first order follow the next one.
+    public func rows(filter: LibraryFilter, orders: [LibraryOrder]) -> [LibraryRow] { core.arrangedByAll(filter: filter, orders: orders).map { rows[$0] } }
 }

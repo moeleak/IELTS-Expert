@@ -51,9 +51,9 @@ struct LibraryTests {
         #expect(list.rows.map(\.id) == fixture.units(.reading).map(\.id))
         #expect(fixture.library.rows(of: .reading, in: fixture.content, store: fixture.store) === list)
         #expect(list.choices.parts.map(\.part) == [1, 2, 3])
-        let backwards = list.rows(filter: LibraryFilter(query: "", album: nil, part: nil, kind: nil, status: nil), order: LibraryOrder(column: .part, isDescending: true))
+        let backwards = list.rows(filter: LibraryFilter(query: "", album: nil, part: nil, kind: nil, status: nil), orders: [LibraryOrder(column: .part, isDescending: true)])
         #expect(backwards.map(\.part) == [3, 2, 1])
-        let second = list.rows(filter: LibraryFilter(query: "", album: nil, part: 2, kind: nil, status: nil), order: LibraryOrder(column: .part, isDescending: false))
+        let second = list.rows(filter: LibraryFilter(query: "", album: nil, part: 2, kind: nil, status: nil), orders: [])
         #expect(second.map(\.id) == ["sample-r2"])
     }
 

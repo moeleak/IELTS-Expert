@@ -15,7 +15,7 @@ struct LibraryView: View {
 
     var body: some View {
         let list = library.rows(of: section, in: content, store: store)
-        let shown = list.rows(filter: filter, order: order)
+        let shown = list.rows(filter: filter, orders: orders)
         table(shown)
             .slidesWithSidebar(sizing)
             .overlay {
@@ -115,13 +115,14 @@ struct LibraryView: View {
 
     private func open(_ id: String) { navigator.open(section.activity(unitId: id)) }
 
-    /// The table only tells which header was clicked. The library sorts the rows.
-    private var order: LibraryOrder {
+    /// The table only tells which headers were clicked, the last one first. The library sorts the rows.
+    private var orders: [LibraryOrder] {
         let columns: [(PartialKeyPath<LibraryRow>, LibraryColumn)] = [
             (\.title, .title), (\.part, .part), (\.kindsLabel, .kind), (\.accuracyOrder, .accuracy), (\.statusOrder, .status),
         ]
-        let column = columns.first { $0.0 == sortOrder.first?.keyPath }?.1 ?? .part
-        return LibraryOrder(column: column, isDescending: sortOrder.first?.order == .reverse)
+        return sortOrder.compactMap { header in
+            columns.first { $0.0 == header.keyPath }.map { LibraryOrder(column: $0.1, isDescending: header.order == .reverse) }
+        }
     }
 }
 
