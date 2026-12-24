@@ -65,6 +65,19 @@
 
 还有拼写训练、机经回忆、写作草稿与历史版本、深色模式，以及简体中文和英文界面。
 
+### Windows 版
+
+上面是 macOS 版的截图。Windows 版功能相同，机考界面也一样，其他界面使用 Windows 原生风格：
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-reading-native-dark.png">
+  <img src="docs/images/windows-reading-native.png" alt="Windows 版的阅读练习：左侧文章，右侧题目，文章中有高亮和笔记">
+</picture>
+
+| 题库 | 逐题复盘 |
+|:---:|:---:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-library-dark.png"><img src="docs/images/windows-library.png" alt="Windows 版的题库列表，显示题型、平均正确率和完成状态"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-review-dark.png"><img src="docs/images/windows-review.png" alt="Windows 版的复盘：原文定位、对错标记和解析"></picture> |
+
 ## 安装
 
 ### macOS
