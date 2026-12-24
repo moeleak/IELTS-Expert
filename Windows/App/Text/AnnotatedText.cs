@@ -30,6 +30,8 @@ public sealed partial class AnnotatedText : UserControl
     private readonly List<TextElement> elements = [];
     private readonly Paragraph paragraph;
     private readonly List<FrameworkElement> inline = [];
+    /// <summary>The text fields, which are above the text.</summary>
+    private readonly Canvas fields = new();
     private readonly List<FrameworkElement> leading = [];
     private readonly TextLook look;
     private TextMap? map;
@@ -61,7 +63,7 @@ public sealed partial class AnnotatedText : UserControl
             var child = blank?.Invoke(number) ?? new TextBlock { Text = "____" };
             if (child is IInlineControl control) control.HeightChanged += FitLines;
             this.inline.Add(child);
-            return new InlineUIContainer { Child = child };
+            return new InlineUIContainer { Child = child is IGrowingField ? new FieldRoom(child, fields) : child };
         }
         foreach (var part in content.Parts)
         {
@@ -80,7 +82,7 @@ public sealed partial class AnnotatedText : UserControl
         block.Margin = new Thickness(0, -look.LineSpacing, 0, 0);
         FitLines();
         if (elements.Count > 0) block.Blocks.Add(paragraph);
-        Content = block;
+        Content = fields.Children.Count == 0 ? block : new Grid { Children = { block, fields } };
         ApplyColors();
 
         block.ContextFlyout = CreateContextMenu();

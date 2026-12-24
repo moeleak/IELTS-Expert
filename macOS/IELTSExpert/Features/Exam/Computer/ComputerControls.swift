@@ -95,11 +95,12 @@ struct ExamBlank: View {
             // Read the answer from the session, not from the last update of this view: the field asks for it again when Return is pressed.
             TextField("", text: Binding(get: { session.responses[number] ?? "" }, set: { session.type($0, in: number, hasCursor: isFocused) }))
                 .textFieldStyle(.plain)
-                .font(theme.font())
                 .autocorrectionDisabled()
                 .focused($isFocused)
                 .padding(.horizontal, 8)
-                .frame(width: 140 * theme.scale, height: 24 * theme.scale)
+                .modifier(AnswerWidth(answer: session.responses[number] ?? "", font: theme.nsFont, minimum: 140 * theme.scale))
+                .frame(height: 24 * theme.scale)
+                .font(theme.font())
                 .background(theme[\.background], in: .rect(cornerRadius: 3))
                 .overlay { if session.responses[number] == nil, !isFocused { Text("\(number)").font(theme.font(weight: .bold)).allowsHitTesting(false).accessibilityHidden(true) } }
                 .overlay {

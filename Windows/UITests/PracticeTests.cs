@@ -224,6 +224,30 @@ public class PracticeTests
         Assert.AreEqual(typed.Width, app.Ink(first).Width, 3);
     }
 
+    /// <summary>A long answer isn't cut off: the field grows with it, and becomes small again.</summary>
+    [TestMethod, TestCategory("Scaled")]
+    [DataRow(Native)]
+    [DataRow(Computer)]
+    public void BlanksGrowWithLongAnswers(string appearance)
+    {
+        var (unit, group) = Example(QuestionKind.Completion);
+        var blank = $"blank-{group.Questions[0].Number}";
+        using var app = Start(appearance);
+        Open(app, unit);
+        app.ClickInto(blank);
+        var width = app.Place(blank).Width;
+        Keyboard.Type("radiocarbon");
+        app.WaitUntil(() => app.Value(blank) == "radiocarbon");
+        Assert.AreEqual(width, app.Place(blank).Width, 2, "a short answer");
+        Keyboard.Type(" dating of bones");
+        app.WaitUntil(() => app.Place(blank).Width > width * 1.1);
+        app.Screenshot($"{appearance}-long-answer");
+        Assert.AreEqual("radiocarbon dating of bones", app.Value(blank));
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        Keyboard.Type(VirtualKeyShort.DELETE);
+        app.WaitUntil(() => Math.Abs(app.Place(blank).Width - width) <= 2);
+    }
+
     /// <summary>A column is as wide as its widest text, and at 125% or 150% the borders are rounded to whole points of the screen.</summary>
     [TestMethod, TestCategory("Scaled")]
     [DataRow(Native)]

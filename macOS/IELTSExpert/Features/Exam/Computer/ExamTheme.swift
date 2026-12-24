@@ -18,6 +18,9 @@ struct ExamTheme: Equatable {
 
     func font(_ ratio: CGFloat = 1, weight: Font.Weight = .regular) -> Font { .custom("Arial", fixedSize: points * ratio).weight(weight) }
 
+    /// The font of the body text, to calculate with.
+    var nsFont: NSFont { NSFont(name: "ArialMT", size: points) ?? .systemFont(ofSize: points) }
+
     subscript(color: KeyPath<Palette, UInt32>) -> Color { Color(nsColor: nsColor(color)) }
 
     func nsColor(_ color: KeyPath<Palette, UInt32>) -> NSColor {
