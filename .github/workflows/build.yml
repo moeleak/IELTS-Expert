@@ -107,13 +107,13 @@ jobs:
       matrix:
         include:
           - name: flows
-            tests: testReadingFromAnswerToReview testListeningFromAnswerToReview testSpacePlaysTheRecordingInAReview testQuestionPackIsChosenOnFirstLaunch testListFollowsTheSidebar testSidebarButtonStaysUsable
+            tests: testReadingFromAnswerToReview testListeningFromAnswerToReview testSpacePlaysTheRecordingInAReview testQuestionPackIsChosenOnFirstLaunch testListFollowsTheSidebar testSidebarButtonStaysUsable testBlankGrowsWithALongAnswer
           - name: questions
             tests: testEveryQuestionKindCanBeAnswered testNativeMatchingDrag testMockExamKeepsRunningAndCanBeLeft testCurrentQuestionFollowsTheCursor
           - name: sections
             tests: testEverySectionOpensInBothAppearancesAndLanguages testTrainingModules testAppearanceCanBeChosenInSettings testLanguageCanBeChosenInSettings testOptionTextCanBeClickedAndSelected
           - name: exam-style
-            tests: testComputerStyleAnswersEveryQuestionKind testComputerMatchingDrag testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam
+            tests: testComputerStyleAnswersEveryQuestionKind testComputerMatchingDrag testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam testSelectionIsAsTallAsTheLetters
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -125,6 +125,14 @@ jobs:
           name: sample-pack
           path: build/sample
       - run: tar -xzf build/tests.tar.gz -C build
+      # The service that draws their icons crashes on these machines, and an app waits for it for minutes when a test looks at the menu bar.
+      - name: Show no recent items in the Apple menu
+        run: |
+          osascript -e 'tell application "System Events" to tell appearance preferences
+            set recent applications limit to 0
+            set recent documents limit to 0
+            set recent servers limit to 0
+          end tell'
       # An app that keeps the processor busy can't answer the tests, so record what it is doing at that moment.
       - name: Run the tests
         run: |
