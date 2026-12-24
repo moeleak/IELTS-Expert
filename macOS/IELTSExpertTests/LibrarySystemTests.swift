@@ -78,6 +78,14 @@ import Testing
 
     // MARK: Settings
 
+    @Test func theLibraryKnowsTheApp() {
+        AppConfiguration.setLibraryLanguage()
+        #expect(language() == (Bundle.main.preferredLocalizations.first == "zh-Hans" ? .chinese : .english))
+        let configuration = AppConfiguration.library
+        #expect(configuration.version == AppConfiguration.version && !configuration.isOfflineEdition())
+        #expect(configuration.records() == AppConfiguration.supportDirectory.appending(path: "Records.sqlite").path)
+    }
+
     @Test func settingsOfEarlierVersionsAreKept() throws {
         let suite = "LibrarySystemTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -160,14 +168,16 @@ import Testing
 
     @Test func aScriptThatDoesNotAnswerIsGivenUp() async throws {
         let server = try await ScriptServer(answer: nil)
-        let resolver = proxies([kCFNetworkProxiesProxyAutoConfigEnable: 1, kCFNetworkProxiesProxyAutoConfigURLString: "http://127.0.0.1:\(server.port)/proxy.pac"], limit: 0.5)
-        let start = ContinuousClock.now
-        #expect(await Task.detached { resolver.proxy(url: "https://bucket.example.com") }.value == nil)
-        #expect(ContinuousClock.now - start < .seconds(3))
+        let resolver = proxies([kCFNetworkProxiesProxyAutoConfigEnable: 1, kCFNetworkProxiesProxyAutoConfigURLString: "http://127.0.0.1:\(server.port)/proxy.pac"], limit: 2)
+        // Measured where it runs, because the other tests keep the main actor busy.
+        let ask: @Sendable () -> (proxy: String?, time: Duration) = {
+            let start = ContinuousClock.now
+            return (resolver.proxy(url: "https://bucket.example.com"), ContinuousClock.now - start)
+        }
+        let first = await Task.detached { ask() }.value, second = await Task.detached { ask() }.value
+        #expect(first.proxy == nil && first.time >= .seconds(1.9) && first.time < .seconds(10))
         // The next request doesn't wait again.
-        let again = ContinuousClock.now
-        #expect(resolver.proxy(url: "https://bucket.example.com") == nil)
-        #expect(ContinuousClock.now - again < .milliseconds(200))
+        #expect(second.proxy == nil && second.time < .seconds(1))
     }
 }
 

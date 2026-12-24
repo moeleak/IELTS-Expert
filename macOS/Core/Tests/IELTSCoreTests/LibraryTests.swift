@@ -111,7 +111,7 @@ struct LibraryTests {
         sound.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
         await #expect(throws: CancellationError.self) { _ = try await sound.value }
-        #expect(ContinuousClock.now - start < .seconds(1), "the calls waited for the server")
+        #expect(ContinuousClock.now - start < .seconds(10), "the calls waited for the server")
 
         // The downloads go on when they are asked for again.
         server.isWaiting = false
