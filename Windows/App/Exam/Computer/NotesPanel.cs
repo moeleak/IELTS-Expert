@@ -128,13 +128,10 @@ internal sealed partial class NoteRow : UserControl
         var title = new TextBlock { FontFamily = ExamTheme.Font, FontSize = theme.Points, TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis };
         title.Inlines.Add(new Run { Text = $"Part {item.Part}", FontWeight = FontWeights.Bold });
         title.Inlines.Add(new Run { Text = $"  {item.Annotation.Quote}", FontStyle = FontStyle.Italic });
-        field = new Questions.AnswerBox
+        field = new Questions.AnswerBox(note)
         {
             Style = Styles.Find("ExamTextBoxStyle"),
-            Text = note,
             PlaceholderText = "Start typing your note",
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
             FontFamily = ExamTheme.Font,
             FontSize = theme.Points,
             MinHeight = 46,

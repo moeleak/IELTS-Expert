@@ -156,6 +156,9 @@ public sealed class AppDriver : IDisposable
     /// <summary>What a field contains.</summary>
     public string Value(string id) => Find(id).Patterns.Value.Pattern.Value.Value;
 
+    /// <summary>What a field with several lines contains. Windows has its own line breaks.</summary>
+    public string Lines(string id) => Value(id).ReplaceLineEndings("\n");
+
     public bool IsSelected(string id) => Find(id).Patterns.SelectionItem.Pattern.IsSelected.Value;
 
     /// <summary>For example whether a question is answered.</summary>

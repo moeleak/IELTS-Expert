@@ -80,7 +80,7 @@ internal sealed class NoteFlyout : IClosable
 
     public NoteFlyout(string note, FrameworkElement text, Rect line, Action<string?> save, Action? delete)
     {
-        var field = new AnswerBox { Answer = note, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Width = 300, Height = 110 };
+        var field = new AnswerBox(note) { Width = 300, Height = 110 };
         ScrollViewer.SetVerticalScrollBarVisibility(field, ScrollBarVisibility.Auto);
         AutomationProperties.SetAutomationId(field, "note-field");
         AutomationProperties.SetName(field, L.T("Note"));

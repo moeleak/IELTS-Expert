@@ -601,7 +601,9 @@ public class PracticeTests
         app.Click("annotate-note");
         app.Find("note-field");
         Thread.Sleep(500);
-        Keyboard.Type("two lines");
+        Keyboard.Type("two");
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        Keyboard.Type("lines");
         app.Screenshot("note");
         Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.ENTER);
         app.WaitUntilGone("note-field");
@@ -611,7 +613,7 @@ public class PracticeTests
         var place = app.Words(CoreMethods.ParagraphAnchor(0), Words(app, CoreMethods.ParagraphAnchor(0), 0));
         // A click on it opens the note again.
         app.Click(place.Center());
-        app.WaitUntil(() => app.Value("note-field") == "two lines");
+        app.WaitUntil(() => app.Lines("note-field") == "two\nlines");
         Assert.IsGreaterThanOrEqualTo(place.Bottom, app.Find("note-field").BoundingRectangle.Top);
         Keyboard.Type(VirtualKeyShort.ESCAPE);
         app.WaitUntilGone("note-field");
@@ -683,11 +685,22 @@ public class PracticeTests
         app.Find("note-field");
         // Without a click on the field, because a new note has to have the cursor.
         Thread.Sleep(500);
-        Keyboard.Type("Check this again");
-        app.WaitUntil(() => app.Value("note-field") == "Check this again");
+        Keyboard.Type("Check this");
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        Keyboard.Type("again");
+        app.WaitUntil(() => app.Lines("note-field") == "Check this\nagain");
         app.Screenshot("note");
         app.Click("exam-notes");
         app.WaitUntilGone("note-field");
+        // A click into the note and out of it saves it, and must not drop the second line.
+        foreach (var _ in new[] { 1, 2 })
+        {
+            app.Click("exam-notes");
+            app.WaitUntil(() => app.Has("note-field") && app.Lines("note-field") == "Check this\nagain");
+            app.ClickInto("note-field");
+            app.Click("exam-notes");
+            app.WaitUntilGone("note-field");
+        }
 
         // Text of the questions: highlight it, then find the highlight with a click.
         var instructions = $"{unit.Groups[0].Id}/instructions";

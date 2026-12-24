@@ -41,7 +41,7 @@ internal static class WritingDialogs
     {
         var details = new TextBlock { Text = L.T("%@, %lld words, time used: %@", Dates.LongDate(essay.SubmittedAt ?? essay.UpdatedAt), CoreMethods.CountWords(essay.Text), CoreMethods.ClockText(essay.Elapsed)), Style = Styles.Find("SecondaryTextStyle"), TextWrapping = TextWrapping.Wrap };
         // The text of an essay can be long, and a read-only field scrolls and can be selected and copied.
-        var text = new Questions.AnswerBox { Answer = essay.Text, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = Math.Clamp(owner.XamlRoot.Size.Height - 320, 160, 420) };
+        var text = new Questions.AnswerBox(essay.Text) { IsReadOnly = true, Height = Math.Clamp(owner.XamlRoot.Size.Height - 320, 160, 420) };
         ScrollViewer.SetVerticalScrollBarVisibility(text, ScrollBarVisibility.Auto);
         AutomationProperties.SetAutomationId(text, "essay-text");
         AutomationProperties.SetName(text, L.T("Your essay"));

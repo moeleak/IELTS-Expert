@@ -311,6 +311,9 @@ public class ModuleTests
         app.ClickInto("essay");
         Keyboard.Type(Sentence);
         app.WaitForText("word-count", text => text.Contains('8', StringComparison.Ordinal));
+        Keyboard.Type(VirtualKeyShort.ENTER);
+        Keyboard.Type("Two arrows");
+        app.WaitForText("word-count", text => text.Contains("10", StringComparison.Ordinal));
         var second = appearance == Computer ? "part-2" : "task-2";
         app.Click(second);
         app.WaitUntil(() => app.Value("essay").Length == 0);
@@ -318,7 +321,16 @@ public class ModuleTests
         Keyboard.Type("Museums");
         app.Screenshot("second-task");
         app.Click(second.Replace('2', '1'));
-        app.WaitUntil(() => app.Value("essay") == Sentence);
+        app.WaitUntil(() => app.Lines("essay") == $"{Sentence}\nTwo arrows");
+        // Going on with a text must not drop its other paragraphs.
+        app.ClickInto("essay");
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.END);
+        Keyboard.Type(" meet");
+        app.WaitForText("word-count", text => text.Contains("11", StringComparison.Ordinal));
+        app.Click(second);
+        app.WaitUntil(() => app.Value("essay") == "Museums");
+        app.Click(second.Replace('2', '1'));
+        app.WaitUntil(() => app.Lines("essay") == $"{Sentence}\nTwo arrows meet");
 
         // The only ways out are submitting and throwing away.
         Leave(app, appearance);
@@ -327,10 +339,17 @@ public class ModuleTests
         app.Click("PrimaryButton");
         app.Click("sidebar-history");
         WaitForRows(app, "history", 2);
-        app.DoubleClick(Row(app, "history", 0));
-        app.Find("essay-text");
-        app.Click("CloseButton");
-        app.WaitUntilGone("essay-text");
+        List<string> essays = [];
+        foreach (var index in new[] { 1, 0 })
+        {
+            app.DoubleClick(Row(app, "history", index));
+            essays.Add(app.Lines("essay-text"));
+            app.Click("CloseButton");
+            app.WaitUntilGone("essay-text");
+            // The dialog still takes clicks while it fades out.
+            Thread.Sleep(400);
+        }
+        Assert.AreSequenceEqual(["Museums", $"{Sentence}\nTwo arrows meet"], essays.Order(StringComparer.Ordinal).ToList());
 
         // Deleting asks first.
         app.Click(Row(app, "history", 0));

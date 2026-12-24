@@ -27,6 +27,14 @@ public sealed partial class AnswerBox : TextBox, IGrowingField
         TextChanged += (_, _) => NeededWidthChanged?.Invoke();
     }
 
+    /// <summary>A field for a text with several lines. It has to accept them first: a field for one line drops everything after the first one, and what is typed then replaces the whole text.</summary>
+    public AnswerBox(string lines) : this()
+    {
+        AcceptsReturn = true;
+        TextWrapping = TextWrapping.Wrap;
+        Answer = lines;
+    }
+
     public event Action? NeededWidthChanged;
 
     /// <summary>Return was pressed, but not to choose a candidate of an input method. A field with several lines needs Ctrl, too.</summary>

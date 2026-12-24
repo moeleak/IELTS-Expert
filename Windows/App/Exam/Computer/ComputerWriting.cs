@@ -98,12 +98,9 @@ internal sealed partial class ComputerWriting : ComputerShell, IEssayScreen
 
     private Grid Editor(int index)
     {
-        var field = new AnswerBox
+        var field = new AnswerBox(run.Texts[index])
         {
             Style = Styles.Find("ExamTextBoxStyle"),
-            Answer = run.Texts[index],
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
             FontFamily = ExamTheme.Font,
             FontSize = Theme.Points,
             Padding = new Thickness(12, 10, 12, 10),
