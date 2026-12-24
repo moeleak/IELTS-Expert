@@ -125,6 +125,17 @@ final class PracticeFlowTests: XCTestCase {
         reopen()
         XCTAssert(element("submit").waitForExistence(timeout: 5))
         XCTAssertEqual(element("number-\(wrong)").value as? String, "Answered")
+
+        // The mistakes can be limited to one subject.
+        element("close-activity").click()
+        element("sidebar-mistakes").click()
+        let mistake = window.staticTexts["Question \(wrong)"].firstMatch
+        XCTAssert(mistake.waitForExistence(timeout: 5))
+        capture("mistakes-\(subject)")
+        window.radioButtons[subject == .reading ? "Listening" : "Reading"].firstMatch.click()
+        XCTAssert(mistake.waitForNonExistence(timeout: 5))
+        window.radioButtons[subject == .reading ? "Reading" : "Listening"].firstMatch.click()
+        XCTAssert(mistake.waitForExistence(timeout: 5))
     }
 
     /// A long answer isn't cut off: the field grows with it, and becomes small again.

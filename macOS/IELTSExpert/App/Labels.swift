@@ -67,4 +67,14 @@ extension View {
                 .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
         }
     }
+
+    /// Controls above a list, which scrolls behind them.
+    @ViewBuilder
+    func topBar(@ViewBuilder _ controls: () -> some View) -> some View {
+        if #available(macOS 26, *) {
+            safeAreaBar(edge: .top, spacing: 0, content: controls)
+        } else {
+            safeAreaInset(edge: .top, spacing: 0) { controls().frame(maxWidth: .infinity).background(.bar) }
+        }
+    }
 }

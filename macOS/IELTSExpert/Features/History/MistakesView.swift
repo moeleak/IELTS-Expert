@@ -37,15 +37,21 @@ struct MistakesView: View {
         .overlay {
             if mistakes.isEmpty { ContentUnavailableView("No Mistakes", systemImage: "checkmark.circle", description: Text("Questions you get wrong are collected here when you submit. Answer one correctly later and it is marked as mastered.")) }
         }
+        // Not in the title bar, which changes its buttons in steps of its own when another section is opened.
+        .topBar {
+            Picker("Subject", selection: $subject) {
+                Text("All").tag(Subject?.none)
+                Text("Listening").tag(Subject?.some(.listening))
+                Text("Reading").tag(Subject?.some(.reading))
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(8)
+        }
         .navigationSubtitle("\(mistakes.count) questions")
         .toolbar {
-            ToolbarItemGroup {
-                Picker("Subject", selection: $subject) {
-                    Text("All").tag(Subject?.none)
-                    Text("Listening").tag(Subject?.some(.listening))
-                    Text("Reading").tag(Subject?.some(.reading))
-                }
-                .pickerStyle(.segmented)
+            ToolbarItem {
                 Toggle("Include Mastered", systemImage: "checkmark.circle", isOn: $showsMastered).help("Include mastered questions")
             }
         }
@@ -53,7 +59,7 @@ struct MistakesView: View {
 
     private func row(_ mistake: Mistake) -> some View {
         HStack(spacing: 12) {
-            Text("Question \(mistake.number)").monospacedDigit().frame(width: 64, alignment: .leading)
+            Text("Question \(mistake.number)").monospacedDigit().lineLimit(1).frame(width: 80, alignment: .leading)
             Text(mistake.lastResponse.isEmpty ? "Not answered" : "Your answer: \(mistake.lastResponse)").foregroundStyle(.secondary).lineLimit(1)
             Spacer()
             if mistake.isMastered() { Label("Mastered", systemImage: "checkmark").foregroundStyle(.green).font(.caption) }
