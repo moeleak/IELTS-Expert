@@ -4,8 +4,8 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
-using IELTSExpert.Core.Settings;
-using IELTSExpert.Core.Tests.Source;
+using IELTSExpert.Core;
+using IELTSExpert.Core.Tests;
 
 namespace IELTSExpert.UITests;
 
@@ -332,7 +332,7 @@ public class ShellTests
         Publish(bucket, "1.1", minimumAppVersion: "99.0.0");
         File.WriteAllText(Path.Combine(bucket, "release.json"), $$"""
             {"tag_name":"v99.0.0","draft":false,"prerelease":false,"body":"## News\n\n- **More** exercises\n- See the [guide](https://example.org)\n\n## Download\n\nHidden",
-             "assets":[{"name":"IELTS-Expert-99.0.0-Setup.exe","size":1,"browser_download_url":"https://github.com/{{AppPaths.Repository}}/releases/download/v99.0.0/IELTS-Expert-99.0.0-Setup.exe"}]}
+             "assets":[{"name":"IELTS-Expert-99.0.0-Setup.exe","size":1,"browser_download_url":"https://github.com/{{BuildInfo.Repository}}/releases/download/v99.0.0/IELTS-Expert-99.0.0-Setup.exe"}]}
             """);
         app.Click("check-updates");
         app.WaitForText("app-update", "IELTS Expert 99.0.0");

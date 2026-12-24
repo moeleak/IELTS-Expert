@@ -2,10 +2,7 @@ using System.Drawing;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 
 namespace IELTSExpert.UITests;
 
@@ -25,10 +22,9 @@ public class PracticeTests
     [ClassInitialize]
     public static async Task ReadPack(TestContext context)
     {
-        using var reader = await PackReader.OpenAsync(Pack, context.CancellationToken);
-        var catalog = await reader.CatalogAsync(context.CancellationToken);
-        foreach (var exam in catalog.Exams) Units.Add(await reader.ExamAsync(exam.Id, context.CancellationToken));
-        foreach (var unit in Units.Where(unit => unit.Subject == Subject.Listening)) Sentences[unit.Id] = [.. (await reader.TranscriptAsync(unit.Id, context.CancellationToken)).Sentences];
+        using var content = await CoreMethods.OpenContent(Pack);
+        foreach (var exam in content.Catalog().Exams) Units.Add(await content.Exam(exam.Id));
+        foreach (var unit in Units.Where(unit => unit.Subject == Subject.Listening)) Sentences[unit.Id] = [.. (await content.Transcript(unit.Id)).Sentences];
     }
 
     [TestCleanup]
@@ -115,7 +111,7 @@ public class PracticeTests
     [DataRow(Subject.Listening, "transcript")]
     public void AnswersAreGradedAndExplained(Subject subject, string evidence)
     {
-        var unit = Unit(subject, unit => unit.Groups.All(group => group.Kind is QuestionKind.Completion or QuestionKind.Judgement or QuestionKind.SingleChoice) && unit.Questions.All(question => question.EvidenceRange is not null));
+        var unit = Unit(subject, unit => unit.Groups.All(group => group.Kind is QuestionKind.Completion or QuestionKind.Judgement or QuestionKind.SingleChoice) && unit.Questions.All(question => question.EvidenceRange() is not null));
         var questions = unit.Questions.ToList();
         var (wrong, total) = (questions[^1].Number, questions.Count);
         using (var app = Start(Native))
@@ -154,12 +150,12 @@ public class PracticeTests
             app.Click("locate");
             if (subject == Subject.Listening)
             {
-                var sentence = $"sentence-{questions[^1].EvidenceRange!.Value.First}";
+                var sentence = $"sentence-{questions[^1].EvidenceRange()!.First}";
                 app.WaitForStatus(sentence, "Quote");
                 Assert.MatchesRegex(@"^\d+:\d\d ", app.Find(sentence).Name, "Each sentence shows when it starts");
                 // The arrow keys go from the current sentence to the others. At the end of the recording it is the last one.
                 var sentences = Sentences[unit.Id];
-                app.WaitForText("audio-time", Clock.Text(sentences[^1].End / 1000.0));
+                app.WaitForText("audio-time", CoreMethods.ClockText(sentences[^1].End / 1000.0));
                 app.Find($"sentence-{sentences[^1].Index}").Focus();
                 app.WaitForFocus($"sentence-{sentences[^1].Index}");
                 Keyboard.Type(VirtualKeyShort.UP);
@@ -391,7 +387,7 @@ public class PracticeTests
     public void CurrentQuestionFollowsTheCursor(string appearance)
     {
         // Two blanks, then a question without a field.
-        var unit = Unit(Subject.Listening, unit => unit.Groups.Count > 1 && unit.Groups[0] is { Kind: QuestionKind.Completion, Questions.Count: 2 } && unit.Groups[1].Kind != QuestionKind.Completion);
+        var unit = Unit(Subject.Listening, unit => unit.Groups.Length > 1 && unit.Groups[0] is { Kind: QuestionKind.Completion, Questions.Length: 2 } && unit.Groups[1].Kind != QuestionKind.Completion);
         var numbers = unit.Questions.Select(question => question.Number).ToList();
         using var app = Start(appearance);
         Open(app, unit);
@@ -507,7 +503,7 @@ public class PracticeTests
     [TestMethod]
     public void NativeNotesAreSavedWithTheKeyboard()
     {
-        var unit = Unit(Subject.Reading, unit => unit.Passage?.Paragraphs.Count > 2);
+        var unit = Unit(Subject.Reading, unit => unit.Passage?.Paragraphs.Length > 2);
         using var app = Start(Native);
         Open(app, unit);
         // The title fills the whole width, but there is nothing to select after its words.
@@ -515,7 +511,7 @@ public class PracticeTests
         Assert.AreEqual("IBeam", app.CursorAt(app.Words("title", Words(app, "title", 0)).Center()));
         Assert.AreEqual("Arrow", app.CursorAt(new Point(title.Right - 10, title.Center().Y)));
 
-        SelectText(app, ReadingOrder.Paragraph(0), 0);
+        SelectText(app, CoreMethods.ParagraphAnchor(0), 0);
         app.Click("annotate-note");
         app.Find("note-field");
         Thread.Sleep(500);
@@ -526,7 +522,7 @@ public class PracticeTests
         Assert.IsFalse(app.Has("PrimaryButton"));
         // The flyout still takes clicks while it fades out.
         Thread.Sleep(1000);
-        var place = app.Words(ReadingOrder.Paragraph(0), Words(app, ReadingOrder.Paragraph(0), 0));
+        var place = app.Words(CoreMethods.ParagraphAnchor(0), Words(app, CoreMethods.ParagraphAnchor(0), 0));
         // A click on it opens the note again.
         app.Click(place.Center());
         app.WaitUntil(() => app.Value("note-field") == "two lines");
@@ -535,7 +531,7 @@ public class PracticeTests
         app.WaitUntilGone("note-field");
 
         // Everything is below the text, also at the end of the page, where it reaches out of the window. The page doesn't move for it.
-        var last = ReadingOrder.Paragraph(unit.Passage!.Paragraphs.Count - 1);
+        var last = CoreMethods.ParagraphAnchor(unit.Passage!.Paragraphs.Length - 1);
         app.Window.Patterns.Transform.Pattern.Resize(1000, 640);
         Thread.Sleep(500);
         app.Find(last).Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
@@ -574,7 +570,7 @@ public class PracticeTests
             if (first != expected || seen.Count != 1) failures.Add($"{name} at {place}: {first}, then {string.Join(", ", seen.Select(entry => $"{entry.Time:HH:mm:ss.fff} {entry.Name}"))}");
         }
         var word = unit.Passage!.Paragraphs[0].Sentences[0].Text.Split(' ')[0];
-        Rest("passage", app.Words(ReadingOrder.Paragraph(0), word).Center(), "IBeam");
+        Rest("passage", app.Words(CoreMethods.ParagraphAnchor(0), word).Center(), "IBeam");
         var option = app.Place($"option-{group.Questions[0].Number}-{AnswerOption(group)}");
         Rest("option", option.Center(), "Arrow");
         Rest("beside the text", new Point(app.Place("passage").Right - 14, app.Place("passage").Bottom - 20), "Arrow");
@@ -595,7 +591,7 @@ public class PracticeTests
         using var app = Start(Computer);
         Open(app, unit);
         app.Screenshot("reading");
-        SelectText(app, ReadingOrder.Paragraph(0), 0);
+        SelectText(app, CoreMethods.ParagraphAnchor(0), 0);
         app.Screenshot("selection");
         app.Click("annotate-note");
         app.Find("note-field");
@@ -700,7 +696,7 @@ public class PracticeTests
     [TestMethod, TestCategory("Scaled")]
     public void NewNotesTakeTheCursor()
     {
-        var unit = Unit(Subject.Reading, unit => unit.Passage?.Paragraphs.Count > 2);
+        var unit = Unit(Subject.Reading, unit => unit.Passage?.Paragraphs.Length > 2);
         using var app = Start(Computer);
         Open(app, unit);
         List<string> Notes() => [.. app.FindAll("note-field").Select(field => field.Patterns.Value.Pattern.Value.Value)];
@@ -708,7 +704,7 @@ public class PracticeTests
         {
             var count = Notes().Count;
             // Another place in the paragraph for each note.
-            SelectText(app, ReadingOrder.Paragraph(paragraph), count * 3);
+            SelectText(app, CoreMethods.ParagraphAnchor(paragraph), count * 3);
             app.Click("annotate-note");
             app.WaitUntil(() => Notes().Count == count + 1);
             Thread.Sleep(500);
@@ -723,7 +719,7 @@ public class PracticeTests
         app.Screenshot("second");
         app.Click("exam-notes");
         app.WaitUntilGone("note-field");
-        SelectText(app, ReadingOrder.Paragraph(0), 0);
+        SelectText(app, CoreMethods.ParagraphAnchor(0), 0);
         app.Click("annotate-note");
         app.WaitUntil(() => Notes().Count == 3);
         Thread.Sleep(500);
@@ -795,7 +791,7 @@ public class PracticeTests
     [TestMethod]
     public void StatesAreVisibleInHighContrast()
     {
-        var unit = Unit(Subject.Listening, unit => unit.Groups.All(group => group.Kind is QuestionKind.Completion or QuestionKind.Judgement or QuestionKind.SingleChoice) && unit.Questions.All(question => question.EvidenceRange is not null));
+        var unit = Unit(Subject.Listening, unit => unit.Groups.All(group => group.Kind is QuestionKind.Completion or QuestionKind.Judgement or QuestionKind.SingleChoice) && unit.Questions.All(question => question.EvidenceRange() is not null));
         using var contrast = new HighContrast();
         using var app = Start(Native, theme: "Default");
         app.Screenshot("library");
