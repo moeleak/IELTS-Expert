@@ -73,7 +73,7 @@ jobs:
             foreach ($version in 'old', 'new') {
               $support = Join-Path $env:RUNNER_TEMP "support-$version-$round"
               $watch = [System.Diagnostics.Stopwatch]::StartNew()
-              $app = Start-Process (Resolve-Path "$version/IELTSExpert.exe") -PassThru -ArgumentList '-SupportDirectory', $support, '-UpdateChecks', 'NO', '-SilentAudio', '1', '-PackPath', $pack, '-Language', 'en'
+              $app = Start-Process (Resolve-Path "$version/IELTSExpert.exe") -PassThru -ArgumentList '-SupportDirectory', $support, '-UpdateChecks', 'NO', '-SilentAudio', '1', '-PackPath', $pack, '-Language', 'en', '-ExamAppearance', 'native'
               while ($true) { $app.Refresh(); if ($app.MainWindowHandle -ne 0) { break }; if ($app.HasExited) { throw "$version ended" }; Start-Sleep -Milliseconds 2 }
               $window = $watch.ElapsedMilliseconds
               $element = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
