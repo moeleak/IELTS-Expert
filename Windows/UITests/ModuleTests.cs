@@ -11,7 +11,7 @@ public class ModuleTests
     private const string Computer = "computer", Native = "native", Sentence = "The diagrams show how a solar panel works.";
     private static readonly string Pack = Environment.GetEnvironmentVariable("PACK_PATH") ?? throw new InvalidOperationException("Set PACK_PATH to the sample pack");
 
-    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert-").FullName;
+    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert 记录-").FullName;
 
     public TestContext TestContext { get; set; } = null!;
 

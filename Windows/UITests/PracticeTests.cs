@@ -15,7 +15,7 @@ public class PracticeTests
     private static readonly List<ExamUnit> Units = [];
     private static readonly Dictionary<string, List<TranscriptSentence>> Sentences = [];
 
-    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert-").FullName;
+    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert 记录-").FullName;
 
     public TestContext TestContext { get; set; } = null!;
 

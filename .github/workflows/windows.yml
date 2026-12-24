@@ -184,10 +184,11 @@ jobs:
             scale: 150
     steps:
       - uses: actions/checkout@v7
+      # Many users have a Chinese name, which is a part of the path to the app and to its data.
       - uses: actions/download-artifact@v8
         with:
           name: IELTS-Expert-Preview-x64
-          path: build/app
+          path: build/应用 app
       - uses: actions/download-artifact@v8
         with:
           name: windows-sample-pack
@@ -205,7 +206,7 @@ jobs:
           New-ItemProperty $key DumpType -Value 1 -PropertyType DWord | Out-Null
       - run: ../build/ui-tests/IELTSExpert.UITests.exe --filter '${{ matrix.filter }}' --output Detailed --report-trx --results-directory ../build/screenshots
         env:
-          APP_PATH: ${{ github.workspace }}\build\app\IELTSExpert.exe
+          APP_PATH: ${{ github.workspace }}\build\应用 app\IELTSExpert.exe
           PACK_PATH: ${{ github.workspace }}\build\sample\sample.ieltspack
           SCREENSHOTS: ${{ github.workspace }}\build\screenshots
           DISPLAY_SCALE: ${{ matrix.scale }}
