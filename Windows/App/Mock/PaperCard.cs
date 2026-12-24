@@ -1,6 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -14,26 +12,27 @@ namespace IELTSExpert.Mock;
 internal sealed partial class PaperCard : UserControl
 {
     private readonly Subject subject;
-    private readonly Catalog catalog;
+    private readonly Func<int, IReadOnlyList<PaperChoice>> choices;
     private readonly StackPanel parts = new() { Spacing = 8 };
     private readonly Button shuffle, start;
     private string[]? paper;
 
+    /// <param name="choices">The units for a part, which counts from 1.</param>
     /// <param name="draw">Puts another paper together.</param>
-    public PaperCard(Subject subject, string summary, Catalog catalog, Action draw, Action begin)
+    public PaperCard(Subject subject, string summary, Func<int, IReadOnlyList<PaperChoice>> choices, Action draw, Action begin)
     {
         this.subject = subject;
-        this.catalog = catalog;
+        this.choices = choices;
         IsTabStop = false;
         var name = subject.ToString().ToLowerInvariant();
         shuffle = Controls.Button(L.T("Shuffle"), draw, id: $"shuffle-{name}");
         shuffle.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new FontIcon { Glyph = "\uE8B1", FontSize = 14 }, new TextBlock { Text = L.T("Shuffle") } } };
         start = Controls.Button(L.T("Start"), begin, isProminent: true, id: $"start-{name}");
         // There are three of each on the page.
-        AutomationProperties.SetName(shuffle, $"{L.T("Shuffle")}, {subject.Label}");
-        AutomationProperties.SetName(start, $"{L.T("Start")}, {subject.Label}");
+        AutomationProperties.SetName(shuffle, $"{L.T("Shuffle")}, {subject.Label()}");
+        AutomationProperties.SetName(start, $"{L.T("Start")}, {subject.Label()}");
 
-        var title = new TextBlock { Text = subject.Label, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = subject.Label(), FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var heading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { new FontIcon { Glyph = subject.Glyph, FontSize = 20 }, title } };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { shuffle, start } };
@@ -72,8 +71,8 @@ internal sealed partial class PaperCard : UserControl
 
     private Grid Part(int index, string id)
     {
-        var name = $"{(subject == Subject.Writing ? "Task" : subject.PartName)} {index + 1}";
-        var picker = new UnitPicker(name, $"choose-{subject.ToString().ToLowerInvariant()}-{index + 1}", MockPaper.Choices(subject, index + 1, catalog), id, chosen => { if (paper is not null) paper[index] = chosen; });
+        var name = $"{subject.PartName()} {index + 1}";
+        var picker = new UnitPicker(name, $"choose-{subject.ToString().ToLowerInvariant()}-{index + 1}", choices(index + 1), id, chosen => { if (paper is not null) paper[index] = chosen; });
         Grid.SetColumn(picker, 1);
         return new Grid { ColumnDefinitions = { new() { Width = new GridLength(88) }, new() }, Children = { new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, Style = Styles.Find("SecondaryTextStyle") }, picker } };
     }

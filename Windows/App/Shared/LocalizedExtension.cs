@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Localization;
+using IELTSExpert.Core;
 using Microsoft.UI.Xaml.Markup;
 
 namespace IELTSExpert.Shared;

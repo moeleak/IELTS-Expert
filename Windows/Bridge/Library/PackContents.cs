@@ -17,6 +17,18 @@ public static class PackContents
         public IEnumerable<Question> Questions => unit.Groups.SelectMany(group => group.Questions);
     }
 
+    extension(QuestionGroup group)
+    {
+        /// <summary>The picture above or beside the questions.</summary>
+        public string? Image => group.Body switch
+        {
+            QuestionBody.Completion completion => completion.Image,
+            QuestionBody.Labelling labelling => labelling.Image,
+            QuestionBody.Matching matching => matching.Content.Image,
+            _ => null,
+        };
+    }
+
     extension(Transcript transcript)
     {
         /// <summary>The sentences of all speakers in their order.</summary>

@@ -1,6 +1,5 @@
 using CommunityToolkit.WinUI.Controls;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -19,7 +18,7 @@ internal static class ExamDialogs
         var total = session.Numbers.Count;
         var time = new TextBlock { Style = Styles.Find("SecondaryTextStyle"), HorizontalAlignment = HorizontalAlignment.Center };
         AutomationProperties.SetAutomationId(time, "dialog-message");
-        void ShowTime() => time.Text = session.Remaining is { } remaining ? L.T("%@ remaining", Clock.Text(remaining)) : L.T("Time used: %@", Clock.Text(session.Elapsed));
+        void ShowTime() => time.Text = session.Remaining is { } remaining ? L.T("%@ remaining", CoreMethods.ClockText(remaining)) : L.T("Time used: %@", CoreMethods.ClockText(session.Elapsed));
         ShowTime();
         var column = new StackPanel { Spacing = 16, MinWidth = 320, Children = { Dialogs.Ring((double)(total - missing.Count) / Math.Max(1, total), $"{total - missing.Count}/{total}"), time } };
         var dialog = new ContentDialog

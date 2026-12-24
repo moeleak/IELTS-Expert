@@ -1,6 +1,5 @@
 using System.Diagnostics;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Platform;
 using IELTSExpert.Settings;
 using Microsoft.UI.Dispatching;
@@ -45,7 +44,7 @@ public partial class App : Application
         var failure = "";
         try { model = new AppModel(options, paths, settings, DispatcherQueue.GetForCurrentThread()); }
         // The records are never replaced automatically, so that they aren't lost.
-        catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception error) when (error is RecordException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             CrashLog.Write(paths.Support, error);
             failure = L.T("%@\nYour records are in %@", error.Message, paths.Support);

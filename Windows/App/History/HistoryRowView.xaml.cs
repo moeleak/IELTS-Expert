@@ -1,6 +1,4 @@
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -28,7 +26,7 @@ public sealed partial class HistoryRowView : UserControl
     /// <summary>Everything that the row shows, for assistive technologies.</summary>
     internal static string Describe(HistoryRow row)
     {
-        IEnumerable<string> parts = [row.Title, row.Kind, row.Result, row.Band.Length == 0 ? "" : $"{L.T("Band")} {row.Band}", Labels.ShortDate(row.Date), Clock.Text(row.Elapsed)];
+        IEnumerable<string> parts = [row.Title, row.Kind, row.Result, row.Band.Length == 0 ? "" : $"{L.T("Band")} {row.Band}", Dates.ShortDate(row.Date), CoreMethods.ClockText(row.Elapsed)];
         return string.Join(", ", parts.Where(part => part.Length > 0));
     }
 
@@ -37,11 +35,11 @@ public sealed partial class HistoryRowView : UserControl
 
     internal void Show(HistoryRow row)
     {
-        DateText.Text = Labels.ShortDate(row.Date);
+        DateText.Text = Dates.ShortDate(row.Date);
         TitleText.Text = row.Title;
         KindText.Text = row.Kind;
         ResultText.Text = row.Result;
         BandText.Text = row.Band;
-        TimeText.Text = Clock.Text(row.Elapsed);
+        TimeText.Text = CoreMethods.ClockText(row.Elapsed);
     }
 }

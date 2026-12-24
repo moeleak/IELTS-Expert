@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -22,11 +22,11 @@ internal sealed partial class ExamTimeLabel : UserControl
 
     public void Show(double? remaining, double elapsed)
     {
-        var isAlerting = ExamClock.IsAlerting(remaining);
-        var text = ExamClock.Text(remaining, elapsed);
+        var isAlerting = CoreMethods.IsExamClockAlerting(remaining);
+        var text = CoreMethods.ExamClockText(remaining, elapsed);
         if (label.Text != text) label.Text = text;
         label.FontWeight = isAlerting ? FontWeights.Bold : FontWeights.Normal;
         label.Opacity = isAlerting && (int)elapsed % 2 == 0 ? 0.25 : 1;
-        exact.Content = Clock.Text(remaining ?? elapsed);
+        exact.Content = CoreMethods.ClockText(remaining ?? elapsed);
     }
 }

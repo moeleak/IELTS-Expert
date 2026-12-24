@@ -1,9 +1,5 @@
 using System.ComponentModel;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Listening;
 using IELTSExpert.Questions;
 using IELTSExpert.Reading;
@@ -24,7 +20,7 @@ internal sealed partial class NativeExam : UserControl, IDisposable
     private const double SplitterWidth = 10;
 
     private readonly ExamRun run;
-    private readonly PackReader reader;
+    private readonly LibraryContent pack;
     private readonly AppSettings settings;
     private readonly Navigator navigator;
     private readonly ScreenHeader header;
@@ -37,10 +33,10 @@ internal sealed partial class NativeExam : UserControl, IDisposable
     private ScrollViewer? leading, trailing;
     private bool isConfirming;
 
-    public NativeExam(ExamRun run, PackReader reader, AppSettings settings, Navigator navigator, Action leave)
+    public NativeExam(ExamRun run, LibraryContent pack, AppSettings settings, Navigator navigator, Action leave)
     {
         this.run = run;
-        this.reader = reader;
+        this.pack = pack;
         this.settings = settings;
         this.navigator = navigator;
         IsTabStop = false;
@@ -181,7 +177,7 @@ internal sealed partial class NativeExam : UserControl, IDisposable
         var (left, right) = keepsPosition ? (leading?.Position() ?? 0, trailing?.Position() ?? 0) : (0, 0);
         var widths = panes.ColumnDefinitions.Count == 3 ? (panes.ColumnDefinitions[0].Width, panes.ColumnDefinitions[2].Width) : (new GridLength(540, GridUnitType.Star), new GridLength(630, GridUnitType.Star));
         context?.Dispose();
-        context = new QuestionContext(run, reader, theme: null, settings.TextSize);
+        context = new QuestionContext(run, pack, theme: null, settings.TextSize);
         trailing = QuestionsPane.Create(context);
         trailing.Restore(right);
         leading = Session.Unit.Passage is { } passage ? PassagePane.Create(context, passage)

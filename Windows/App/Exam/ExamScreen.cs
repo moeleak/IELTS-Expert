@@ -1,8 +1,5 @@
 using System.ComponentModel;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Exam.Native;
 using IELTSExpert.Review;
@@ -17,15 +14,15 @@ namespace IELTSExpert.Exam;
 internal sealed partial class ExamScreen : UserControl, IDisposable
 {
     private readonly ExamRun run;
-    private readonly PackReader reader;
+    private readonly LibraryContent pack;
     private readonly AppSettings settings;
     private readonly Navigator navigator;
     private bool isLeaving;
 
-    public ExamScreen(ExamRun run, PackReader reader, AppSettings settings, Navigator navigator)
+    public ExamScreen(ExamRun run, LibraryContent pack, AppSettings settings, Navigator navigator)
     {
         this.run = run;
-        this.reader = reader;
+        this.pack = pack;
         this.settings = settings;
         this.navigator = navigator;
         IsTabStop = false;
@@ -62,7 +59,7 @@ internal sealed partial class ExamScreen : UserControl, IDisposable
         // The native screen turns into the review by itself.
         if (Appearance == ExamAppearance.Computer ? Content is ComputerExam : Content is NativeExam) return;
         (Content as IDisposable)?.Dispose();
-        Content = Appearance == ExamAppearance.Computer ? new ComputerExam(run, reader, settings, LeaveAsync) : new NativeExam(run, reader, settings, navigator, LeaveAsync);
+        Content = Appearance == ExamAppearance.Computer ? new ComputerExam(run, pack, settings, LeaveAsync) : new NativeExam(run, pack, settings, navigator, LeaveAsync);
         // Listening in the exam style starts with a click on Play.
         if (!run.IsWaiting(Appearance)) run.Start();
     }

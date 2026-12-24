@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -50,12 +49,12 @@ public sealed partial class AudioBar : UserControl
         if (name is null or nameof(AudioPlayer.Duration))
         {
             Position.Maximum = LockedProgress.Maximum = Math.Max(audio.Duration, 0.1);
-            DurationText.Text = Clock.Text(audio.Duration);
+            DurationText.Text = CoreMethods.ClockText(audio.Duration);
         }
         if (name is null or nameof(AudioPlayer.CurrentTime) or nameof(AudioPlayer.Duration))
         {
             Position.Value = LockedProgress.Value = audio.CurrentTime;
-            var time = Clock.Text(audio.CurrentTime);
+            var time = CoreMethods.ClockText(audio.CurrentTime);
             if (TimeText.Text != time) TimeText.Text = time;
         }
         if (name is null or nameof(AudioPlayer.Rate)) Speeds.SelectedIndex = AudioPlayer.Rates.ToList().IndexOf(audio.Rate);
@@ -105,7 +104,7 @@ public sealed partial class AudioBar : UserControl
 
     private sealed partial class TimeConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, string language) => Clock.Text(System.Convert.ToDouble(value, L.Culture));
+        public object Convert(object value, Type targetType, object parameter, string language) => CoreMethods.ClockText(System.Convert.ToDouble(value, L.Culture));
 
         public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotSupportedException();
     }

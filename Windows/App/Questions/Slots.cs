@@ -1,6 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Shared;
 using IELTSExpert.Text;
@@ -31,8 +29,8 @@ internal static class Slots
     public static Option? Chosen(this MatchingContent matching, string label) => label.Length == 0 ? null : matching.Options.FirstOrDefault(option => option.Label == label);
 
     /// <summary>Lets options be dropped here.</summary>
-    public static void AcceptOptions(this FrameworkElement slot, QuestionContext context, QuestionGroup group, MatchingContent matching, int number, Action<bool> highlight) =>
-        context.Drag.AddTarget(slot, payload => payload.GroupID == group.Id, payload => context.Session.Place(payload, number, group, matching.Reusable), highlight);
+    public static void AcceptOptions(this FrameworkElement slot, QuestionContext context, int number, Action<bool> highlight) =>
+        context.Drag.AddTarget(slot, payload => context.Session.CanPlace(payload, number), payload => context.Session.Place(payload, number), highlight);
 }
 
 /// <summary>The gap of the native appearance: a menu with all options.</summary>
@@ -61,7 +59,7 @@ internal sealed partial class NativeSlot : UserControl
             foreach (var option in matching.Options)
             {
                 var item = new RadioMenuFlyoutItem { Text = option.FullTitle(), GroupName = context.GroupName($"slot-{number}"), IsChecked = option.Label == session.Response(number) };
-                item.Click += (_, _) => session.Place(option.Label, number, group, matching.Reusable);
+                item.Click += (_, _) => session.Place(option.Label, number);
                 menu.Items.Add(item);
             }
             if (!session.IsAnswered(number)) return;
@@ -72,7 +70,7 @@ internal sealed partial class NativeSlot : UserControl
 
         var isTargeted = false;
         void ShowOutline() => outline.Visibility = Controls.Visible(isTargeted || session.Current == number);
-        this.AcceptOptions(context, group, matching, number, value =>
+        this.AcceptOptions(context, number, value =>
         {
             isTargeted = value;
             ShowOutline();
@@ -124,9 +122,9 @@ internal sealed partial class ExamSlot : TapTarget, IInlineControl
         AutomationProperties.SetAutomationId(this, $"slot-{number}");
         AutomationProperties.SetName(this, L.T("Question %lld", number));
 
-        Activated = () => context.Session.TapGap(number, group, matching.Reusable);
-        context.Drag.AddSource(this, () => Chosen is { } option ? new OptionPayload(group.Id, option.Label, number) : null, () => OptionBanks.ExamChip(theme, group, matching, Chosen!, isPicked: true), Activated);
-        this.AcceptOptions(context, group, matching, number, value =>
+        Activated = () => context.Session.TapGap(number);
+        context.Drag.AddSource(this, () => Chosen is { } option ? new OptionPayload(group.Id, option.Label, number) : null, () => OptionBanks.ExamChip(context, group, matching, Chosen!, isPicked: true), Activated);
+        this.AcceptOptions(context, number, value =>
         {
             isTargeted = value;
             ShowFrame();
@@ -158,7 +156,7 @@ internal sealed partial class ExamSlot : TapTarget, IInlineControl
         var option = Chosen;
         if (Value is not null && option == shown) return;
         shown = option;
-        label = theme.Label(option?.ExamTitle(group.ShowsOptionLetters()) ?? $"{number}", isBold: option is null || matching.Headings);
+        label = theme.Label(option?.ExamTitle(context.Session.ShowsOptionLetters(group)) ?? $"{number}", isBold: option is null || matching.Headings);
         label.TextWrapping = TextWrapping.Wrap;
         label.Margin = new Thickness(8, 3, 8, 3);
         label.HorizontalAlignment = option is null ? HorizontalAlignment.Center : HorizontalAlignment.Left;

@@ -14,7 +14,7 @@ public sealed partial class PackChooser : UserControl
         this.model = model;
         this.choose = choose;
         InitializeComponent();
-        OnlineCard.Visibility = Controls.Visible(model.Library.Online is not null);
+        OnlineCard.Visibility = Controls.Visible(model.Library.HasOnlinePack);
         Update.Content = new UpdateLink(model);
     }
 

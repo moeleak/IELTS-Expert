@@ -1,6 +1,4 @@
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -94,10 +92,10 @@ internal sealed partial class NotesPanel : UserControl, IDisposable
             var id = item.Annotation.Id;
             if (rows.TryGetValue(id, out var row))
             {
-                row.Show(item.Annotation.Note ?? "");
+                row.Show(notes.Text(item));
                 continue;
             }
-            rows[id] = row = new NoteRow(theme, item, text => notes.Write(id, text), () => notes.Delete(id));
+            rows[id] = row = new NoteRow(theme, item, notes.Text(item), text => notes.Write(id, text), () => notes.Delete(id));
             list.Children.Insert(index, row);
         }
     }
@@ -123,7 +121,7 @@ internal sealed partial class NoteRow : UserControl
 
     public Questions.AnswerBox Field => @field;
 
-    public NoteRow(ExamTheme theme, NoteList.Item item, Action<string> write, Action delete)
+    public NoteRow(ExamTheme theme, NoteItem item, string note, Action<string> write, Action delete)
     {
         this.write = write;
         IsTabStop = false;
@@ -133,7 +131,7 @@ internal sealed partial class NoteRow : UserControl
         field = new Questions.AnswerBox
         {
             Style = Styles.Find("ExamTextBoxStyle"),
-            Text = item.Annotation.Note ?? "",
+            Text = note,
             PlaceholderText = "Start typing your note",
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,

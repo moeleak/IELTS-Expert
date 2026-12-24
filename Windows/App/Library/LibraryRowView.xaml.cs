@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -27,8 +26,8 @@ public sealed partial class LibraryRowView : UserControl
     {
         InitializeComponent();
         foreach (var column in CreateColumns()) Columns.ColumnDefinitions.Add(column);
-        InProgressText.Text = LibraryRow.StatusLabel(RowStatus.InProgress);
-        DoneText.Text = LibraryRow.StatusLabel(RowStatus.Done);
+        InProgressText.Text = RowStatus.InProgress.Label();
+        DoneText.Text = RowStatus.Done.Label();
     }
 
     /// <summary>The titles get all the room that is left, so the other columns stay in place when the sidebar opens.</summary>
@@ -50,7 +49,7 @@ public sealed partial class LibraryRowView : UserControl
     /// <summary>Everything that the row shows, for assistive technologies.</summary>
     internal static string Describe(LibraryRow row, string partTitle)
     {
-        IEnumerable<string> parts = [row.Title, row.TitleZh, row.Part == 0 ? "" : $"{partTitle} {row.Part}", row.KindsLabel, LibraryRow.StatusLabel(row.Status), row.Result];
+        IEnumerable<string> parts = [row.Title, row.TitleZh, row.Part == 0 ? "" : $"{partTitle} {row.Part}", row.KindsLabel, row.Status.Label(), row.Result];
         return string.Join(", ", parts.Where(part => part.Length > 0));
     }
 

@@ -2,8 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using IELTSExpert.Core;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Settings;
 using IELTSExpert.Platform;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;

@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using IELTSExpert.Text;
 using Microsoft.UI.Text;

@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using IELTSExpert.Text;
 using Microsoft.UI.Text;
@@ -34,7 +33,7 @@ internal static class Blocks
 
     private static FrameworkElement Text(QuestionContext context, BlockText content, string anchor, Func<int, TextLook, FrameworkElement> blank, bool isBold)
     {
-        var text = context.Text(new TextContent(content.Inlines), anchor, isBold ? TextRole.Bold : TextRole.Body, content.Centered, blank);
+        var text = context.Text(TextContent.From(content.Inlines), anchor, isBold ? TextRole.Bold : TextRole.Body, content.Centered, blank);
         FrameworkElement view = text;
         if (content.Bullet is { } bullet)
         {
@@ -65,9 +64,9 @@ internal static class Blocks
 
     private static SpanTable Table(QuestionContext context, BlockTable content, string anchor, Func<int, TextLook, FrameworkElement> blank)
     {
-        var (places, columns) = TableLayout.Place(content.Rows);
+        var (places, columns) = content.Placement();
         var line = content.Bordered ? 1 : 0;
-        var table = new SpanTable(columns, content.Rows.Count, minimumWidth: 44, line) { HorizontalAlignment = HorizontalAlignment.Left };
+        var table = new SpanTable(columns, content.Rows.Length, minimumWidth: 44, line) { HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var (row, cells) in content.Rows.Index())
         {
             foreach (var (column, cell) in cells.Index())

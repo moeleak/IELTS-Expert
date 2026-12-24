@@ -1,10 +1,4 @@
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
-using IELTSExpert.Core.Storage;
+using IELTSExpert.Core;
 using IELTSExpert.History;
 using IELTSExpert.Library;
 using IELTSExpert.Mistakes;
@@ -54,7 +48,7 @@ public sealed partial class MainView : UserControl
 
         context.Store.Changed += OnRecordsChanged;
         this.Follow(model.Settings, name => { if (name is null or nameof(AppSettings.ShowsSidebar)) ShowPane(); });
-        this.Follow(model.Library, name => { if (name is null or nameof(LibraryModel.DownloadedUnits) or nameof(LibraryModel.IsStreaming)) Refresh(); });
+        this.Follow(model.Library, name => { if (name is null or nameof(LibraryModel.DownloadsRevision) or nameof(LibraryModel.IsStreaming)) Refresh(); });
         Unloaded += (_, _) => { if (!IsLoaded) context.Store.Changed -= OnRecordsChanged; };
     }
 
@@ -86,8 +80,8 @@ public sealed partial class MainView : UserControl
         Navigation.MenuItems.Add(new NavigationViewItemHeader { Content = header });
         foreach (var (section, glyph) in sections)
         {
-            var item = new NavigationViewItem { Content = section.Label, Icon = new FontIcon { Glyph = glyph }, Tag = section };
-            AutomationProperties.SetAutomationId(item, section.Identifier);
+            var item = new NavigationViewItem { Content = section.Label(), Icon = new FontIcon { Glyph = glyph }, Tag = section };
+            AutomationProperties.SetAutomationId(item, section.Identifier());
             Navigation.MenuItems.Add(item);
         }
     }

@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;
@@ -12,11 +12,11 @@ namespace IELTSExpert.Questions;
 /// <param name="line">The width of the border of the cells. Neighbouring cells share it.</param>
 internal sealed partial class SpanTable(int columns, int rows, double minimumWidth, double line) : Panel
 {
-    private readonly List<TableLayout.Placement> places = [];
+    private readonly List<CellPlacement> places = [];
     private double[] widths = [];
     private double[] heights = [];
 
-    public void Add(UIElement cell, TableLayout.Placement place)
+    public void Add(UIElement cell, CellPlacement place)
     {
         places.Add(place);
         Children.Add(cell);
@@ -32,14 +32,14 @@ internal sealed partial class SpanTable(int columns, int rows, double minimumWid
             cell.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             ideal[place.Column] = Math.Max(ideal[place.Column], Math.Ceiling(cell.DesiredSize.Width) - line);
         }
-        widths = TableLayout.Distribute(ideal, availableSize.Width - line);
-        var cells = new List<(TableLayout.Placement, double)>();
+        widths = CoreMethods.DistributeWidths(ideal, availableSize.Width - line);
+        var cells = new List<CellHeight>();
         foreach (var (cell, place) in Children.Zip(places))
         {
             cell.Measure(new Size(Span(widths, place.Column, place.ColumnSpan) + line, double.PositiveInfinity));
-            cells.Add((place, Math.Ceiling(cell.DesiredSize.Height) - line));
+            cells.Add(new CellHeight(place, Math.Ceiling(cell.DesiredSize.Height) - line));
         }
-        heights = TableLayout.RowHeights(rows, cells);
+        heights = CoreMethods.RowHeights(rows, [.. cells]);
         return new Size(widths.Sum() + line, heights.Sum() + line);
     }
 

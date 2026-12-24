@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using IELTSExpert.Core.Library;
+using IELTSExpert.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;

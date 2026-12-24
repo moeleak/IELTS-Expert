@@ -1,8 +1,5 @@
 using System.ComponentModel;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Shared;
 using IELTSExpert.Text;
@@ -30,16 +27,15 @@ internal sealed class QuestionContext : IDisposable
     private static int count;
 
     private readonly List<Action<string?>> followers = [];
-    private readonly List<IDisposable> kept = [];
     private readonly string name = $"questions-{++count}";
 
     /// <param name="theme">Null in the native appearance.</param>
     /// <param name="size">The size of the native appearance.</param>
-    public QuestionContext(ExamRun run, PackReader reader, ExamTheme? theme, double size, ExamNotes? notes = null)
+    public QuestionContext(ExamRun run, LibraryContent pack, ExamTheme? theme, double size, ExamNotes? notes = null)
     {
         Run = run;
         Unit = run.Session.Unit;
-        Reader = reader;
+        Pack = pack;
         Theme = theme;
         Size = theme?.Points ?? size;
         Annotations = new AnnotationScope(run.Store, Unit.Id, notes);
@@ -50,14 +46,14 @@ internal sealed class QuestionContext : IDisposable
     public ExamRun Run { get; }
     public ExamSession Session => Run.Session;
     public ExamUnit Unit { get; }
-    public PackReader Reader { get; }
+    public LibraryContent Pack { get; }
     public ExamTheme? Theme { get; }
     /// <summary>The size of the text.</summary>
     public double Size { get; }
     public OptionDrag Drag { get; } = new();
     public AnnotationScope Annotations { get; }
 
-    /// <summary>Where questions are on the page, by <see cref="ExamLayout.PlaceOf"/>.</summary>
+    /// <summary>Where questions are on the page, by <see cref="ExamSession.PlaceOf"/>.</summary>
     public Dictionary<int, FrameworkElement> Places { get; } = [];
 
     /// <summary>The text fields by question.</summary>
@@ -107,7 +103,7 @@ internal sealed class QuestionContext : IDisposable
     /// <summary>Scrolls to a question and puts the cursor into its field, or the focus on its first option.</summary>
     public void Reveal(int number)
     {
-        if (Unit.PlaceOf(number) is not { } key || !Places.TryGetValue(key, out var place)) return;
+        if (Session.PlaceOf(number) is not { } key || !Places.TryGetValue(key, out var place)) return;
         place.WhenReady(() =>
         {
             var target = Fields.GetValueOrDefault(number) ?? place as Control ?? FocusManager.FindFirstFocusableElement(place) as Control;
@@ -141,20 +137,12 @@ internal sealed class QuestionContext : IDisposable
         };
     }
 
-    /// <summary>Ends something together with the views.</summary>
-    public T Keep<T>(T item) where T : IDisposable
-    {
-        kept.Add(item);
-        return item;
-    }
-
     public void Dispose()
     {
         Session.PropertyChanged -= OnChanged;
         // While the old fields disappear, the focus can go from one to the next.
         IsRestoringFocus = true;
         followers.Clear();
-        foreach (var item in kept) item.Dispose();
         Annotations.Dispose();
     }
 

@@ -1,7 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Storage;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -34,7 +31,7 @@ internal sealed partial class EssayVersions : UserControl, IDisposable
 
     private void Show()
     {
-        var essays = store.Essays().Where(essay => essay.UnitID == unitID && essay.IsSubmitted).ToList();
+        var essays = store.Essays().Where(essay => essay.UnitId == unitID && essay.IsSubmitted()).ToList();
         // The draft is saved all the time, and isn't here.
         if (shown is not null && shown.SequenceEqual(essays)) return;
         shown = essays;
@@ -48,8 +45,8 @@ internal sealed partial class EssayVersions : UserControl, IDisposable
         AutomationProperties.SetName(list, L.T("Previous Versions"));
         foreach (var essay in essays)
         {
-            var date = Labels.ShortDate(essay.SubmittedAt ?? essay.UpdatedAt);
-            var details = L.T("%lld words, time used: %@", WordCounter.Count(essay.Text), Clock.Text(essay.Elapsed));
+            var date = Dates.ShortDate(essay.SubmittedAt ?? essay.UpdatedAt);
+            var details = L.T("%lld words, time used: %@", CoreMethods.CountWords(essay.Text), CoreMethods.ClockText(essay.Elapsed));
             var row = new StackPanel { Spacing = 2, Margin = new Thickness(0, 8, 0, 8), Tag = essay, Children = { new TextBlock { Text = date }, new TextBlock { Text = details, FontSize = 12, TextWrapping = TextWrapping.Wrap, Style = Styles.Find("SecondaryTextStyle") } } };
             var item = new ListViewItem { Content = row };
             AutomationProperties.SetName(item, $"{date}, {details}");

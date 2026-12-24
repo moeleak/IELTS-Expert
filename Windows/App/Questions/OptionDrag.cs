@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;

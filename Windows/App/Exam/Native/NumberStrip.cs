@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
@@ -71,11 +70,11 @@ internal sealed partial class NumberStrip : UserControl
         cells.Clear();
         foreach (var (index, unit) in session.Units.Index())
         {
-            var name = $"{session.Subject.PartName} {unit.Part}";
+            var name = $"{session.Subject.PartName()} {unit.Part}";
             if (index != session.UnitIndex)
             {
                 var total = unit.Questions.Count();
-                parts.Children.Add(Controls.Button($"{name}  {session.AnsweredCountIn(unit)}/{total}", () => session.ShowUnit(index), id: $"part-{index + 1}"));
+                parts.Children.Add(Controls.Button($"{name}  {session.AnsweredCountIn(index)}/{total}", () => session.ShowUnit(index), id: $"part-{index + 1}"));
                 continue;
             }
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -121,7 +120,7 @@ internal sealed partial class NumberStrip : UserControl
             {
                 true => L.T("Correct"),
                 false => L.T("Incorrect"),
-                null => Labels.AnswerState(session.IsAnswered(number), isFlagged),
+                null => CoreMethods.AnswerState(session.IsAnswered(number), isFlagged),
             });
         }
         arrows?.Show([.. cells.OrderBy(item => item.Key).Select(item => item.Value.Cell)], session.Current is { } shown ? cells.GetValueOrDefault(shown).Cell : null);

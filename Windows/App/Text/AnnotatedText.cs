@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using Microsoft.UI;
@@ -66,10 +65,10 @@ public sealed partial class AnnotatedText : UserControl
         }
         foreach (var part in content.Parts)
         {
-            Inline inline = part.Inline switch
+            Microsoft.UI.Xaml.Documents.Inline inline = part.Inline switch
             {
-                Core.Model.Inline.Text text => Run(text),
-                Core.Model.Inline.Blank { Number: var number } => Blank(number),
+                Core.Inline.Text text => Run(text),
+                Core.Inline.Blank { Number: var number } => Blank(number),
                 _ => new LineBreak(),
             };
             elements.Add(inline);
@@ -179,12 +178,12 @@ public sealed partial class AnnotatedText : UserControl
         foreach (var control in leading) control.Margin = new Thickness(0, middle - control.Height / 2, 0, 0);
     }
 
-    private Run Run(Core.Model.Inline.Text text)
+    private Run Run(Core.Inline.Text text)
     {
         var run = new Run { Text = text.Value };
-        if (look.IsBold || text.Style.HasFlag(Core.Model.InlineStyle.Bold)) run.FontWeight = FontWeights.Bold;
-        if (text.Style.HasFlag(Core.Model.InlineStyle.Italic)) run.FontStyle = FontStyle.Italic;
-        if (text.Style.HasFlag(Core.Model.InlineStyle.Underline)) run.TextDecorations = TextDecorations.Underline;
+        if (look.IsBold || text.Style.Bold) run.FontWeight = FontWeights.Bold;
+        if (text.Style.Italic) run.FontStyle = FontStyle.Italic;
+        if (text.Style.Underline) run.TextDecorations = TextDecorations.Underline;
         return run;
     }
 
@@ -285,12 +284,12 @@ public sealed partial class AnnotatedText : UserControl
     /// <summary>Whether there is a letter at a point. The room between two lines belongs to both.</summary>
     private bool IsText(Point point)
     {
-        if (Source.Length == 0) return false;
+        if (Source.Text.Length == 0) return false;
         var offset = Map.StoredOffset(block.GetPositionFromPoint(point).Offset);
         return new[] { offset, offset - 1 }.Any(index =>
         {
             // A blank to click has the pointer of a button, which should not change just above it. One to type in has the cursor for text itself.
-            if (index < 0 || index >= Source.Length || (Source.Text[index] == TextContent.BlankCharacter && inline[Source.Text.AsSpan(0, index).Count(TextContent.BlankCharacter)] is not (TextBox or ExamBlank))) return false;
+            if (index < 0 || index >= Source.Text.Length || (Source.Text[index] == TextContent.BlankCharacter && inline[Source.Text.AsSpan(0, index).Count(TextContent.BlankCharacter)] is not (TextBox or ExamBlank))) return false;
             var letter = CharacterRect(index);
             return point.X >= letter.Left && point.X <= letter.Right && point.Y >= letter.Top - look.LineSpacing && point.Y <= letter.Bottom + look.LineSpacing;
         });

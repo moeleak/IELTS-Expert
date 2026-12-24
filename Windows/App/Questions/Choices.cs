@@ -1,7 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Shared;
 using IELTSExpert.Text;
@@ -29,11 +26,11 @@ internal static class Choices
         var session = context.Session;
         var choices = question.Options.Select(option => new Choice(
             // TRUE and FALSE are all there is; their letters don't matter to anyone.
-            isJudgement && option.Text.Length > 0 ? new Option { Label = option.Text, Text = "" } : option,
+            isJudgement && option.Text.Length > 0 ? new Option(option.Text, "") : option,
             $"{question.Id}/option/{option.Label}", $"option-{question.Number}-{option.Label}", context.GroupName(question.Id),
-            () => session.Response(question.Number) == option.Label, () => !session.IsReview, () => session.Mark(option.Label, question, group),
+            () => session.Response(question.Number) == option.Label, () => !session.IsReview, () => session.Mark(option.Label, question),
             () => session.Choose(question.Number, option.Label, canClear: context.Theme is null)));
-        var view = new StackPanel { Spacing = context.Theme is null ? 6 : 8, Children = { Prompt(context, question), Rows(context, [.. choices], showsLetters: group.ShowsOptionLetters() && !isJudgement) } };
+        var view = new StackPanel { Spacing = context.Theme is null ? 6 : 8, Children = { Prompt(context, question), Rows(context, [.. choices], showsLetters: context.Session.ShowsOptionLetters(group) && !isJudgement) } };
         context.Places[question.Number] = view;
         return view;
     }
@@ -44,13 +41,13 @@ internal static class Choices
         var numbers = group.Questions.Select(question => question.Number).ToList();
         var choices = options.Select(option => new Choice(
             option, $"{group.Id}/option/{option.Label}", $"option-{numbers[0]}-{option.Label}", null,
-            () => session.ChosenLabels(group).Contains(option.Label), () => session.CanToggle(option.Label, group), () => session.Mark(option.Label, group.Questions[0], group),
+            () => session.ChosenLabels(group).Contains(option.Label), () => session.CanToggle(option.Label, group), () => session.Mark(option.Label, group.Questions[0]),
             () => session.Toggle(option.Label, group)));
-        var text = context.Text(new TextContent(stem), $"{group.Id}/stem");
+        var text = context.Text(TextContent.From(stem), $"{group.Id}/stem");
         var view = new StackPanel
         {
             Spacing = context.Theme is null ? 6 : 8,
-            Children = { text.WithLeading(Numbers.Create(context, numbers), context.Theme is null ? 8 : 4), Rows(context, [.. choices], group.ShowsOptionLetters()) },
+            Children = { text.WithLeading(Numbers.Create(context, numbers), context.Theme is null ? 8 : 4), Rows(context, [.. choices], context.Session.ShowsOptionLetters(group)) },
         };
         context.Places[numbers[0]] = view;
         if (context.Theme is not null || session.IsReview) return view;
@@ -61,7 +58,7 @@ internal static class Choices
     }
 
     public static FrameworkElement Prompt(QuestionContext context, Question question) =>
-        context.Text(new TextContent(question.Prompt), $"{question.Id}/prompt").WithLeading(Numbers.Create(context, [question.Number]), context.Theme is null ? 8 : 4);
+        context.Text(TextContent.From(question.Prompt), $"{question.Id}/prompt").WithLeading(Numbers.Create(context, [question.Number]), context.Theme is null ? 8 : 4);
 
     private static StackPanel Rows(QuestionContext context, IReadOnlyList<Choice> choices, bool showsLetters)
     {
@@ -84,7 +81,7 @@ internal static class Choices
         const double above = 11, before = 13;
         var option = choice.Option;
         var letter = showsLetters && option.Text.Length > 0 && option.Text != option.Label ? option.Label : null;
-        var text = context.Text(new TextContent(option.Text.Length == 0 ? option.Label : option.Text), choice.Anchor);
+        var text = context.Text(TextContent.From(option.Text.Length == 0 ? option.Label : option.Text), choice.Anchor);
         text.IsOption = true;
         var middle = above + text.FirstLineMiddle;
         var mark = new ExamMark(theme, isMultiple: choice.Group is null) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
@@ -151,7 +148,7 @@ internal static class Choices
         AnnotatedText? text = null;
         if (option.Text.Length > 0 && option.Text != option.Label)
         {
-            text = context.Text(new TextContent(option.Text), choice.Anchor);
+            text = context.Text(TextContent.From(option.Text), choice.Anchor);
             text.IsOption = !context.Session.IsReview;
             text.Margin = new Thickness(0, NativeMiddle - text.FirstLineMiddle, 0, 6);
             Grid.SetColumn(text, 2);
@@ -181,7 +178,7 @@ internal static class Choices
     }
 
     /// <summary>One line per question with letters to click.</summary>
-    public static FrameworkElement Letters(QuestionContext context, QuestionGroup group, Question question, IReadOnlyList<Option> options)
+    public static FrameworkElement Letters(QuestionContext context, Question question, IReadOnlyList<Option> options)
     {
         var session = context.Session;
         var letters = new CommunityToolkit.WinUI.Controls.WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6, Margin = new Thickness(36, 0, 0, 0) };
@@ -189,7 +186,7 @@ internal static class Choices
         {
             if (session.IsReview)
             {
-                letters.Children.Add(MarkedLetter(context, group, question, option));
+                letters.Children.Add(MarkedLetter(context, question, option));
                 continue;
             }
             var letter = new OptionLetter { Content = option.FullTitle(), FontSize = context.Size, MinWidth = 36, Padding = new Thickness(8, 3, 8, 4), Chosen = () => session.Choose(question.Number, option.Label, canClear: true) };
@@ -206,9 +203,9 @@ internal static class Choices
     private static string LetterID(Question question, Option option) => $"option-{question.Number}-{option.Label}";
 
     /// <summary>A review shows the letters in the colours of right and wrong. A sign says the same without the colours.</summary>
-    private static Border MarkedLetter(QuestionContext context, QuestionGroup group, Question question, Option option)
+    private static Border MarkedLetter(QuestionContext context, Question question, Option option)
     {
-        var mark = context.Session.Mark(option.Label, question, group);
+        var mark = context.Session.Mark(option.Label, question);
         var sign = mark switch { OptionMark.Correct => "  ✓", OptionMark.Wrong => "  ✕", _ => "" };
         var text = new TextBlock { Text = option.FullTitle() + sign, FontSize = context.Size, HorizontalAlignment = HorizontalAlignment.Center };
         AutomationProperties.SetAutomationId(text, LetterID(question, option));

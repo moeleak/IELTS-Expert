@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Storage;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -45,7 +44,7 @@ public sealed partial class MistakeRowView : UserControl
     /// <summary>Everything that the row shows, for assistive technologies.</summary>
     internal static string Describe(Mistake mistake)
     {
-        IEnumerable<string> parts = [Number(mistake), Response(mistake), mistake.IsMastered ? L.T("Mastered") : "", Count(mistake)];
+        IEnumerable<string> parts = [Number(mistake), Response(mistake), mistake.IsMastered() ? L.T("Mastered") : "", Count(mistake)];
         return string.Join(", ", parts.Where(part => part.Length > 0));
     }
 
@@ -54,7 +53,7 @@ public sealed partial class MistakeRowView : UserControl
         open = opened;
         number.Text = Number(mistake);
         response.Text = Response(mistake);
-        mastered.Visibility = Controls.Visible(mistake.IsMastered);
+        mastered.Visibility = Controls.Visible(mistake.IsMastered());
         count.Text = Count(mistake);
         count.Visibility = Controls.Visible(mistake.WrongCount > 1);
     }

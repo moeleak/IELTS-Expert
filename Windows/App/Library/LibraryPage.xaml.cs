@@ -1,7 +1,4 @@
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using IELTSExpert.Shell;
 using Microsoft.UI.Xaml;
@@ -18,10 +15,9 @@ public sealed partial class LibraryPage : UserControl, IMainPage
     private readonly SidebarSection section;
     private readonly List<(LibraryColumn Column, FontIcon Arrow)> arrows = [];
 
-    /// <summary>All rows of the section, also those that the filters hide.</summary>
-    private IReadOnlyList<LibraryRow> all = [];
+    private LibraryList list;
     private LibraryFilter filter = new();
-    private LibraryOrder order = new();
+    private LibraryOrder order = new(LibraryColumn.Part, IsDescending: false);
     private readonly Button accuracy;
     private readonly TextBlock downloaded;
     private OptionalColumns? columns;
@@ -31,13 +27,14 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         this.model = model;
         this.context = context;
         this.section = section;
+        list = model.Library.List(section, context);
         InitializeComponent();
         StartButton.MakeProminent();
-        Heading.Text = section.Label;
-        AutomationProperties.SetName(List, section.Label);
+        Heading.Text = section.Label();
+        AutomationProperties.SetName(List, section.Label());
         foreach (var column in LibraryRowView.CreateColumns()) Header.ColumnDefinitions.Add(column);
         AddHeader(LibraryColumn.Title, L.T("Title"));
-        AddHeader(LibraryColumn.Part, section.PartTitle);
+        AddHeader(LibraryColumn.Part, section.PartTitle());
         AddHeader(LibraryColumn.Kind, KindTitle);
         accuracy = AddHeader(LibraryColumn.Accuracy, L.T("Average Accuracy"));
         AddHeader(LibraryColumn.Status, L.T("Status"));
@@ -47,7 +44,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         PrepareFilterMenu();
         List.HandleRows(row => Open((LibraryRow)row), row => Menu((LibraryRow)row));
         Header.SizeChanged += (_, _) => ShowColumns();
-        Refresh();
+        ShowRows();
     }
 
     private string KindTitle => section == SidebarSection.Writing ? L.T("Category") : L.T("Question Type");
@@ -58,9 +55,15 @@ public sealed partial class LibraryPage : UserControl, IMainPage
 
     public void Refresh()
     {
-        all = LibraryRows.Read(section, context.Content, context.Store, model.Library.DownloadedUnits);
+        list.Dispose();
+        list = model.Library.List(section, context);
+        ShowRows();
+    }
+
+    private void ShowRows()
+    {
         ShowColumns();
-        MisspelledButton.Visibility = Controls.Visible(section == SidebarSection.Spelling && context.Store.Spelling().Any(record => !record.IsMastered));
+        MisspelledButton.Visibility = Controls.Visible(list.HasMisspelledWords);
         Update();
     }
 
@@ -74,16 +77,16 @@ public sealed partial class LibraryPage : UserControl, IMainPage
 
     private void Update()
     {
-        List<LibraryRow> rows = [.. all.Where(filter.Includes).Order(order)];
+        var (rows, all) = (list.Arranged(filter, order), list.Rows.Count);
         List.ShowRows(rows, row => row.Id, LibraryRowView.AreEqual);
-        Amount.Text = rows.Count == all.Count ? L.T("%lld sets", all.Count) : L.T("%lld of %lld sets", rows.Count, all.Count);
-        FilterIcon.Visibility = Controls.Visible(!filter.IsActive);
-        ActiveFilterIcon.Visibility = Controls.Visible(filter.IsActive);
+        Amount.Text = rows.Count == all ? L.T("%lld sets", all) : L.T("%lld of %lld sets", rows.Count, all);
+        FilterIcon.Visibility = Controls.Visible(!filter.IsActive());
+        ActiveFilterIcon.Visibility = Controls.Visible(filter.IsActive());
         ShowEmpty(rows.Count == 0);
     }
 
     private void ShowEmpty(bool isEmpty) => Empty.Content = !isEmpty ? null
-        : filter.IsActive ? new MessageView("\uE71C", L.T("No Matching Exercises"), "", Controls.Button(L.T("Clear Filters"), () => Filter(filter.Cleared())))
+        : filter.IsActive() ? new MessageView("\uE71C", L.T("No Matching Exercises"), "", Controls.Button(L.T("Clear Filters"), () => Filter(filter.Cleared())))
         : new MessageView("\uE721", L.T("No Results for “%@”", filter.Query), L.T("Check the spelling or try other words."));
 
     private void ShowRow(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -91,7 +94,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
         if (args.InRecycleQueue || args.Item is not LibraryRow row) return;
         ((LibraryRowView)args.ItemContainer.ContentTemplateRoot).Show(row, columns.GetValueOrDefault());
         AutomationProperties.SetAutomationId(args.ItemContainer, $"unit-{row.Id}");
-        AutomationProperties.SetName(args.ItemContainer, LibraryRowView.Describe(row, section.PartTitle));
+        AutomationProperties.SetName(args.ItemContainer, LibraryRowView.Describe(row, section.PartTitle()));
         args.Handled = true;
     }
 
@@ -99,7 +102,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
 
     private void ShowColumns()
     {
-        var changed = OptionalColumns.For(Header.ActualWidth - Header.Padding.Left - Header.Padding.Right, model.Library.IsStreaming && section.UsesExams);
+        var changed = OptionalColumns.For(Header.ActualWidth - Header.Padding.Left - Header.Padding.Right, model.Library.IsStreaming && section.UsesExams());
         if (changed == columns) return;
         columns = changed;
         changed.Show(Header.ColumnDefinitions);
@@ -166,19 +169,14 @@ public sealed partial class LibraryPage : UserControl, IMainPage
 
     private void Fill(MenuFlyout menu)
     {
-        var albums = context.Content.Catalog.Albums.Where(album => album.Subject == section.Subject).ToList();
-        if ((section.UsesExams || section == SidebarSection.Writing) && albums.Count > 1) AddChoices(menu, L.T("Collection"), albums.Select(album => (album.Title, (string?)album.Id)), filter.Album, album => filter with { Album = album });
-        AddChoices(
-            menu,
-            section.PartTitle,
-            all.Select(row => row.Part).Distinct().Order().Select(part => (part == 0 ? L.T("Unspecified") : $"{section.PartTitle} {part}", (int?)part)),
-            filter.Part,
-            part => filter with { Part = part });
-        AddChoices(menu, KindTitle, all.SelectMany(row => row.Kinds).Distinct().Order(Comparer<string>.Create(Core.Library.Search.Compare)).Select(kind => (kind, (string?)kind)), filter.Kind, kind => filter with { Kind = kind });
-        AddChoices(menu, L.T("Status"), Enum.GetValues<RowStatus>().Select(status => (LibraryRow.StatusLabel(status), (RowStatus?)status)), filter.Status, status => filter with { Status = status });
+        var choices = list.Choices;
+        if (choices.Albums.Length > 0) AddChoices(menu, L.T("Collection"), choices.Albums.Select(album => (album.Title, (string?)album.Id)), filter.Album, album => filter with { Album = album });
+        AddChoices(menu, section.PartTitle(), choices.Parts.Select(part => (part.Title, (int?)part.Part)), filter.Part, part => filter with { Part = part });
+        AddChoices(menu, KindTitle, choices.Kinds.Select(kind => (kind, (string?)kind)), filter.Kind, kind => filter with { Kind = kind });
+        AddChoices(menu, L.T("Status"), Enum.GetValues<RowStatus>().Select(status => (status.Label(), (RowStatus?)status)), filter.Status, status => filter with { Status = status });
         menu.Items.Add(new MenuFlyoutSeparator());
         var clear = Controls.MenuItem(L.T("Clear Filters"), () => Filter(filter.Cleared()), "clear-filters");
-        clear.IsEnabled = filter.IsActive;
+        clear.IsEnabled = filter.IsActive();
         menu.Items.Add(clear);
     }
 
@@ -204,7 +202,7 @@ public sealed partial class LibraryPage : UserControl, IMainPage
 
     private void Open(LibraryRow? row)
     {
-        if (row is not null) model.Navigator.Open(Activity.ForUnit(row.Id, section));
+        if (row is not null) model.Navigator.Open(section.Activity(row.Id));
     }
 
     private MenuFlyout Menu(LibraryRow row)

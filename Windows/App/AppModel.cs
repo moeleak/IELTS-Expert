@@ -1,13 +1,5 @@
 using IELTSExpert.Audio;
 using IELTSExpert.Core;
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
-using IELTSExpert.Core.Source;
-using IELTSExpert.Core.Storage;
-using IELTSExpert.Core.Update;
 using IELTSExpert.Platform;
 using Microsoft.UI.Dispatching;
 
@@ -16,12 +8,12 @@ namespace IELTSExpert;
 /// <summary>What the windows share.</summary>
 public sealed partial class AppModel : IDisposable
 {
-    private readonly HttpFetcher fetcher = new();
+    private readonly HttpFetcher fetcher = LibraryModel.CreateFetcher();
     private readonly RecordDatabase database;
-    private readonly AudioOutputFactory audio;
+    private readonly CreateAudioOutput audio;
     private PracticeContext? context;
 
-    /// <exception cref="Microsoft.Data.Sqlite.SqliteException">The records can't be opened.</exception>
+    /// <exception cref="RecordException">The records can't be opened.</exception>
     public AppModel(LaunchOptions options, AppPaths paths, AppSettings settings, DispatcherQueue queue)
     {
         Options = options;
@@ -29,13 +21,11 @@ public sealed partial class AppModel : IDisposable
         Settings = settings;
         Time = new InterfaceTime(queue);
         database = new RecordDatabase(paths.Records);
-        database.WriteFailed += message => RecordsFailed?.Invoke(message);
-        database.ReadFailed += message => RecordsFailed?.Invoke(message);
-        var online = paths.PackFolder is { } folder ? new PackLibrary(folder, paths.Packs, BuildInfo.Version, fetcher) : null;
-        Library = new LibraryModel(paths.BundledPack, online, settings);
-        Updates = new UpdateModel(new UpdateConfiguration(BuildInfo.Version, AppPaths.Repository, paths.ReleaseEndpoint), Library.Online, fetcher, settings);
+        database.Failed += message => RecordsFailed?.Invoke(message);
+        Library = new LibraryModel(paths.Configuration, settings, fetcher);
+        Updates = new UpdateModel(paths.Configuration, settings, fetcher, Library);
         // The machines that run the tests have no sound.
-        audio = options.IsOn("SilentAudio") ? (_, format) => new SilentAudioOutput(format.Duration, Time) : (data, _) => new MediaPlayerOutput(data);
+        audio = options.IsOn("SilentAudio") ? (_, format) => new SilentAudioOutput(format.Duration, Time) : (data, format) => new MediaPlayerOutput(data, format, queue);
     }
 
     public LaunchOptions Options { get; }
@@ -52,7 +42,7 @@ public sealed partial class AppModel : IDisposable
     /// <summary>What the exercises of an open question pack use, including its records.</summary>
     public PracticeContext Context(LibraryContent content)
     {
-        if (context?.Content != content) context = new PracticeContext(content, new RecordStore(database, content.PackID), audio, Time);
+        if (context?.Content != content) context = new PracticeContext(content, new RecordStore(database, content.PackId()), audio, Time);
         return context;
     }
 
@@ -78,6 +68,7 @@ public sealed partial class AppModel : IDisposable
 
     public void Dispose()
     {
+        Updates.Dispose();
         Library.Dispose();
         database.Dispose();
         fetcher.Dispose();

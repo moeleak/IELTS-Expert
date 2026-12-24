@@ -1,9 +1,4 @@
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Source;
+using IELTSExpert.Core;
 using IELTSExpert.Exam;
 using IELTSExpert.Intensive;
 using IELTSExpert.Recall;
@@ -33,7 +28,7 @@ public sealed partial class ActivityView : UserControl, IDisposable
         lease = context.Content.Lease();
         this.model = model;
         this.context = context;
-        if (Plan(activity) is var (paths, load)) LoadAsync(paths, load);
+        if (context.Paths(activity) is { } paths) LoadAsync(paths);
         else Content = new MessageView(Warning, L.T("Can’t Open"), L.T("This attempt no longer exists."), BackButton());
     }
 
@@ -50,7 +45,8 @@ public sealed partial class ActivityView : UserControl, IDisposable
 
     private Button BackButton() => Controls.Button(L.T("Back"), model.Navigator.Close, id: "close-activity");
 
-    private async void LoadAsync(IReadOnlyList<string> paths, Func<CancellationToken, Task<FrameworkElement>> load)
+    /// <param name="paths">What has to be downloaded first.</param>
+    private async void LoadAsync(IReadOnlyList<string> paths)
     {
         var loading = new LoadingView(model.Navigator.Close);
         Content = loading;
@@ -58,7 +54,7 @@ public sealed partial class ActivityView : UserControl, IDisposable
         try
         {
             await model.Library.PrepareAsync(paths, new Progress<DownloadProgress>(loading.Show), cancellation);
-            var view = await load(cancellation);
+            var view = await OpenAsync(cancellation);
             if (cancellation.IsCancellationRequested)
             {
                 (view as IDisposable)?.Dispose();
@@ -67,7 +63,11 @@ public sealed partial class ActivityView : UserControl, IDisposable
             screen = view as IDisposable;
             Content = view;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+            // The library has changed to another question pack at the same moment.
+            if (!cancellation.IsCancellationRequested) model.Navigator.Close();
+        }
         catch (PackException error)
         {
             if (cancellation.IsCancellationRequested) return;
@@ -76,54 +76,31 @@ public sealed partial class ActivityView : UserControl, IDisposable
                 isStreaming ? NoConnection : Warning,
                 L.T("Can’t Load"),
                 isStreaming ? L.T("%@\nThis content hasn’t been downloaded yet. Connect to the internet to load it.", error.Message) : error.Message,
-                Controls.Button(L.T("Try Again"), () => LoadAsync(paths, load), isProminent: true, "try-again"),
+                Controls.Button(L.T("Try Again"), () => LoadAsync(paths), isProminent: true, "try-again"),
                 BackButton());
         }
     }
 
-    /// <summary>What has to be downloaded for an activity, and how its screen is created. Null when it no longer exists.</summary>
-    private (IReadOnlyList<string> Paths, Func<CancellationToken, Task<FrameworkElement>> Load)? Plan(Activity activity)
+    private async Task<FrameworkElement> OpenAsync(CancellationToken cancellation) => Activity switch
     {
-        var content = context.Content;
-        var reader = content.Reader;
-        switch (activity)
-        {
-            case Activity.Exercise(var id):
-                return (content.Paths(id), async cancellation => Screen(await ExamRun.ExerciseAsync(id, context, cancellation)));
-            case Activity.Practice(var id):
-                return (content.Paths(id), async cancellation => Screen(await ExamRun.PracticeAsync(id, context, cancellation)));
-            case Activity.Resume(var id):
-                if (context.Store.Attempt(id) is not { } attempt) return null;
-                return (ExamRun.Paths(attempt, content), async cancellation => Screen(await ExamRun.ResumeAsync(attempt, context, cancellation)));
-            case Activity.Mock(var subject, var ids):
-                return ([.. ids.SelectMany(content.Paths), .. content.GuidancePaths(subject)], async cancellation => Screen(await ExamRun.MockAsync(subject, ids, context, cancellation)));
-            case Activity.Mistake(var id, var number, var response):
-                return (content.Paths(id), async cancellation => Screen(await ExamRun.MistakeAsync(id, number, response, context, cancellation)));
-            case Activity.Writing(var id):
-                return ([PackPath.Writing(id)], async cancellation => Screen(new WritingRun([await reader.WritingAsync(id, cancellation)], isMock: false, context)));
-            case Activity.WritingMock(var ids):
-                return ([.. ids.Select(PackPath.Writing)], async cancellation =>
-                {
-                    var tasks = new List<WritingTask>();
-                    foreach (var id in ids) tasks.Add(await reader.WritingAsync(id, cancellation));
-                    return Screen(new WritingRun(tasks, isMock: true, context));
-                });
-            case Activity.Intensive(var id):
-                return (content.Paths(id), async cancellation => Screen(await IntensiveRun.OpenAsync(id, context, cancellation)));
-            case Activity.Spelling(var id):
-                return ([PackPath.Spelling(id)], async cancellation => Screen(await SpellingRun.OpenAsync(id, context, cancellation)));
-            case Activity.SpellingMistakes:
-                return ([], async cancellation => Screen(await SpellingRun.MistakesAsync(context, cancellation)));
-            case Activity.Recall(var id):
-                return ([PackPath.Recall(id)], async cancellation => Screen(await reader.RecallAsync(id, cancellation)));
-            default: throw new ArgumentOutOfRangeException(nameof(activity));
-        }
-    }
+        Activity.Exercise(var id) => Screen(await context.ExerciseAsync(id, cancellation)),
+        Activity.Practice(var id) => Screen(await context.PracticeAsync(id, cancellation)),
+        Activity.Resume(var id) => Screen(await context.ResumeAsync(id, cancellation)),
+        Activity.Mock(var subject, var ids) => Screen(await context.MockAsync(subject, ids, cancellation)),
+        Activity.Mistake(var id, var number, var response) => Screen(await context.MistakeAsync(id, number, response, cancellation)),
+        Activity.Writing(var id) => Screen(await context.WritingAsync([id], isMock: false, cancellation)),
+        Activity.WritingMock(var ids) => Screen(await context.WritingAsync(ids, isMock: true, cancellation)),
+        Activity.Intensive(var id) => Screen(await context.IntensiveAsync(id, cancellation)),
+        Activity.Spelling(var id) => Screen(await context.SpellingAsync(id, cancellation)),
+        Activity.SpellingMistakes => Screen(await context.SpellingMistakesAsync(cancellation)),
+        Activity.Recall(var id) => Screen(await context.RecallAsync(id, cancellation)),
+        _ => throw new InvalidOperationException($"There is no screen for {Activity}"),
+    };
 
     private FrameworkElement Screen(object run) => run switch
     {
-        ExamRun exam => new ExamScreen(exam, context.Content.Reader, model.Settings, model.Navigator),
-        WritingRun writing => new WritingScreen(writing, context.Content.Reader, model.Settings, model.Navigator.Close),
+        ExamRun exam => new ExamScreen(exam, context.Content, model.Settings, model.Navigator),
+        WritingRun writing => new WritingScreen(writing, context.Content, model.Settings, model.Navigator.Close),
         SpellingRun spelling => new SpellingScreen(spelling, model.Library, model.Navigator.Close),
         RecallDocument document => new RecallScreen(document, model.Settings, model.Navigator.Close),
         IntensiveRun intensive => new IntensiveScreen(intensive, model.Settings, model.Navigator.Close),

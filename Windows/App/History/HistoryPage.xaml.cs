@@ -1,7 +1,4 @@
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using IELTSExpert.Shell;
 using IELTSExpert.Writing;
@@ -23,8 +20,8 @@ public sealed partial class HistoryPage : UserControl, IMainPage
         this.context = context;
         InitializeComponent();
         OpenButton.MakeProminent();
-        Heading.Text = SidebarSection.History.Label;
-        AutomationProperties.SetName(List, SidebarSection.History.Label);
+        Heading.Text = SidebarSection.History.Label();
+        AutomationProperties.SetName(List, SidebarSection.History.Label());
         foreach (var column in HistoryRowView.CreateColumns()) Header.ColumnDefinitions.Add(column);
         foreach (var (index, title) in new[] { L.T("Date"), L.T("Exercise"), L.T("Type"), L.T("Score"), L.T("Band"), L.T("Time") }.Index())
         {
@@ -46,7 +43,7 @@ public sealed partial class HistoryPage : UserControl, IMainPage
 
     public void Refresh()
     {
-        var rows = HistoryRow.Read(context.Content, context.Store);
+        var rows = context.HistoryRows();
         List.ShowRows(rows, row => row.Id, HistoryRowView.AreEqual);
         Header.Visibility = Controls.Visible(rows.Count > 0);
         Empty.Content = rows.Count > 0 ? null : new MessageView("\uE81C", L.T("No Records Yet"), L.T("Practices and mock exams appear here once you start them."));
@@ -77,17 +74,15 @@ public sealed partial class HistoryPage : UserControl, IMainPage
 
     private async void Open(HistoryRow? row)
     {
-        if (row?.Attempt is { } attempt) navigator.Open(new Activity.Resume(attempt.Id));
-        // A draft goes on where it was left. A mock exam can't, not even after a crash.
-        else if (row?.Essay is { IsSubmitted: false, IsMock: false } draft) navigator.Open(new Activity.Writing(draft.UnitID));
-        else if (row?.Essay is { } essay) await WritingDialogs.ShowEssayAsync(essay, row.Title, this);
+        if (row?.Activity is { } activity) navigator.Open(activity);
+        else if (row is not null && context.Store.Essay(row.Id) is { } essay) await WritingDialogs.ShowEssayAsync(essay, row.Title, this);
     }
 
     private async void DeleteAsync(HistoryRow? row)
     {
         if (row is null || !await Dialogs.ConfirmAsync(this, L.T("Delete this record?"), L.T("This can’t be undone. Your mistakes are not affected."), L.T("Delete"))) return;
-        if (row.Attempt is { } attempt) context.Store.DeleteAttempt(attempt.Id);
-        else if (row.Essay is { } essay) context.Store.DeleteEssays([essay.Id]);
+        if (row.IsEssay) context.Store.DeleteEssays([row.Id]);
+        else context.Store.DeleteAttempt(row.Id);
         List.FocusRows();
     }
 }

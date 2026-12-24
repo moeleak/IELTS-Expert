@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
@@ -16,7 +15,7 @@ internal static class Numbers
     /// <param name="numbers">Several for a multiple-choice question.</param>
     public static FrameworkElement Create(QuestionContext context, IReadOnlyList<int> numbers)
     {
-        if (context.Theme is not null) return ExamNumber(context, new QuestionMarker(numbers));
+        if (context.Theme is not null) return ExamNumber(context, context.Session.Markers(context.Session.UnitIndex).First(marker => marker.Numbers.Contains(numbers[0])));
         var height = Math.Max(Math.Round(context.Size * 1.6), Math.Ceiling(context.Look().Line.Height + 3));
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Height = height };
         foreach (var number in numbers) row.Children.Add(NativeNumber(context, number, height));

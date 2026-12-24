@@ -1,6 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using IELTSExpert.Text;
 using Microsoft.UI.Xaml;
@@ -37,7 +35,7 @@ internal sealed partial class SentenceRow : UserControl
         this.run = run;
         Sentence = sentence;
         IsTabStop = false;
-        var start = Clock.Text(sentence.Start / 1000.0);
+        var start = CoreMethods.ClockText(sentence.Start / 1000.0);
         time = new Button { Content = start, FontSize = 12, Padding = new Thickness(6, 0, 6, 0), MinWidth = 48, HorizontalContentAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Style = Styles.Find("SentenceTimeStyle") };
         time.Click += (_, _) =>
         {
@@ -71,7 +69,7 @@ internal sealed partial class SentenceRow : UserControl
     }
 
     /// <summary>Marks the word that is spoken at a time in seconds.</summary>
-    public void ShowWord(double? seconds) => text.Spoken = seconds is { } now ? SentenceTracker.WordAt(now, Sentence) : null;
+    public void ShowWord(double? seconds) => text.ShowWord(seconds);
 
     /// <summary>Shows the state of the exercise.</summary>
     /// <param name="textSize">The size of the text in the settings.</param>
@@ -103,7 +101,7 @@ internal sealed partial class SentenceRow : UserControl
         FrameworkElement view = next switch
         {
             Mode.Text => text,
-            Mode.Field => new DictationField(run.Inputs.TryGetValue(Sentence.Index, out var input) ? input : "", size, typed => run.Inputs[Sentence.Index] = typed, () => run.Check(Sentence)),
+            Mode.Field => new DictationField(run.Input(Sentence), size, typed => run.Type(typed, Sentence), () => run.Check(Sentence)),
             Mode.Result => new DictationResult(result!, size, () => run.Retry(Sentence)),
             _ => Hidden(),
         };
