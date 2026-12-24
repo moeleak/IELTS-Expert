@@ -6,7 +6,6 @@ on:
     paths: &paths
       - "Windows/**"
       - "Core/**"
-      - "Pack/**"
       - "Shared/**"
       - ".gitattributes"
       - ".github/workflows/windows.yml"
@@ -36,11 +35,14 @@ jobs:
   core:
     name: Core tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, windows-11-arm]
+        include:
+          - { os: ubuntu-24.04 }
+          - { os: windows-2025, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
     steps:
       - uses: actions/checkout@v7
       # The crates that the library uses. Its own code is always built, because every file looks new after a checkout.
@@ -49,9 +51,8 @@ jobs:
           path: |
             build/cargo
             ~/.cargo/registry
-          key: cargo-windows-debug-${{ matrix.os }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+          key: cargo-windows-tests-${{ matrix.os }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
       - run: dotnet build Bridge.Tests
-      - run: dotnet build Core.Tests
       # Nothing may depend on the language of the system. Turkish has its own rules for the letter i.
       - run: dotnet test --project Bridge.Tests --no-build
         env: { TEST_CULTURE: en-US }
@@ -59,8 +60,11 @@ jobs:
         env: { TEST_CULTURE: zh-CN }
       - run: dotnet test --project Bridge.Tests --no-build
         env: { TEST_CULTURE: tr-TR }
-      - run: dotnet test --project Core.Tests --no-build
-        env: { TEST_CULTURE: tr-TR }
+      # The other workflow does the same on Linux and macOS.
+      - name: Test the core library by itself
+        if: runner.os == 'Windows'
+        working-directory: Core
+        run: cargo test --package ielts-core --target ${{ matrix.target }}
 
   sample:
     name: Sample pack
@@ -105,22 +109,21 @@ jobs:
             build/cargo
             ~/.cargo/registry
           key: cargo-windows-release-${{ matrix.platform }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
-      # The app doesn't use it yet.
-      - name: Build the bridge
-        run: |
-          dotnet publish Bridge -c Release -r win-${{ matrix.platform }} -p:Platform=${{ matrix.platform }} -o ../build/windows/Bridge
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-ChildItem ../build/windows/Bridge | Format-Table Name, Length
-          if (-not (Test-Path ../build/windows/Bridge/ielts_core.dll)) { throw 'The core library is missing' }
-          # Only libraries that belong to Windows, because nothing else has to be installed.
-          $needed = [regex]::Matches([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path ../build/windows/Bridge/ielts_core.dll))), '(?i)\b(vcruntime|msvcp|ucrtbase)[\w.]*\.dll').Value | Sort-Object -Unique
-          if ($needed) { throw "The core library needs $needed" }
       - name: Build
         run: |
           foreach ($configuration in 'Preview', 'Release') {
             dotnet publish App -c $configuration -r win-${{ matrix.platform }} -p:Platform=${{ matrix.platform }} -o ../build/windows/$configuration
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
+      # Nothing else has to be installed, so it may only need libraries that belong to Windows.
+      - name: Check the core library
+        run: |
+          $dumpbin = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          $needed = & $dumpbin /nologo /dependents ../build/windows/Release/ielts_core.dll | Select-String '^\s+(\S+\.dll)$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+          if (-not $needed) { throw 'dumpbin found no libraries' }
+          "It needs $($needed -join ', ')"
+          $foreign = $needed | Where-Object { $_ -match '^(vcruntime|msvcp|concrt)' -or ($_ -notlike 'api-ms-win-*' -and -not (Test-Path "$env:SystemRoot\System32\$_")) }
+          if ($foreign) { throw "These don't belong to Windows: $($foreign -join ', ')" }
       - name: Check the products
         run: |
           foreach ($configuration in 'Preview', 'Release') {
@@ -135,9 +138,18 @@ jobs:
             Stop-Process $app
             "{0:N0} MB in {1} files" -f ((Get-ChildItem $folder -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), (Get-ChildItem $folder -Recurse -File).Count
           }
+      # Once for all groups of tests, because they use the core library, too.
+      - name: Build the UI tests
+        if: matrix.platform == 'x64'
+        run: dotnet publish UITests -c Release -o ../build/windows/UITests
       - name: Show crashes
         if: failure()
         run: Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2 } -MaxEvents 10 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
+      - uses: actions/upload-artifact@v7
+        if: matrix.platform == 'x64'
+        with:
+          name: ui-tests
+          path: build/windows/UITests
       - uses: actions/upload-artifact@v7
         with:
           name: IELTS-Expert-Preview-${{ matrix.platform }}
@@ -180,6 +192,10 @@ jobs:
         with:
           name: windows-sample-pack
           path: build/sample
+      - uses: actions/download-artifact@v8
+        with:
+          name: ui-tests
+          path: build/ui-tests
       - name: Prepare the desktop
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
@@ -187,7 +203,7 @@ jobs:
           New-Item $key -Force | Out-Null
           New-ItemProperty $key DumpFolder -Value (New-Item -ItemType Directory -Force ../build/screenshots).FullName -PropertyType ExpandString | Out-Null
           New-ItemProperty $key DumpType -Value 1 -PropertyType DWord | Out-Null
-      - run: dotnet run --project UITests -- --filter '${{ matrix.filter }}' --output Detailed --report-trx --results-directory ../build/screenshots
+      - run: ../build/ui-tests/IELTSExpert.UITests.exe --filter '${{ matrix.filter }}' --output Detailed --report-trx --results-directory ../build/screenshots
         env:
           APP_PATH: ${{ github.workspace }}\build\app\IELTSExpert.exe
           PACK_PATH: ${{ github.workspace }}\build\sample\sample.ieltspack
