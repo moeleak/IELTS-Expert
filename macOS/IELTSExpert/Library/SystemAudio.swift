@@ -57,8 +57,9 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
         lock.withLock {
             guard let player else { return failedPosition }
             if let nextPosition { return nextPosition }
-            // The player is back at 0 as soon as it has ended, but tells its delegate later.
-            return hasEnded || shouldPlay && !player.isPlaying ? length : player.currentTime
+            // Read before asking whether it has ended, because it may end in between.
+            let time = player.currentTime
+            return hasEnded || isEnding(player) ? length : time
         }
     }
 
@@ -100,7 +101,7 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
             guard let player else { return }
             if let nextPosition {
                 player.currentTime = nextPosition
-            } else if shouldPlay, !player.isPlaying {
+            } else if isEnding(player) {
                 hasEnded = true
             }
             nextPosition = nil
@@ -142,6 +143,9 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
             fail(player, error?.localizedDescription ?? String(localized: "The recording is damaged."))
         }
     }
+
+    /// The player is back at 0 as soon as it has ended, but tells its delegate later. At any other position macOS has stopped it without telling anybody.
+    private func isEnding(_ player: AVAudioPlayer) -> Bool { shouldPlay && !player.isPlaying && player.currentTime == 0 }
 
     private func start(_ player: AVAudioPlayer) {
         shouldPlay = player.play()
