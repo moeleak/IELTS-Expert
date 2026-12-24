@@ -84,7 +84,7 @@ macOS/
 ```
 
 - 用 Xcode 打开项目之前，先运行一次 `make core`；改动 `Core/` 之后也要再运行。`make` 的其他命令会自动编译核心库。在 Xcode 里编译 Release 版之前，要先运行 `make core-release`，它同时支持 Apple 芯片和 Intel。
-- 做题记录保存在 `Records.sqlite`。早先的版本用 SwiftData 保存在 `Records.store`，App 首次启动时会导入一次，原文件不会改动。`macOS/IELTSExpert/Storage/EarlierRecords.swift` 里的模型描述的是旧文件，不要修改。
+- 做题记录保存在 `Records.sqlite`。早先的版本用 SwiftData 保存在 `Records.store`，App 首次启动时会导入，原文件不会改动；换回旧版后又新增的记录，会在下次启动新版时导入。`macOS/IELTSExpert/Storage/EarlierRecords.swift` 里的模型描述的是旧文件，不要修改。
 
 ### Windows 版
 
