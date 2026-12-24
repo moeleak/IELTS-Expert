@@ -60,7 +60,7 @@ jobs:
         env: { TEST_CULTURE: zh-CN }
       - run: dotnet test --project Bridge.Tests --no-build
         env: { TEST_CULTURE: tr-TR }
-      # The other workflow does the same on Linux.
+      # The other workflow does the same on Linux and macOS.
       - name: Test the core library by itself
         if: runner.os == 'Windows'
         working-directory: Core
