@@ -7,40 +7,49 @@ permissions:
   contents: read
 
 jobs:
-  repeat:
-    name: Repeat one test, ${{ matrix.name }}
+  compare:
+    name: Compare on one machine, ${{ matrix.name }}
     runs-on: macos-26-intel
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: main-probe, ref: origin/main, change: probe }
-          - { name: port-probe, ref: 45e18eb98, change: probe }
-          - { name: port-tracker, ref: 45e18eb98, change: probe tracker }
-          - { name: port-paths, ref: 45e18eb98, change: probe paths }
-          - { name: port-before, ref: 7eb975e94, change: probe }
+          - { name: a, load: 0 }
+          - { name: b, load: 0 }
+          - { name: c, load: 12 }
+          - { name: d, load: 12 }
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          ref: main
+          path: main
+      - uses: actions/checkout@v7
+        with:
+          ref: 45e18eb98df14195dcef092abf76ede3ad4bc7fe
+          path: port
       - run: |
-          cp .github/try/change.py "$RUNNER_TEMP"
-          git checkout ${{ matrix.ref }}
-          sed -i '' 's/^        capture("evidence-.*$/&; if evidence != "" { return }/' macOS/IELTSExpertUITests/PracticeFlowTests.swift
-          python3 "$RUNNER_TEMP/change.py" ${{ matrix.change }}
-          git diff
+          sysctl -n machdep.cpu.brand_string hw.ncpu
+          for version in main port; do
+            cd $version
+            sed -i '' 's/^        capture("evidence-.*$/&; if evidence != "" { return }/' macOS/IELTSExpertUITests/PracticeFlowTests.swift
+            make build-tests sample
+            cd ..
+          done
       - run: |
-          make build-tests sample
-          for ((i = 0; i < 12; i++)); do yes > /dev/null & done
-          make test-ui UI_TESTS=testListeningFromAnswerToReview XCODEBUILD_FLAGS="-test-iterations 10"
-      - if: always()
-        run: |
-          killall yes
-          xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots
-          log show --last 40m --info --style compact --predicate 'subsystem == "probe"' > build/screenshots/probe.txt
+          while sleep 2; do pgrep -fl "IELTS Expert.app/Contents/MacOS/IELTS Expert"; done > apps.txt 2>&1 &
+          for ((i = 0; i < ${{ matrix.load }}; i++)); do yes > /dev/null & done
+          for round in 1 2 3 4; do
+            for version in main port; do
+              cd $version
+              make test-ui PREBUILT_TESTS=1 UI_TESTS=testListeningFromAnswerToReview RUN_TESTS="xcodebuild test-without-building -xctestrun $(ls build/DerivedData/Build/Products/*.xctestrun) -destination platform=macOS -test-iterations 5" || true
+              xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path ../result/$version-$round/flows
+              cd ..
+            done
+          done
+          cp apps.txt result
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: repeat-${{ matrix.name }}
-          path: build/screenshots
+          name: compare-${{ matrix.name }}
+          path: result
