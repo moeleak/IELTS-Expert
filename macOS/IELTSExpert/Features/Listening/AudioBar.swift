@@ -1,25 +1,38 @@
+import IELTSCore
 import SwiftUI
 
 struct AudioBar: View {
-    static let rates: [Float] = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2]
+    private static let rates = audioRates()
 
     let audio: AudioPlayer
-    /// A mock exam plays once, without any controls.
-    let isLocked: Bool
+    /// A mock exam plays once, without any controls. Nil in a practice.
+    var mock: ExamRun?
 
     var body: some View {
         Group {
-            if isLocked { locked } else { controls }
+            if let error = audio.error { failure(error) } else if let mock { locked(mock) } else { controls }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
     }
 
-    private var locked: some View {
+    private func failure(_ error: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+            Text("Can’t play the audio: \(error)").lineLimit(1).help(error)
+            Spacer(minLength: 0)
+            // The clock of a mock exam has stopped together with its recording, so both have to start again.
+            Button("Try Again") { if let mock { mock.play() } else { audio.toggle() } }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("audio-failure")
+    }
+
+    private func locked(_ mock: ExamRun) -> some View {
         HStack(spacing: 12) {
             Image(systemName: audio.isPlaying ? "speaker.wave.2.fill" : "speaker.slash")
                 .foregroundStyle(audio.isPlaying ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            Text(audio.isPlaying ? audio.currentUnit.map { String(localized: "Playing Part \($0 + 1)") } ?? String(localized: "Playing the instructions") : String(localized: "The recording has ended. Check your answers."))
+            Text(mock.recordingStatus)
             ProgressView(value: min(audio.currentTime, audio.duration), total: max(audio.duration, 0.1))
         }
         .accessibilityIdentifier("mock-audio")

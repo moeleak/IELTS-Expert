@@ -1,13 +1,10 @@
-import IELTSPackKit
-import SwiftData
+import IELTSCore
 import SwiftUI
 
 struct MockExamView: View {
     @Environment(Navigator.self) private var navigator
-    @Query private var attempts: [Attempt]
-    @Query private var essays: [Essay]
     @State private var papers: [Subject: [String]] = [:]
-    let content: LibraryContent
+    let practice: Practice
 
     var body: some View {
         ScrollView {
@@ -20,27 +17,27 @@ struct MockExamView: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
-        .onAppear { for subject in Subject.allCases where papers[subject] == nil { draw(subject) } }
+        .onAppear { for subject in Subject.allCases where papers[subject] == nil { papers[subject] = practice.drawPaper(subject) } }
     }
 
     private func card(_ subject: Subject, _ summary: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label(subject.label, systemImage: subject.symbol).font(.title3.bold())
+                Label(subject.label(), systemImage: subject.symbol).font(.title3.bold())
                 Spacer()
-                Button("Shuffle", systemImage: "shuffle") { draw(subject) }
+                Button("Shuffle", systemImage: "shuffle") { papers[subject] = practice.drawPaper(subject) }
                 Button("Start") { start(subject) }
                     .buttonStyle(.borderedProminent)
                     .disabled(papers[subject] == nil)
-                    .accessibilityIdentifier("start-\(subject.rawValue)")
+                    .accessibilityIdentifier("start-\(subject)")
             }
             Text(summary).foregroundStyle(.secondary)
             if let paper = papers[subject] {
                 ForEach(Array(paper.enumerated()), id: \.offset) { index, id in
                     let part = index + 1
                     HStack {
-                        Text("\(subject == .writing ? "Task" : subject.partName) \(part)").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
-                        UnitPicker(choices: choices(subject, part: part), selection: Binding(get: { id }, set: { papers[subject]?[index] = $0 }))
+                        Text("\(subject.partName()) \(part)").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
+                        UnitPicker(choices: practice.paperChoices(subject, part: part), selection: Binding(get: { id }, set: { papers[subject]?[index] = $0 }))
                     }
                 }
             } else {
@@ -51,39 +48,16 @@ struct MockExamView: View {
         .floatingSurface()
     }
 
-    private func choices(_ subject: Subject, part: Int) -> [UnitPicker.Choice] {
-        subject == .writing
-            ? content.catalog.writing.filter { $0.task == part }.map { .init(id: $0.id, title: $0.title, titleZh: $0.titleZh ?? "") }
-            : content.catalog.exams.filter { $0.subject == subject && $0.part == part }.map { .init(id: $0.id, title: $0.title, titleZh: $0.titleZh ?? "") }
-    }
-
-    private func draw(_ subject: Subject) {
-        var generator = SystemRandomNumberGenerator()
-        if subject == .writing {
-            papers[subject] = MockPaper.random(
-                writing: content.catalog.writing, attempted: Set(essays.filter { $0.packID == content.packID }.map(\.unitID)), using: &generator)
-        } else {
-            papers[subject] = MockPaper.random(
-                subject, exams: content.catalog.exams, attempted: Set(attempts.filter { $0.packID == content.packID }.flatMap(\.unitIDs)), using: &generator)
-        }
-    }
-
     private func start(_ subject: Subject) {
         guard let paper = papers[subject] else { return }
         papers[subject] = nil
-        navigator.open(subject == .writing ? .writingMock(unitIDs: paper) : .mock(subject, unitIDs: paper))
+        navigator.open(subject == .writing ? .writingMock(unitIds: paper) : .mock(subject: subject, unitIds: paper))
     }
 }
 
 /// A button for choosing a unit, with search.
 private struct UnitPicker: View {
-    struct Choice: Identifiable {
-        var id: String
-        var title: String
-        var titleZh: String
-    }
-
-    let choices: [Choice]
+    let choices: [PaperChoice]
     @Binding var selection: String
     @State private var isPresented = false
     @State private var query = ""
@@ -101,7 +75,7 @@ private struct UnitPicker: View {
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             VStack(spacing: 0) {
                 TextField("Search", text: $query).textFieldStyle(.roundedBorder).padding(10)
-                List(choices.filter { query.isEmpty || $0.title.localizedStandardContains(query) || $0.titleZh.localizedStandardContains(query) }) { choice in
+                List(choices.filter { searchMatches(text: $0.title, query: query) || searchMatches(text: $0.titleZh ?? "", query: query) }) { choice in
                     Button {
                         selection = choice.id
                         isPresented = false
@@ -109,7 +83,7 @@ private struct UnitPicker: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(choice.title)
-                                Text(choice.titleZh).font(.caption).foregroundStyle(.secondary)
+                                Text(choice.titleZh ?? "").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if choice.id == selection { Image(systemName: "checkmark").foregroundStyle(.tint) }

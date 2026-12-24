@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 struct IntensiveScreen: View {
@@ -21,20 +21,16 @@ struct IntensiveScreen: View {
                 }
                 .onChange(of: run.current) { withAnimation { proxy.scrollTo(run.current, anchor: .center) } }
             }
-            .background {
-                // While looping or in dictation, the user decides which sentence is current.
-                if !run.isLooping, !run.isDictating { SentenceTracker(audio: run.audio, sentences: run.sentences, current: $run.current) }
-            }
             .background(.background)
             Divider()
             controls
-            AudioBar(audio: run.audio, isLocked: false)
+            AudioBar(audio: run.audio)
         }
         .font(.system(size: textSize))
         .navigationTitle(run.unit.title)
         .navigationSubtitle(run.unit.titleZh ?? String(localized: "Intensive Listening"))
         .focusedSceneValue(\.audioPlayer, run.audio)
-        .onDisappear { run.audio.pause() }
+        .ending(run)
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 Button("Back", systemImage: "chevron.left") { navigator.close() }.accessibilityIdentifier("close-activity")
@@ -46,7 +42,7 @@ struct IntensiveScreen: View {
     private var controls: some View {
         HStack(spacing: 16) {
             Button("Previous Sentence", systemImage: "backward.end") { run.move(by: -1) }.keyboardShortcut(.upArrow, modifiers: .command)
-            Button("Repeat Sentence", systemImage: "arrow.counterclockwise") { if let sentence = run.currentSentence { run.play(sentence) } }
+            Button("Repeat Sentence", systemImage: "arrow.counterclockwise") { run.repeatSentence() }
                 .keyboardShortcut("r")
             Button("Next Sentence", systemImage: "forward.end") { run.move(by: 1) }.keyboardShortcut(.downArrow, modifiers: .command)
             Spacer()
@@ -62,7 +58,7 @@ struct IntensiveScreen: View {
 
 private struct IntensiveRow: View {
     let run: IntensiveRun
-    let sentence: Transcript.Sentence
+    let sentence: TranscriptSentence
     let isCurrent: Bool
 
     var body: some View {
@@ -99,13 +95,22 @@ private struct IntensiveRow: View {
 
 /// Highlights word by word. Every word is a link that starts playback from it.
 private struct WordHighlightText: View {
-    let run: IntensiveRun
-    let sentence: Transcript.Sentence
+    private let run: IntensiveRun
+    private let sentence: TranscriptSentence
+    private let words: SentenceWords
+    /// Where each word is in the text. The text may be written in another way than the words, then a word isn't found.
+    private let places: [NSRange?]
+
+    init(run: IntensiveRun, sentence: TranscriptSentence) {
+        self.run = run
+        self.sentence = sentence
+        let words = SentenceWords(sentence: sentence)
+        self.words = words
+        places = sentence.words.indices.map { words.rangeOf(word: $0)?.range }
+    }
 
     var body: some View {
-        let now = run.audio.currentTime * 1000
-        let spoken = sentence.words.lastIndex { Double($0.start) <= now }
-        Text(attributed(spoken: spoken))
+        Text(attributed(spoken: words.spokenAt(time: run.audio.currentTime)))
             .fontWeight(.medium)
             .tint(.primary)
             .environment(\.openURL, OpenURLAction { url in
@@ -116,23 +121,24 @@ private struct WordHighlightText: View {
     }
 
     private func attributed(spoken: Int?) -> AttributedString {
-        sentence.words.enumerated().reduce(into: AttributedString()) { result, item in
-            var word = AttributedString(item.element.text)
-            word.link = URL(string: "word:\(item.offset)")
-            if item.offset == spoken { word.backgroundColor = .accentColor.opacity(0.35) }
-            result += word + AttributedString(" ")
+        var text = AttributedString(sentence.text)
+        for (word, place) in places.enumerated() {
+            guard let place, let range = Range(place, in: text) else { continue }
+            text[range].link = URL(string: "word:\(word)")
+            if word == spoken { text[range].backgroundColor = .accentColor.opacity(0.35) }
         }
+        return text
     }
 }
 
 private struct DictationField: View {
     @FocusState private var isFocused: Bool
-    @Bindable var run: IntensiveRun
-    let sentence: Transcript.Sentence
+    let run: IntensiveRun
+    let sentence: TranscriptSentence
 
     var body: some View {
         HStack {
-            TextField("Type what you hear, then press Return to check", text: Binding(get: { run.inputs[sentence.index] ?? "" }, set: { run.inputs[sentence.index] = $0 }), axis: .vertical)
+            TextField("Type what you hear, then press Return to check", text: Binding(get: { run.inputs[sentence.index] ?? "" }, set: { run.type($0, for: sentence) }), axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
                 .focused($isFocused)
@@ -145,7 +151,7 @@ private struct DictationField: View {
 }
 
 private struct DictationResult: View {
-    let words: [Dictation.Word]
+    let words: [DictationWord]
     let onRetry: () -> Void
 
     var body: some View {

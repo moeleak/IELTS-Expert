@@ -1,5 +1,4 @@
-import IELTSPackKit
-import SwiftData
+import IELTSCore
 import SwiftUI
 
 extension FocusedValues {
@@ -7,32 +6,17 @@ extension FocusedValues {
     @Entry var isComputerExam: Bool?
 }
 
-/// Whether the notes panel is open, and which note is being edited.
-@Observable
-final class ExamNotes {
-    var isPresented = false
-    /// The note to write next. Its row takes the focus as soon as it appears, and clears this.
-    /// Not its identifier, which SwiftData replaces when a new note is saved.
-    var requested: Annotation?
-
-    func open(_ annotation: Annotation) {
-        requested = annotation
-        isPresented = true
-    }
-}
-
 /// The frame of the exam style: header, bottom navigation, arrows, submission page, options and notes panel.
 struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: View>: View {
     @AppStorage(ExamTextSize.key) private var textSize = ExamTextSize.regular
     @AppStorage(ExamContrast.key) private var contrast = ExamContrast.blackOnWhite
-    @State private var notes = ExamNotes()
     @State private var showsOptions = false
     @State private var showsMessages = false
     @State private var coveredFocus: CoveredFocus?
 
     /// Whether the submission page is showing.
     @Binding var isSubmitting: Bool
-    let notesPanel: NotesPanel
+    let notes: ExamNotes
     /// The progress shown on the submission page.
     let summary: String
     let previous: (() -> Void)?
@@ -59,7 +43,7 @@ struct ComputerShell<Status: View, Accessory: View, Content: View, Navigation: V
                 }
                 footer
             }
-            if notes.isPresented { notesPanel }
+            if notes.isPresented { NotesPanel(notes: notes) }
         }
         // Text views and fields react to the mouse and keyboard even below another view. Moving them out of the window stops that and, unlike removing them, keeps their state.
         .offset(x: showsOptions ? 100_000 : 0)
@@ -297,8 +281,8 @@ struct ExamTimeLabel: View {
     let elapsed: TimeInterval
 
     var body: some View {
-        let isAlerting = ExamClock.isAlerting(remaining: remaining)
-        Text(ExamClock.text(remaining: remaining, elapsed: elapsed))
+        let isAlerting = isExamClockAlerting(remaining: remaining)
+        Text(examClockText(remaining: remaining, elapsed: elapsed))
             .fontWeight(isAlerting ? .bold : .regular)
             .opacity(isAlerting && Int(elapsed) % 2 == 0 ? 0.25 : 1)
             .help(max(0, remaining ?? elapsed).clock)

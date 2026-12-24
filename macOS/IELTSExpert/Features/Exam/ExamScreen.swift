@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// A listening or reading attempt. Answering uses the exam or native appearance according to the settings; reviews are always native.
@@ -6,19 +6,18 @@ struct ExamScreen: View {
     @Environment(Navigator.self) private var navigator
     @AppStorage(ExamAppearance.key) private var appearance = ExamAppearance.computer
     @State private var isConfirmingLeave = false
-    @State private var hasStarted = false
     @State private var optionDrag = OptionDragContext()
     let run: ExamRun
 
     private var session: ExamSession { run.session }
     private var usesComputerStyle: Bool { appearance == .computer && !session.isReview }
     /// Listening in the exam style starts with a click on Play.
-    private var isWaiting: Bool { usesComputerStyle && run.audio != nil && !hasStarted }
+    private var isWaiting: Bool { run.isWaiting(in: appearance.core) }
 
     var body: some View {
         Group {
             if usesComputerStyle {
-                ComputerExamView(run: run, isWaiting: isWaiting, onStart: start, onExit: leave)
+                ComputerExamView(run: run, isWaiting: isWaiting, onExit: leave)
             } else {
                 NativeExamView(run: run, onExit: leave)
             }
@@ -29,18 +28,10 @@ struct ExamScreen: View {
         .navigationTitle(run.title)
         // The menu commands must not work behind the notice that waits for Play.
         .focusedSceneValue(\.examRun, isWaiting ? nil : run)
-        .focusedSceneValue(\.audioPlayer, isWaiting || run.isLiveMock ? nil : run.audio)
-        .task(id: isWaiting) {
-            guard !isWaiting else { return }
-            hasStarted = true
-            await run.runClock()
-        }
-        .onChange(of: session.responses) { run.save() }
-        .onChange(of: session.flagged) { run.save() }
-        .onChange(of: session.unitIndex) { if session.isReview { run.audio?.select(unit: session.unitIndex) } }
-        .onChange(of: run.audio?.trackIndex) { if run.isLiveMock, let unit = run.audio?.currentUnit { session.show(unit: unit) } }
-        .onDisappear { run.close() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in run.close() }
+        .focusedSceneValue(\.audioPlayer, run.canControlAudio(in: appearance.core) ? run.audio : nil)
+        .task(id: isWaiting) { if !isWaiting { run.start() } }
+        .task { await run.runClock() }
+        .ending(run)
         .sheet(isPresented: $isConfirmingLeave) {
             ConfirmationSheet.leaving(message: String(localized: "Save it to continue from this point later in History."), confirmTitle: String(localized: "Save and Leave"), onConfirm: navigator.close) {
                 run.discard()
@@ -49,14 +40,8 @@ struct ExamScreen: View {
         }
     }
 
-    private func start() {
-        hasStarted = true
-        // The clock starts playback in a mock exam; a practice starts here.
-        if !run.isLiveMock { run.audio?.play() }
-    }
-
     private func leave() {
-        if run.isLiveMock, hasStarted { isConfirmingLeave = true } else { navigator.close() }
+        if run.asksBeforeLeaving { isConfirmingLeave = true } else { navigator.close() }
     }
 }
 
@@ -74,7 +59,7 @@ private struct NativeExamView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let audio = run.audio {
-                AudioBar(audio: audio, isLocked: run.isLiveMock)
+                AudioBar(audio: audio, mock: run.isLiveMock ? run : nil)
                     // A review has nothing to type.
                     .background { if session.isReview { SpaceBar { audio.toggle() } } }
                 Divider()
@@ -85,18 +70,10 @@ private struct NativeExamView: View {
         }
         .font(.system(size: textSize))
         .sidePanel(isPresented: showsInspector) { ExplanationPanel(run: run) }
-        .navigationSubtitle(subtitle)
+        .navigationSubtitle(run.summary)
         .toolbar { toolbar }
         .onChange(of: session.isReview, initial: true) { showsInspector = session.isReview }
         .sheet(isPresented: $isConfirmingSubmit) { SubmitSheet(session: session) { run.submit() } }
-    }
-
-    private var subtitle: String {
-        if session.isReview {
-            guard run.showsScore, let grade = session.grade else { return String(localized: "Explanations") }
-            return String(localized: "\(grade.correct) / \(grade.total) correct") + (run.band.map { String(localized: ", estimated band \($0.formatted(.number.precision(.fractionLength(1))))") } ?? "")
-        }
-        return String(localized: "\(session.subject.partName) \(session.unit.part), \(session.answeredCount) / \(session.numbers.count) answered")
     }
 
     private var panes: some View {
@@ -108,7 +85,7 @@ private struct NativeExamView: View {
             }
             QuestionsPane(unit: session.unit).modifier(SplitPane.trailing)
         }
-        .annotatable(unitID: session.unit.id, packID: run.packID)
+        .annotatable(unitID: session.unit.id)
         .id(session.unit.id)
     }
 
@@ -127,13 +104,13 @@ private struct NativeExamView: View {
         ToolbarItem { TextSizeButton() }
         ToolbarGap()
         if session.isReview {
-            if !session.isMock, run.showsScore {
+            if run.canRetake {
                 ToolbarItem {
                     Button("Retake", systemImage: "arrow.counterclockwise") {
                         // This attempt is submitted, so practising again starts a new one. Close it first, because it may have been opened in the same way.
                         navigator.close()
                         let id = session.unit.id
-                        Task { navigator.open(.practice(unitID: id)) }
+                        Task { navigator.open(.practice(unitId: id)) }
                     }
                     .help("Retake")
                     .accessibilityIdentifier("retake")
@@ -155,7 +132,7 @@ private struct SubmitSheet: View {
     let onSubmit: () -> Void
 
     var body: some View {
-        let missing = session.numbers.filter { session.responses[$0]?.isEmpty != false }
+        let missing = session.numbers.filter { !session.isAnswered($0) }
         let total = session.numbers.count
         ConfirmationSheet(
             title: missing.isEmpty ? String(localized: "All questions answered") : String(localized: "\(missing.count) unanswered"),
@@ -239,13 +216,12 @@ struct NumberStrip: View {
                     ForEach(Array(session.units.enumerated()), id: \.element.id) { index, unit in
                         if index == session.unitIndex {
                             HStack(spacing: 4) {
-                                if session.units.count > 1 { Text("\(session.subject.partName) \(unit.part)").font(.callout.bold()).padding(.trailing, 4) }
+                                if session.units.count > 1 { Text("\(session.subject.partName()) \(unit.part)").font(.callout.bold()).padding(.trailing, 4) }
                                 ForEach(unit.questions) { NumberButton(session: session, number: $0.number) }
                             }
                         } else {
                             Button { session.show(unit: index) } label: {
-                                let answered = unit.questions.count { session.responses[$0.number]?.isEmpty == false }
-                                Text("\(session.subject.partName) \(unit.part)  \(answered)/\(unit.questions.count)").font(.callout)
+                                Text("\(session.subject.partName()) \(unit.part)  \(session.answeredCount(in: unit))/\(unit.questions.count)").font(.callout)
                             }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("part-\(index + 1)")
@@ -274,7 +250,7 @@ private struct NumberButton: View {
     let number: Int
 
     var body: some View {
-        let isAnswered = session.responses[number]?.isEmpty == false
+        let isAnswered = session.isAnswered(number)
         let isFlagged = session.flagged.contains(number)
         let isCurrent = session.current == number
         let tint: Color = session.grade.map { $0.results[number] == true ? .green : .red } ?? .accentColor
@@ -298,6 +274,6 @@ private struct NumberButton: View {
 
     private func state(isAnswered: Bool, isFlagged: Bool) -> String {
         if let grade = session.grade { return grade.results[number] == true ? String(localized: "Correct") : String(localized: "Incorrect") }
-        return AnswerState.text(isAnswered: isAnswered, isFlagged: isFlagged)
+        return answerState(isAnswered: isAnswered, isFlagged: isFlagged)
     }
 }

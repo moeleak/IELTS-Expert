@@ -73,7 +73,7 @@ import Testing
 
     private func expect(_ records: ImportedRecords, in database: RecordDatabase) {
         for pack in Set(records.attempts.map(\.packId)) {
-            let store = IELTSCore.RecordStore(database: database, packID: pack)
+            let store = RecordStore(database: database, packID: pack)
             #expect(store.attempts.sorted { $0.title < $1.title } == records.attempts.filter { $0.packId == pack }.sorted { $0.title < $1.title })
             #expect(store.essays.sorted { $0.text < $1.text } == records.essays.filter { $0.packId == pack }.sorted { $0.text < $1.text })
 
@@ -114,37 +114,12 @@ import Testing
         #expect(try contents() == before)
 
         // What the user deletes from now on doesn't come back.
-        IELTSCore.RecordStore(database: database, packID: "pack").deleteAttempt(records.attempts[0].id)
+        RecordStore(database: database, packID: "pack").deleteAttempt(records.attempts[0].id)
         database.close()
         let reopened = try openDatabase()
         #expect(EarlierRecords.takeOver(from: folder, into: reopened, defaults: defaults) == nil)
-        #expect(IELTSCore.RecordStore(database: reopened, packID: "pack").attempts.count == 1)
+        #expect(RecordStore(database: reopened, packID: "pack").attempts.count == 1)
         reopened.close()
-    }
-
-    /// The models of version 1.0, which may already be gone from the app when this test runs.
-    @Test func theModelsOfTheLastVersionAreRead() throws {
-        let container = try IELTSExpert.RecordStore.makeContainer(directory: folder)
-        let attempt = IELTSExpert.Attempt(packID: "pack", subject: .listening, isMock: true, title: "Listening", unitIDs: ["l1", "l2"], total: 20)
-        attempt.responses = [1: "A", 2: "two"]
-        attempt.flagged = [2]
-        attempt.submittedAt = .now
-        let annotation = IELTSExpert.Annotation(packID: "pack", unitID: "r1", anchor: "q:7", range: NSRange(location: 4, length: 9), quote: "the words", note: "Why?")
-        let essay = IELTSExpert.Essay(packID: "pack", unitID: "w1", text: "An essay")
-        container.mainContext.insert(attempt)
-        container.mainContext.insert(annotation)
-        container.mainContext.insert(essay)
-        container.mainContext.insert(IELTSExpert.Mistake(packID: "pack", unitID: "l1", number: 3, subject: .listening))
-        container.mainContext.insert(IELTSExpert.SpellingRecord(packID: "pack", unitID: "s1", itemID: "s1-1"))
-        try container.mainContext.save()
-
-        let read = try EarlierRecords.read(store)
-        let first = try #require(read.attempts.first)
-        #expect(first.id == attempt.id && first.subject == .listening && first.unitIds == ["l1", "l2"] && first.responses == [1: "A", 2: "two"] && first.flagged == [2])
-        #expect(first.startedAt == attempt.startedAt && first.submittedAt == attempt.submittedAt && first.total == 20)
-        #expect(read.annotations.map(\.anchor) == ["q:7"] && read.annotations.map(\.range) == [TextSpan(start: 4, length: 9)])
-        #expect(read.essays.map(\.id) == [essay.id] && read.essays.map(\.text) == ["An essay"])
-        #expect(read.mistakes.map(\.number) == [3] && read.spelling.map(\.itemId) == ["s1-1"])
     }
 
     /// The file was written by the models of version 1.0.0.
@@ -154,7 +129,7 @@ import Testing
         let database = try openDatabase()
         #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
 
-        let records = IELTSCore.RecordStore(database: database, packID: "pack")
+        let records = RecordStore(database: database, packID: "pack")
         let attempt = try #require(records.attempts.first)
         #expect(attempt.id == UUID(uuidString: "3E57E5A0-F89A-4566-9E76-1651AB05B7BC"))
         #expect(attempt.subject == .listening && attempt.isMock && attempt.title == "Listening" && attempt.unitIds == ["l1", "l2"] && attempt.total == 20)
@@ -179,7 +154,7 @@ import Testing
 
         let database = try openDatabase()
         #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
-        let store = IELTSCore.RecordStore(database: database, packID: "pack")
+        let store = RecordStore(database: database, packID: "pack")
         #expect(store.attempts.count == 1)
         #expect(store.annotations(unitID: "r1").map(\.anchor) == [paragraphAnchor(index: 3)])
         #expect(store.annotations(unitID: "r1").map(\.note) == ["First"])
@@ -194,13 +169,13 @@ import Testing
         #expect(database.failure == nil)
 
         // The app works meanwhile, and what is added stays.
-        IELTSCore.RecordStore(database: database, packID: "pack").annotate(unitID: "r9", anchor: "p:0", range: TextSpan(start: 0, length: 4), in: "Some text", note: nil)
+        RecordStore(database: database, packID: "pack").annotate(unitID: "r9", anchor: "p:0", range: TextSpan(start: 0, length: 4), in: "Some text", note: nil)
         try FileManager.default.removeItem(at: store)
         let records = records
         try save(records)
         #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
         expect(records, in: database)
-        #expect(IELTSCore.RecordStore(database: database, packID: "pack").annotations(unitID: "r9").count == 1)
+        #expect(RecordStore(database: database, packID: "pack").annotations(unitID: "r9").count == 1)
         database.close()
     }
 

@@ -1,4 +1,5 @@
 import AppKit
+import IELTSCore
 import SwiftUI
 
 /// The bottom of the sidebar: update notices and download progress.
@@ -22,7 +23,7 @@ struct SidebarStatus: View {
             switch library.fullDownload {
             case .idle: EmptyView()
             case .running(let progress):
-                ProgressView(value: progress.fraction) {
+                ProgressView(value: progress.fraction()) {
                     HStack {
                         Text("Download Everything")
                         Spacer()
@@ -50,7 +51,7 @@ struct UpdateLink: View {
     @Environment(UpdateModel.self) private var updates
 
     var body: some View {
-        if let update = updates.appUpdate { Link("Download IELTS Expert \(update.version)", destination: update.installer) }
+        if let update = updates.appUpdate, let installer = URL(string: update.installer) { Link("Download IELTS Expert \(update.version)", destination: installer) }
     }
 }
 
@@ -59,7 +60,6 @@ private struct UpdateDetails: View {
     @Environment(UpdateModel.self) private var updates
     @Environment(\.openURL) private var openURL
     @Binding var isPresented: Bool
-    @State private var isInstalling = false
     @State private var error: String?
 
     var body: some View {
@@ -88,7 +88,7 @@ private struct UpdateDetails: View {
                         Spacer()
                         Button("Later") { isPresented = false }
                         Button("Download") {
-                            openURL(update.installer)
+                            if let installer = URL(string: update.installer) { openURL(installer) }
                             isPresented = false
                         }
                         .buttonStyle(.borderedProminent)
@@ -106,8 +106,8 @@ private struct UpdateDetails: View {
                         if let error { Text(error).foregroundStyle(.red) }
                         HStack {
                             Spacer()
-                            if isInstalling { ProgressView().controlSize(.small) }
-                            Button("Update Pack") { install(update) }.disabled(isInstalling)
+                            if library.isInstalling { ProgressView().controlSize(.small) }
+                            Button("Update Pack") { install(update) }.disabled(library.isInstalling)
                         }
                     }
                 }
@@ -121,26 +121,23 @@ private struct UpdateDetails: View {
         (try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(markdown)
     }
 
-    private func install(_ update: UpdateModel.PackUpdate) {
-        isInstalling = true
+    private func install(_ update: PackUpdate) {
         error = nil
         Task {
             do {
-                try await library.install(update.release)
-                updates.packInstalled()
+                if try await library.install(update.release) { updates.packInstalled() }
                 isPresented = false
             } catch { self.error = error.localizedDescription }
-            isInstalling = false
         }
     }
 }
 
 /// The result of a manual check from the menu.
 enum UpdateAlert {
-    static func check(_ updates: UpdateModel, installedPack: String?) async {
+    static func check(_ updates: UpdateModel) async {
         let alert = NSAlert()
         var installer: URL?
-        switch await updates.checkManually(installedPack: installedPack) {
+        switch await updates.check() {
         case .upToDate:
             alert.messageText = String(localized: "You’re Up to Date")
             alert.informativeText = "IELTS Expert \(AppConfiguration.version)"
@@ -152,7 +149,7 @@ enum UpdateAlert {
                 alert.informativeText = "IELTS Expert \(update.version)"
                 alert.addButton(withTitle: String(localized: "Download"))
                 alert.addButton(withTitle: String(localized: "Later"))
-                installer = update.installer
+                installer = URL(string: update.installer)
             }
         case .failed(let message):
             alert.alertStyle = .warning

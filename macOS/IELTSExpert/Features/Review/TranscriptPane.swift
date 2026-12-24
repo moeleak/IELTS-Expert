@@ -1,10 +1,9 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// The transcript shown when reviewing listening, with the time at which each sentence starts. Click a sentence to play it.
 struct TranscriptPane: View {
     @Environment(ExamSession.self) private var session
-    @State private var playing: Int?
     let run: ExamRun
     let transcript: Transcript
 
@@ -13,7 +12,7 @@ struct TranscriptPane: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(transcript.sentences) { sentence in
-                        SentenceRow(run: run, sentence: sentence, isEvidence: session.evidence?.range.contains(sentence.index) ?? false, isPlaying: playing == sentence.index)
+                        SentenceRow(run: run, sentence: sentence, isEvidence: isEvidence(sentence), isPlaying: run.currentSentence == sentence.index)
                             .id(sentence.index)
                     }
                 }
@@ -21,23 +20,24 @@ struct TranscriptPane: View {
             }
             .task(id: session.evidence) {
                 guard let evidence = session.evidence else { return }
-                withAnimation { proxy.scrollTo(evidence.range.lowerBound, anchor: .center) }
+                withAnimation { proxy.scrollTo(evidence.first, anchor: .center) }
             }
         }
-        .background { if let audio = run.audio { SentenceTracker(audio: audio, sentences: transcript.sentences, current: $playing) } }
         .background(.background)
         .accessibilityIdentifier("transcript")
     }
+
+    private func isEvidence(_ sentence: TranscriptSentence) -> Bool { session.evidence.map { $0.first <= sentence.index && sentence.index <= $0.last } ?? false }
 }
 
 private struct SentenceRow: View {
     let run: ExamRun
-    let sentence: Transcript.Sentence
+    let sentence: TranscriptSentence
     let isEvidence: Bool
     let isPlaying: Bool
 
     var body: some View {
-        Button { if let audio = run.audio { run.play(sentence, on: audio) } } label: {
+        Button { run.play(sentence) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text((Double(sentence.start) / 1000).clock)
                     .font(.caption.monospacedDigit())

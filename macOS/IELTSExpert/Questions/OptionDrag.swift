@@ -1,4 +1,5 @@
 import AppKit
+import IELTSCore
 import SwiftUI
 
 /// Both panes share a preview and the drop targets of this exam, including headings in the passage.
@@ -106,7 +107,7 @@ private final class OptionMouseView: NSView {
         guard let start, let payload, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) >= 3 else { return }
         self.start = nil
         guard let window, let drag, let overlay = drag.overlay else { return }
-        let targets = drag.targets.allObjects.filter { $0.window === window && $0.target?.groupID == payload.groupID }
+        let targets = drag.targets.allObjects.filter { $0.window === window && $0.target?.groupID == payload.groupId }
         let preview = NSImageView(frame: convert(bounds, to: overlay))
         preview.image = image?(bounds.size)
         preview.alphaValue = 0.85

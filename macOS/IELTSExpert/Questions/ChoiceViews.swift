@@ -1,14 +1,12 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// An option row shared by single and multiple choice.
 struct ChoiceRow: View {
-    enum Mark { case none, correct, wrong }
-
     let option: Option
     let isSelected: Bool
     let isMultiple: Bool
-    let mark: Mark
+    let mark: OptionMark
     let isEnabled: Bool
     let identifier: String
     /// Where annotations of the option text are stored.
@@ -47,7 +45,7 @@ struct ChoiceRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .accessibilityLabel(option.menuTitle)
+        .accessibilityLabel(optionTitle(option: option, showsLetter: true))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
     }
@@ -75,31 +73,25 @@ struct SingleChoiceView: View {
                         isSelected: session.responses[question.number] == option.label, isMultiple: false, isEnabled: true,
                         isFirst: option.label == question.options.first?.label, isLast: option.label == question.options.last?.label,
                         identifier: "option-\(question.number)-\(option.label)", anchor: "\(question.id)/option/\(option.label)"
-                    ) { session.respond(question.number, option.label) }
+                    ) { session.choose(option.label, for: question.number, canClear: false) }
                 }
             }
         }
     }
 
     private var native: some View {
-        let chosen = session.responses[question.number]
-        return VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             QuestionPrompt(question: question)
             ForEach(question.options, id: \.label) { option in
                 ChoiceRow(
                     option: isJudgement ? Option(label: option.text, text: "") : option,
-                    isSelected: chosen == option.label, isMultiple: false, mark: mark(option, chosen: chosen), isEnabled: !session.isReview,
+                    isSelected: session.responses[question.number] == option.label, isMultiple: false, mark: session.mark(option.label, for: question.number),
+                    isEnabled: !session.isReview,
                     identifier: "option-\(question.number)-\(option.label)", anchor: "\(question.id)/option/\(option.label)"
-                ) { session.respond(question.number, chosen == option.label ? nil : option.label) }
+                ) { session.choose(option.label, for: question.number, canClear: true) }
             }
             .padding(.leading, 28)
         }
-    }
-
-    private func mark(_ option: Option, chosen: String?) -> ChoiceRow.Mark {
-        guard session.isReview else { return .none }
-        if question.answers.contains(option.label) { return .correct }
-        return chosen == option.label ? .wrong : .none
     }
 }
 
@@ -118,16 +110,16 @@ struct MultiChoiceView: View {
         let chosen = session.chosenLabels(in: group)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                ExamNumber(marker: group.markers[0])
+                ExamNumber(number: group.questions[0].number)
                 AnnotatedText(stem, anchor: "\(group.id)/stem")
             }
             VStack(spacing: 1) {
                 ForEach(options, id: \.label) { option in
                     ExamChoiceRow(
-                        letter: group.showsOptionLetters ? option.label : nil, text: option.text.isEmpty ? option.label : option.text,
+                        letter: session.showsOptionLetters(group) ? option.label : nil, text: option.text.isEmpty ? option.label : option.text,
                         isSelected: chosen.contains(option.label), isMultiple: true,
                         // Once the maximum is chosen the other options are disabled, as in the exam.
-                        isEnabled: chosen.contains(option.label) || chosen.count < group.questions.count,
+                        isEnabled: session.canToggle(option.label, in: group),
                         isFirst: option.label == options.first?.label, isLast: option.label == options.last?.label,
                         identifier: "option-\(group.questions[0].number)-\(option.label)", anchor: "\(group.id)/option/\(option.label)"
                     ) { session.toggle(option.label, in: group) }
@@ -138,7 +130,6 @@ struct MultiChoiceView: View {
 
     private var native: some View {
         let chosen = session.chosenLabels(in: group)
-        let correct = Set(group.questions.flatMap(\.answers))
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 ForEach(group.questions) { QuestionNumber(number: $0.number) }
@@ -147,8 +138,7 @@ struct MultiChoiceView: View {
             ForEach(options, id: \.label) { option in
                 ChoiceRow(
                     option: option, isSelected: chosen.contains(option.label), isMultiple: true,
-                    mark: !session.isReview ? .none : correct.contains(option.label) ? .correct : chosen.contains(option.label) ? .wrong : .none,
-                    isEnabled: !session.isReview && (chosen.contains(option.label) || chosen.count < group.questions.count),
+                    mark: session.mark(option.label, for: group.questions[0].number), isEnabled: session.canToggle(option.label, in: group),
                     identifier: "option-\(group.questions[0].number)-\(option.label)", anchor: "\(group.id)/option/\(option.label)"
                 ) { session.toggle(option.label, in: group) }
             }
@@ -185,11 +175,11 @@ struct LabellingView: View {
 
     private func letter(_ option: Option, question: Question) -> some View {
         let isSelected = session.responses[question.number] == option.label
-        let isAnswer = session.isReview && question.answers.contains(option.label)
-        let tint: Color = isAnswer ? .green : session.isReview && isSelected ? .red : .accentColor
-        let isFilled = isSelected || isAnswer
-        return Button { session.respond(question.number, isSelected ? nil : option.label) } label: {
-            Text(option.menuTitle)
+        let mark = session.mark(option.label, for: question.number)
+        let tint: Color = mark == .correct ? .green : mark == .wrong ? .red : .accentColor
+        let isFilled = isSelected || mark == .correct
+        return Button { session.choose(option.label, for: question.number, canClear: true) } label: {
+            Text(optionTitle(option: option, showsLetter: true))
                 .fontWeight(.medium)
                 .frame(minWidth: 18)
                 .padding(.horizontal, 6)

@@ -8,8 +8,8 @@ extension AppConfiguration {
 
     static var library: IELTSCore.AppConfiguration {
         var configuration = IELTSCore.AppConfiguration(
-            version: version, folder: supportDirectory.path, bundledPack: bundledPack?.path, packAddress: Bundle.main.object(forInfoDictionaryKey: "PackBaseURL") as? String,
-            repository: repository)
+            version: version, folder: supportDirectory.path, bundledPack: bundledPack?.path,
+            packAddress: Bundle.main.object(forInfoDictionaryKey: "PackBaseURL") as? String, repository: Bundle.main.object(forInfoDictionaryKey: "GitHubRepository") as? String)
         #if DEBUG
         configuration.testPackAddress = UserDefaults.standard.string(forKey: "PackBaseURL")
         configuration.testReleaseAddress = UserDefaults.standard.string(forKey: "ReleaseEndpoint")
@@ -44,7 +44,7 @@ nonisolated final class SavedPreferences: Preferences, @unchecked Sendable {
 
     func usesOnlinePack() -> Bool { defaults.bool(forKey: Self.onlinePackKey) }
     func setUsesOnlinePack(value: Bool) { if value { defaults.set(true, forKey: Self.onlinePackKey) } else { defaults.removeObject(forKey: Self.onlinePackKey) } }
-    func checksForUpdates() -> Bool { defaults.object(forKey: Self.checksForUpdatesKey) as? Bool ?? true }
+    func checksForUpdates() -> Bool { defaults.object(forKey: Self.checksForUpdatesKey) == nil || defaults.bool(forKey: Self.checksForUpdatesKey) }
     func skippedVersion() -> String? { defaults.string(forKey: Self.skippedVersionKey) }
     func setSkippedVersion(version: String?) { defaults.set(version, forKey: Self.skippedVersionKey) }
 }

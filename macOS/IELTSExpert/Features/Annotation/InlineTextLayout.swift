@@ -1,6 +1,14 @@
 import AppKit
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
+
+nonisolated extension TextContent {
+    var blanks: [(number: Int, location: Int)] {
+        parts.compactMap { part in
+            if case .blank(let number) = part.inline { (number, part.span.start) } else { nil }
+        }
+    }
+}
 
 /// The styling that determines how much room text takes. Colours and highlights don't affect layout and are not part of it.
 nonisolated struct TextMetrics: Equatable, Sendable {
@@ -10,11 +18,11 @@ nonisolated struct TextMetrics: Equatable, Sendable {
     var lineSpacing: CGFloat
     var isCentered: Bool
 
-    func font(_ style: Inline.Style = []) -> NSFont {
-        let isBold = isBold || style.contains(.bold)
+    func font(_ style: InlineStyle? = nil) -> NSFont {
+        let isBold = isBold || style?.bold == true
         var font = NSFont.systemFont(ofSize: points, weight: isBold ? .bold : .regular)
         if isArial, let arial = NSFont(name: isBold ? "Arial-BoldMT" : "ArialMT", size: points) { font = arial }
-        guard style.contains(.italic) else { return font }
+        guard style?.italic == true else { return font }
         return NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(isBold ? [.italic, .bold] : .italic), size: points) ?? font
     }
 
@@ -23,9 +31,10 @@ nonisolated struct TextMetrics: Equatable, Sendable {
         paragraph.lineSpacing = lineSpacing
         paragraph.alignment = isCentered ? .center : .natural
         let result = NSMutableAttributedString(string: content.text, attributes: [.font: font(), .paragraphStyle: paragraph])
-        for run in content.runs {
-            result.addAttribute(.font, value: font(run.style), range: run.range)
-            if run.style.contains(.underline) { result.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: run.range) }
+        for part in content.parts {
+            guard case .text(_, let style) = part.inline, style.bold || style.italic || style.underline else { continue }
+            result.addAttribute(.font, value: font(style), range: part.span.range)
+            if style.underline { result.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: part.span.range) }
         }
         for (blank, attachment) in zip(content.blanks, blanks) { result.addAttribute(.attachment, value: attachment, range: NSRange(location: blank.location, length: 1)) }
         return result

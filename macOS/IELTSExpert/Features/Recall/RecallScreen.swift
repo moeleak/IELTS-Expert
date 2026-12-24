@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 struct RecallScreen: View {
@@ -52,7 +52,7 @@ struct RecallScreen: View {
         }
     }
 
-    private func entry(_ entry: RecallDocument.Entry, id: String) -> some View {
+    private func entry(_ entry: RecallEntry, id: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if let english = entry.english { line(english, isCovered: cover == .english, id: id) }
             if let chinese = entry.chinese { line(chinese, isCovered: cover == .chinese, id: id).foregroundStyle(.secondary) }
