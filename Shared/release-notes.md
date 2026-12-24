@@ -5,8 +5,8 @@
 
 | | 普通版 | 离线版 |
 |---|---|---|
-| macOS | `IELTS-Expert-{VERSION}.dmg`，约 4 MB | `IELTS-Expert-Offline-{VERSION}.dmg` 和 `IELTS-Expert-Offline-{VERSION}.002.dmgpart`，**两个都要下载**，共约 2.8 GB |
-| Windows | `IELTS-Expert-{VERSION}-Setup.exe`，约 100 MB | 同一个 `Setup.exe`，再加名字以 `.ieltspack.001` 和 `.ieltspack.002` 结尾的两个文件，**三个都要下载**，共约 3.4 GB |
+| macOS | `IELTS-Expert-{VERSION}.dmg`，约 12 MB | `IELTS-Expert-Offline-{VERSION}.dmg` 和 `IELTS-Expert-Offline-{VERSION}.002.dmgpart`，**两个都要下载**，共约 2.8 GB |
+| Windows | `IELTS-Expert-{VERSION}-Setup.exe`，约 110 MB | 同一个 `Setup.exe`，再加名字以 `.ieltspack.001` 和 `.ieltspack.002` 结尾的两个文件，**三个都要下载**，共约 3.4 GB |
 
 macOS 版需要 macOS 15 或更高版本，支持 Apple 芯片和 Intel。Windows 版需要 Windows 10 2004 或更高版本，支持 x64 和 ARM64。
 
