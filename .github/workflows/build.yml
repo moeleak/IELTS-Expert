@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -64,6 +65,40 @@ jobs:
           make build-tests | tail -5
           grep -rl RELINKED build/DerivedData/Build/Products/Debug/"IELTS Expert.app"/Contents/MacOS
 
+  width:
+    name: Width ${{ matrix.version }}
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [before, after]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-debug-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - if: matrix.version == 'before'
+        run: git checkout 58bbc37 -- macOS/IELTSExpert/Features/Exam/ExamScreen.swift
+      - run: |
+          sed -i '' 's/^        capture("evidence-.*$/&; if evidence != "" { return }/' macOS/IELTSExpertUITests/PracticeFlowTests.swift
+          make build-tests sample
+          for load in 0 12; do
+            for ((i = 0; i < load; i++)); do yes > /dev/null & done
+            make test-ui PREBUILT_TESTS=1 UI_TESTS=testListeningFromAnswerToReview RUN_TESTS="xcodebuild test-without-building -xctestrun $(ls build/DerivedData/Build/Products/*.xctestrun) -destination platform=macOS -test-iterations 10" || true
+            xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path result/$load
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: width-${{ matrix.version }}
+          path: result
+
   release-build:
     name: Release build (Apple silicon and Intel)
     runs-on: macos-26-intel
@@ -104,3 +139,44 @@ jobs:
         with:
           name: IELTS-Expert-app
           path: build/IELTS-Expert.zip
+      - run: make sample
+      - name: Package it with a question pack
+        if: always()
+        run: |
+          cp build/sample/sample.ieltspack build/Sample.ieltspack
+          echo '{"file": "Sample.ieltspack"}' > build/latest.json
+          make release-files
+          mkdir -p dmg && hdiutil attach -nobrowse -mountpoint dmg build/release/IELTS-Expert-Offline-*.dmg
+          codesign --verify --deep --strict --verbose=2 "dmg/IELTS Expert.app"
+          cp -R "dmg/IELTS Expert.app" new.app
+          hdiutil detach dmg
+      - name: Go from the old version to the new one, back, and forward again
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir old && gh run download 51399988293 --name IELTS-Expert-app --dir old && ditto -x -k old/IELTS-Expert.zip old
+          support="$HOME/Library/Application Support/IELTSExpert"
+          mkdir -p "$support" && cp macOS/IELTSExpertTests/Records-1.0.0.store "$support/Records.store"
+          defaults write com.ieltsexpert.IELTSExpert AutomaticUpdateChecks -bool NO
+          run() {
+            open "$1"; sleep 15
+            pgrep -fl "$1/Contents/MacOS" || echo "NOT RUNNING"
+            screencapture -x "build/$2.png" || true
+            osascript -e 'tell application id "com.ieltsexpert.IELTSExpert" to quit' || true
+            for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$1/Contents/MacOS" > /dev/null || break; sleep 1; done
+            pkill -f "$1/Contents/MacOS" && echo "HAD TO KILL" || true
+            ls -la "$support"
+          }
+          show() { sqlite3 "$support/Records.sqlite" "SELECT 'essay', text FROM essays; SELECT 'attempt', title, submitted_at FROM attempts; SELECT 'word', item_id, attempts FROM spelling; SELECT * FROM imports"; }
+          run new.app new-1; show
+          run "old/IELTS Expert.app" old
+          sqlite3 "$support/Records.store" "UPDATE ZESSAY SET ZTEXT = 'Longer', ZUPDATEDAT = strftime('%s', 'now') - 978307200; SELECT ZTEXT, ZUPDATEDAT FROM ZESSAY"
+          run new.app new-2; show
+          run new.app new-3; show
+          ls ~/Library/Logs/DiagnosticReports | grep -i ielts || echo "no crash"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: build/*.png
