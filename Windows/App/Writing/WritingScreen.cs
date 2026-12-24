@@ -1,8 +1,5 @@
 using System.ComponentModel;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
@@ -22,15 +19,15 @@ internal interface IEssayScreen : IDisposable
 internal sealed partial class WritingScreen : UserControl, IDisposable
 {
     private readonly WritingRun run;
-    private readonly PackReader reader;
+    private readonly LibraryContent pack;
     private readonly AppSettings settings;
     private readonly Action close;
     private bool isLeaving;
 
-    public WritingScreen(WritingRun run, PackReader reader, AppSettings settings, Action close)
+    public WritingScreen(WritingRun run, LibraryContent pack, AppSettings settings, Action close)
     {
         this.run = run;
-        this.reader = reader;
+        this.pack = pack;
         this.settings = settings;
         this.close = close;
         IsTabStop = false;
@@ -73,7 +70,7 @@ internal sealed partial class WritingScreen : UserControl, IDisposable
         var isComputer = settings.ExamAppearance == ExamAppearance.Computer && !run.IsSubmitted;
         if (isComputer ? Content is ComputerWriting : Content is NativeWriting) return;
         (Content as IEssayScreen)?.Dispose();
-        Content = isComputer ? new ComputerWriting(run, reader, settings, LeaveAsync) : new NativeWriting(run, reader, settings, LeaveAsync);
+        Content = isComputer ? new ComputerWriting(run, pack, settings, LeaveAsync) : new NativeWriting(run, pack, settings, LeaveAsync);
     }
 
     /// <summary>A practice keeps its draft. A mock exam can only be submitted or thrown away.</summary>

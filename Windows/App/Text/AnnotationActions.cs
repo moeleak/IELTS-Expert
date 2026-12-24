@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 
 namespace IELTSExpert.Text;
 

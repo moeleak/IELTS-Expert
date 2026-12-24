@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
+using IELTSExpert.Core;
 using IELTSExpert.Platform;
 using IELTSExpert.Shared;
 using Microsoft.UI;
@@ -27,7 +26,7 @@ public sealed partial class PackSettings : UserControl
     {
         var library = model.Library;
         var isBusy = model.Navigator.Activity is not null;
-        if (library.Content?.Reader.Manifest is { } manifest)
+        if (library.Content?.Manifest() is { } manifest)
         {
             var counts = manifest.Counts;
             PackRow.Header = manifest.Title;
@@ -42,7 +41,7 @@ public sealed partial class PackSettings : UserControl
 
         OfflineText.Visibility = Controls.Visible(!library.CanChoosePack);
         Sources.Visibility = Controls.Visible(library.CanChoosePack);
-        OnlineRow.Visibility = Controls.Visible(library.Online is not null);
+        OnlineRow.Visibility = Controls.Visible(library.HasOnlinePack);
         InUseText.Visibility = Controls.Visible(library.UsesOnlinePack);
         UseButton.Visibility = Controls.Visible(!library.UsesOnlinePack);
         FileRow.Description = library.CustomPack ?? "";
@@ -52,15 +51,15 @@ public sealed partial class PackSettings : UserControl
         // A damaged download can only be removed here, so this is also visible when the pack can't be opened.
         Downloads.Visibility = Controls.Visible(library.UsesOnlinePack);
         DownloadRow.Visibility = Controls.Visible(library.Content is not null);
-        DownloadRow.Description = library.IsStreaming ? Labels.FileSize(library.DownloadedBytes) : L.T("Everything, available offline");
+        DownloadRow.Description = library.IsStreaming ? CoreMethods.FileSize(library.DownloadedBytes) : L.T("Everything, available offline");
         DownloadButton.Visibility = Controls.Visible(library.IsStreaming);
         var running = library.FullDownload as FullDownload.Running;
         var paused = library.FullDownload as FullDownload.Paused;
         DownloadButton.Content = running is not null ? L.T("Pause")
-            : paused is not null ? L.T("Resume Download (%@ left)", Labels.FileSize(library.MissingBytes))
-            : L.T("Download Everything (%@ left)", Labels.FileSize(library.MissingBytes));
+            : paused is not null ? L.T("Resume Download (%@ left)", CoreMethods.FileSize(library.MissingBytes))
+            : L.T("Download Everything (%@ left)", CoreMethods.FileSize(library.MissingBytes));
         Progress.Visibility = Controls.Visible(running is not null);
-        Progress.Value = running?.Progress.Fraction ?? 0;
+        Progress.Value = running?.Progress.Fraction() ?? 0;
         FailureText.Text = paused?.Message ?? "";
         FailureText.Visibility = Controls.Visible(FailureText.Text.Length > 0);
         DownloadButton.IsEnabled = !library.IsInstalling;

@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
@@ -21,7 +20,7 @@ internal static class QuestionsPane
             column.Padding = showsBanner ? new Thickness(16, 16, 16, 112) : new Thickness(16, 24, 16, 120);
             if (showsBanner)
             {
-                var banner = new ExamBanner(theme, unit.Part, unit.Instructions) { Margin = new Thickness(0, 0, 0, -24) };
+                var banner = new ExamBanner(theme, unit.Part, TextContent.From(unit.Instructions)) { Margin = new Thickness(0, 0, 0, -24) };
                 column.Children.Add(banner);
             }
         }
@@ -29,10 +28,10 @@ internal static class QuestionsPane
         {
             column.Padding = new Thickness(24);
             column.MaxWidth = 900;
-            var instructions = new TextContent(unit.Instructions);
-            if (instructions.Length > 0) column.Children.Add(new Text.AnnotatedText(instructions, context.Look(TextRole.Instructions)));
+            var instructions = TextContent.From(unit.Instructions);
+            if (instructions.Text.Length > 0) column.Children.Add(new Text.AnnotatedText(instructions, context.Look(TextRole.Instructions)));
         }
         foreach (var group in unit.Groups) column.Children.Add(GroupView.Create(context, group));
-        return Scrolling.Page(column, "questions", $"{context.Session.Subject.PartName} {unit.Part}");
+        return Scrolling.Page(column, "questions", $"{context.Session.Subject.PartName()} {unit.Part}");
     }
 }

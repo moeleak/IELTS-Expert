@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// The exam-style screen for listening and reading.
@@ -15,7 +15,7 @@ struct ComputerExamView: View {
     var body: some View {
         ComputerShell(
             isSubmitting: $isSubmitting,
-            notesPanel: NotesPanel(sources: session.units.map { .init(unitID: $0.id, part: $0.part, unit: $0) }, packID: run.packID),
+            notes: run.notes,
             summary: "You have answered \(session.answeredCount) of \(session.numbers.count) questions.",
             previous: session.canStep(by: -1) ? { session.step(by: -1) } : nil,
             next: session.canStep(by: 1) ? { session.step(by: 1) } : nil,
@@ -24,14 +24,14 @@ struct ComputerExamView: View {
             ExamStatus(run: run)
         } accessory: {
             // The real exam has no playback controls; these only appear in practice.
-            if let audio = run.audio, !run.isLiveMock { AudioBar(audio: audio, isLocked: false).font(.body).frame(maxWidth: 520) }
+            if let audio = run.audio, !run.isLiveMock { AudioBar(audio: audio).font(.body).frame(maxWidth: 520) }
         } content: {
-            questions.annotatable(unitID: session.unit.id, packID: run.packID)
+            questions.annotatable(unitID: session.unit.id)
         } navigation: {
             PartNavigation(session: session, isSubmitting: $isSubmitting)
         }
         .disabled(isWaiting)
-        .overlay { if isWaiting { ListeningStart(isMock: session.isMock, onStart: onStart, onExit: onExit) } }
+        .overlay { if isWaiting { ListeningStart(run: run, onStart: onStart, onExit: onExit) } }
     }
 
     @ViewBuilder
@@ -56,7 +56,7 @@ private struct ExamStatus: View {
     let run: ExamRun
 
     var body: some View {
-        if run.isLiveMock, run.audio?.isPlaying == true {
+        if run.isListening {
             Label("Audio is Playing", systemImage: "speaker.wave.2.fill").accessibilityIdentifier("mock-audio")
         } else {
             ExamTimeLabel(remaining: run.session.remaining, elapsed: run.session.elapsed)
@@ -66,16 +66,17 @@ private struct ExamStatus: View {
 
 /// The notice shown before a listening test starts.
 private struct ListeningStart: View {
-    let isMock: Bool
+    let run: ExamRun
     let onStart: () -> Void
     let onExit: () -> Void
 
     var body: some View {
         VStack(spacing: 20) {
             Image(systemName: "headphones").font(.system(size: 96, weight: .medium))
-            Text("You will be listening to an audio clip during this test." + (isMock ? " You will not be permitted to pause or rewind the audio while answering the questions." : ""))
+            Text("You will be listening to an audio clip during this test." + (run.session.isMock ? " You will not be permitted to pause or rewind the audio while answering the questions." : ""))
                 .multilineTextAlignment(.center)
             Text("To continue, click Play.")
+            if let error = run.audio?.error { Text(verbatim: "Can’t play the audio: \(error)").multilineTextAlignment(.center).accessibilityIdentifier("audio-failure") }
             Button(action: onStart) {
                 Label { Text(verbatim: "Play") } icon: { Image(systemName: "play.circle.fill") }.padding(.horizontal, 22).frame(height: 46).background(.black, in: .rect(cornerRadius: 3)).contentShape(.rect)
             }
@@ -146,7 +147,7 @@ private struct PartNavigation: View {
                 .padding(.trailing, 28)
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .top) { track(theme[\.track]) }
-            ForEach(unit.markers) { marker in
+            ForEach(session.markers(in: unit)) { marker in
                 let isCurrent = session.current.map(marker.numbers.contains) ?? false
                 let isAnswered = session.isAnswered(marker)
                 let isFlagged = marker.numbers.contains(where: session.flagged.contains)
@@ -163,7 +164,7 @@ private struct PartNavigation: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Question \(marker.label)")
-                .accessibilityValue(AnswerState.text(isAnswered: isAnswered, isFlagged: isFlagged))
+                .accessibilityValue(answerState(isAnswered: isAnswered, isFlagged: isFlagged))
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])
                 .accessibilityIdentifier("number-\(marker.id)")
             }

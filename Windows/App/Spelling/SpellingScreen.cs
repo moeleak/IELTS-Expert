@@ -1,10 +1,5 @@
 using System.ComponentModel;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using IELTSExpert.Text;
@@ -43,8 +38,8 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
         Content = new Grid { RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto }, new() }, Children = { header, progress, place } };
         Update();
         run.PropertyChanged += OnRunChanged;
-        Shortcuts.Add(this, VirtualKey.R, VirtualKeyModifiers.Control, () => Play(run.Drill.Current?.Item.SentenceAudio));
-        Shortcuts.Add(this, VirtualKey.R, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => Play(run.Drill.Current?.Item.WordAudio));
+        Shortcuts.Add(this, VirtualKey.R, VirtualKeyModifiers.Control, () => Play(run.Drill.Current?.SentenceAudio));
+        Shortcuts.Add(this, VirtualKey.R, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => Play(run.Drill.Current?.WordAudio));
         LoadAudioAsync(library);
     }
 
@@ -73,7 +68,7 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
         var drill = run.Drill;
         header.Subtitle = $"{drill.FinishedCount} / {drill.Total}";
         progress.Value = drill.FinishedCount;
-        if (drill.Current is not { } entry)
+        if (drill.Current is not { } item)
         {
             card = null;
             var back = Controls.Button(L.T("Back"), close, isProminent: true, id: "finish-spelling");
@@ -87,9 +82,9 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
             return;
         }
         // A new word, or the only one that is left once more.
-        card = new Card(run, entry.Item, Play);
+        card = new Card(run, item, Play);
         Show(new ScrollViewer { Content = card, IsTabStop = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        Play(entry.Item.SentenceAudio);
+        Play(item.SentenceAudio);
     }
 
     private void Show(FrameworkElement view)
@@ -136,7 +131,7 @@ internal sealed partial class SpellingScreen : UserControl, IDisposable
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Children = { Sound("\uE995", L.T("Play Sentence"), "Ctrl+R", item.SentenceAudio, "play-sentence", play), Sound("\uE8D2", L.T("Play Word"), "Ctrl+Shift+R", item.WordAudio, "play-word", play) },
             };
-            var sentence = new AnnotatedText(new TextContent([new Inline.Text(item.Prefix), new Inline.Blank(0), new Inline.Text(item.Suffix)]), look, blank: _ => blank) { Identifier = "spelling-sentence" };
+            var sentence = new AnnotatedText(TextContent.From([new Inline.Text(item.Prefix, new InlineStyle()), new Inline.Blank(0), new Inline.Text(item.Suffix, new InlineStyle())]), look, blank: _ => blank) { Identifier = "spelling-sentence" };
             var column = new StackPanel { Spacing = 24, Padding = new Thickness(32), MaxWidth = 744, Children = { buttons, sentence } };
             if (item.Translation is { } translation) column.Children.Add(Text(translation, "SecondaryTextStyle"));
             column.Children.Add(feedback);

@@ -1,5 +1,5 @@
 import AppKit
-import SwiftData
+import IELTSCore
 import SwiftUI
 
 /// The part of `AnnotatedText` that displays and selects text.
@@ -32,7 +32,7 @@ struct SelectableText: NSViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: AnnotatedTextView, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
 }
 
-final class AnnotatedTextView: NSTextView {
+class AnnotatedTextView: NSTextView {
     struct Display: Equatable {
         var content: TextContent
         var metrics: TextMetrics
@@ -59,7 +59,7 @@ final class AnnotatedTextView: NSTextView {
 
     init() {
         let storage = NSTextStorage()
-        let manager = NSLayoutManager()
+        let manager = TextBackgroundLayoutManager()
         let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         container.widthTracksTextView = true
@@ -89,6 +89,13 @@ final class AnnotatedTextView: NSTextView {
     }
 
     // MARK: Display
+
+    /// Draws the text again as a whole. NSTextView only redraws what has changed, and when a selection becomes smaller and its lines don't begin
+    /// at whole points, thin lines of it are left above and below the text.
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        needsDisplay = true
+    }
 
     func show(_ display: Display, boxes: [CGRect]) {
         guard display != self.display, let storage = textStorage else { return }
@@ -185,12 +192,12 @@ final class AnnotatedTextView: NSTextView {
     }
 
     @objc private func deleteMark(_ item: NSMenuItem) {
-        if let id = item.representedObject as? PersistentIdentifier { annotations?.delete(id) }
+        if let id = item.representedObject as? Int64 { annotations?.delete(id) }
     }
 
     private func add(_ range: NSRange, note: String?) {
         guard let display else { return }
-        annotations?.add(anchor, range, display.content, note)
+        annotations?.add(anchor, range, display.content.text, note)
     }
 
     private func deleteTitle(for marks: [AnnotationMark]) -> String {

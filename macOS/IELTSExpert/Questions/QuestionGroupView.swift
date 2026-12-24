@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 struct QuestionNumber: View {
@@ -25,7 +25,7 @@ struct QuestionPrompt: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: theme == nil ? 8 : 4) {
-            if theme == nil { QuestionNumber(number: question.number) } else { ExamNumber(marker: QuestionMarker(numbers: [question.number])) }
+            if theme == nil { QuestionNumber(number: question.number) } else { ExamNumber(number: question.number) }
             AnnotatedText(question.prompt, anchor: "\(question.id)/prompt").fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -55,11 +55,19 @@ struct QuestionGroupView: View {
                     }
                 }
             } else {
-                if let image = group.image { PackImage(path: image).frame(maxWidth: 640, maxHeight: 520, alignment: .leading) }
+                if let image { PackImage(path: image).frame(maxWidth: 640, maxHeight: 520, alignment: .leading) }
                 content
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var image: String? {
+        switch group.body {
+        case .completion(_, let image), .labelling(let image, _): image
+        case .matching(let matching): matching.image
+        case .singleChoice, .multiChoice: nil
+        }
     }
 
     @ViewBuilder
@@ -70,7 +78,7 @@ struct QuestionGroupView: View {
             BlocksView(blocks: blocks, anchor: "\(group.id)/content") { BlankField(number: $0).id($0) }
         case .singleChoice(let isJudgement):
             VStack(alignment: .leading, spacing: theme == nil ? 20 : 26) {
-                ForEach(group.questions) { SingleChoiceView(question: $0, isJudgement: isJudgement, showsLetters: group.showsOptionLetters).id($0.number) }
+                ForEach(group.questions) { SingleChoiceView(question: $0, isJudgement: isJudgement, showsLetters: session.showsOptionLetters(group)).id($0.number) }
             }
         case .multiChoice(let stem, let options):
             MultiChoiceView(group: group, stem: stem, options: options).id(group.questions[0].number)
@@ -86,7 +94,7 @@ struct QuestionGroupView: View {
     }
 
     /// With enough width, questions and options sit side by side to shorten the drag.
-    private func nativeMatching(_ matching: QuestionGroup.Matching) -> some View {
+    private func nativeMatching(_ matching: MatchingContent) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 24) {
                 slots(matching).frame(minWidth: 320, idealWidth: 320, maxWidth: .infinity, alignment: .leading)
@@ -100,9 +108,9 @@ struct QuestionGroupView: View {
     }
 
     @ViewBuilder
-    private func computerMatching(_ matching: QuestionGroup.Matching) -> some View {
+    private func computerMatching(_ matching: MatchingContent) -> some View {
         let bank = ExamOptionBank(group: group, matching: matching)
-        if matching.headings, group.questions.allSatisfy({ $0.paragraph != nil }) {
+        if session.isInPassage(group) {
             // The gaps are above the paragraphs in the passage on the left.
             bank
         } else {
@@ -120,7 +128,7 @@ struct QuestionGroupView: View {
         }
     }
 
-    private func slots(_ matching: QuestionGroup.Matching) -> some View {
+    private func slots(_ matching: MatchingContent) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title = group.title { AnnotatedText(title, anchor: "\(group.id)/title", style: .title) }
             BlocksView(blocks: matching.content, anchor: "\(group.id)/content") { OptionSlot(number: $0, group: group, matching: matching).id($0) }
@@ -131,7 +139,7 @@ struct QuestionGroupView: View {
 /// An image from the pack.
 struct PackImage: View {
     @Environment(\.examTheme) private var theme
-    @Environment(LibraryModel.self) private var library
+    @Environment(\.packContent) private var content
     @State private var image: NSImage?
     @State private var error: String?
     @State private var isZoomed = false
@@ -158,7 +166,7 @@ struct PackImage: View {
         }
         .task(id: path) {
             do {
-                guard let data = try await library.content?.reader.data(at: path) else { return }
+                guard let data = try await content?.data(at: path) else { return }
                 image = NSImage(data: data)
                 if image == nil { error = String(localized: "The image format isn’t recognised") }
             } catch { self.error = error.localizedDescription }

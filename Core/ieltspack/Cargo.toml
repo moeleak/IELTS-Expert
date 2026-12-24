@@ -1,0 +1,23 @@
+[package]
+name = "ieltspack"
+description = "Builds, checks and reads question packs"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1"
+humantime = "2"
+ielts-core = { path = "../ielts-core" }
+rayon = "1"
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
+serde = { version = "1", features = ["derive"] }
+# The times of the words are rounded to milliseconds, so every digit counts.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

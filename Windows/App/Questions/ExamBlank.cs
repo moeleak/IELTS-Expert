@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Localization;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Text;
 using Microsoft.UI.Text;
@@ -11,8 +11,11 @@ using Windows.Foundation;
 namespace IELTSExpert.Questions;
 
 /// <summary>A blank in the exam style. It shows the bold question number in the centre while it is empty and doesn't have the cursor.</summary>
-public sealed partial class ExamBlank : UserControl
+public sealed partial class ExamBlank : UserControl, IGrowingField
 {
+    /// <summary>The padding, the border and some room for the cursor.</summary>
+    private const double Frame = 24;
+
     private readonly TextBlock number;
     private readonly ExamTheme theme;
 
@@ -47,12 +50,23 @@ public sealed partial class ExamBlank : UserControl
         // The height also grows with the text size of Windows.
         look.PutInLine(this, Math.Max(Math.Round(24 * theme.Scale), Math.Ceiling(look.Line.Height + 4)));
         Content = new Grid { Children = { Input, this.number } };
-        Input.TextChanged += (_, _) => ShowNumber();
+        Input.TextChanged += (_, _) =>
+        {
+            ShowNumber();
+            NeededWidthChanged?.Invoke();
+        };
+        // WinUI doesn't report the text that a field already has when it appears.
+        Input.Loaded += (_, _) => ShowNumber();
         Input.GotFocus += (_, _) => ShowNumber();
         Input.LostFocus += (_, _) => ShowNumber();
     }
 
+    public event Action? NeededWidthChanged;
+
     public AnswerBox Input { get; }
+
+    /// <summary>It grows with a long answer, as in the computer-delivered exam.</summary>
+    public double NeededWidth => Math.Max(140 * theme.Scale, Input.TextWidth + Frame);
 
     public bool IsCurrent
     {
@@ -66,7 +80,7 @@ public sealed partial class ExamBlank : UserControl
     /// <summary>It becomes smaller when a table cell has less room, instead of being cut off.</summary>
     protected override Size MeasureOverride(Size availableSize)
     {
-        var width = Math.Min(140 * theme.Scale, availableSize.Width);
+        var width = Math.Min(NeededWidth, availableSize.Width);
         return new Size(width, base.MeasureOverride(new Size(width, availableSize.Height)).Height);
     }
 

@@ -1,7 +1,5 @@
 using System.ComponentModel;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;

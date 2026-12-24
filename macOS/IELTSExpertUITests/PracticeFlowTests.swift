@@ -1,6 +1,6 @@
 import AppKit
 import CoreAudio
-import IELTSPackKit
+import IELTSCore
 import XCTest
 
 /// Walks through the main flows, reading the answers straight from the pack. `make test-ui` passes its path in PACK_PATH; tests are skipped without it.
@@ -19,11 +19,11 @@ final class PracticeFlowTests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         guard let path = ProcessInfo.processInfo.environment["PACK_PATH"], !path.isEmpty else { throw XCTSkip("PACK_PATH is not set") }
-        let reader = try await PackReader(contentsOf: URL(fileURLWithPath: path))
-        catalog = try await reader.catalog()
+        let content = try await LibraryContent(contentsOf: URL(fileURLWithPath: path))
+        catalog = content.catalog
         units = []
-        for summary in catalog.exams { units.append(try await reader.exam(summary.id)) }
-        spelling = try await reader.spelling(catalog.spelling[0].id)
+        for summary in catalog.exams { units.append(try await content.exam(summary.id)) }
+        spelling = try await content.spelling(catalog.spelling[0].id)
         support = FileManager.default.temporaryDirectory.appendingPathComponent("IELTSExpertUITests-\(UUID().uuidString)", isDirectory: true)
         launch()
     }
@@ -84,7 +84,7 @@ final class PracticeFlowTests: XCTestCase {
         let total = unit.questions.count
         XCTAssertEqual(element("score").value as? String ?? element("score").label, "\(total - 1) / \(total)")
         assertInsideWindow(evidence, "number-\(unit.questions[0].number)", "questions", "explanations")
-        capture("review-\(subject.rawValue)")
+        capture("review-\(subject)")
         if subject == .listening {
             let sentence = window.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sentence-'")).firstMatch
             XCTAssertNotNil(sentence.label.range(of: #"^\d+:\d\d\b"#, options: .regularExpression), "The sentence doesn't show when it starts: \(sentence.label)")
@@ -93,7 +93,7 @@ final class PracticeFlowTests: XCTestCase {
         element("number-\(wrong)").click()
         element("locate").click()
         XCTAssert(element(evidence).exists)
-        capture("evidence-\(subject.rawValue)")
+        capture("evidence-\(subject)")
         element("close-activity").click()
 
         app.terminate()
@@ -112,7 +112,7 @@ final class PracticeFlowTests: XCTestCase {
         reopen()
         XCTAssert(element("score").waitForExistence(timeout: 5))
         XCTAssertEqual(element("number-\(wrong)").value as? String, "Incorrect")
-        capture("reopened-\(subject.rawValue)")
+        capture("reopened-\(subject)")
         // Without an answer, a new attempt leaves nothing. With one it is continued.
         retake()
         element("close-activity").click()
@@ -125,6 +125,30 @@ final class PracticeFlowTests: XCTestCase {
         reopen()
         XCTAssert(element("submit").waitForExistence(timeout: 5))
         XCTAssertEqual(element("number-\(wrong)").value as? String, "Answered")
+    }
+
+    /// A long answer isn't cut off: the field grows with it, and becomes small again.
+    func testBlankGrowsWithALongAnswer() throws {
+        let unit = try unit(.reading) { $0.groups.contains { $0.kind == .completion } }
+        let number = try XCTUnwrap(unit.groups.first { $0.kind == .completion }).questions[0].number
+        for style in ["native", "computer"] {
+            if style == "computer" { relaunchInComputerStyle() }
+            open(unit, in: "sidebar-reading")
+            // In the exam style the blank is below the edge of the window.
+            element("number-\(number)").click()
+            let blank = element("blank-\(number)")
+            focus(blank)
+            let width = blank.frame.width
+            blank.typeText("radiocarbon")
+            XCTAssertEqual(blank.frame.width, width, accuracy: 1, "\(style), a short answer")
+            blank.typeText(" dating of bones")
+            capture("long-answer-\(style)")
+            XCTAssertGreaterThan(blank.frame.width, width + 20, style)
+            XCTAssertEqual(blank.value as? String, "radiocarbon dating of bones")
+            blank.typeKey("a", modifierFlags: .command)
+            blank.typeKey(.delete, modifierFlags: [])
+            XCTAssertEqual(blank.frame.width, width, accuracy: 1, "\(style), after deleting the answer")
+        }
     }
 
     /// The space bar plays and pauses the recording of a review, whatever was clicked last, but still writes spaces.
@@ -292,12 +316,12 @@ final class PracticeFlowTests: XCTestCase {
             let subject: Subject = [.judgement, .headings, .paragraphLocating].contains(kind) ? .reading : .listening
             let unit = try unit(subject) { $0.groups.contains { $0.kind == kind } }
             let group = try XCTUnwrap(unit.groups.first { $0.kind == kind })
-            open(unit, in: "sidebar-\(subject.rawValue)")
+            open(unit, in: "sidebar-\(subject)")
             let question = group.questions[0]
             element("number-\(question.number)").click()
             try answer(question, in: group, wrongly: false)
             XCTAssertEqual(element("number-\(question.number)").value as? String, "Answered", "\(kind)")
-            capture("kind-\(kind.rawValue)")
+            capture("kind-\(kind)")
             element("close-activity").click()
             XCTAssert(element("sidebar-listening").waitForExistence(timeout: 5))
         }
@@ -423,7 +447,7 @@ final class PracticeFlowTests: XCTestCase {
             let subject: Subject = [.judgement, .headings, .paragraphLocating].contains(kind) ? .reading : .listening
             let unit = try unit(subject) { $0.groups.contains { $0.kind == kind } }
             let group = try XCTUnwrap(unit.groups.first { $0.kind == kind })
-            open(unit, in: "sidebar-\(subject.rawValue)")
+            open(unit, in: "sidebar-\(subject)")
             if subject == .listening { element("start-audio").click() }
             let first = group.questions[0].number
             element("number-\(first)").click()
@@ -431,7 +455,7 @@ final class PracticeFlowTests: XCTestCase {
             let isMultiple = if case .multiChoice = group.body { true } else { false }
             for question in isMultiple ? group.questions : [group.questions[0]] { try answer(question, in: group, wrongly: false) }
             XCTAssertEqual(element("number-\(first)").value as? String, "Answered", "\(kind)")
-            capture("exam-\(kind.rawValue)")
+            capture("exam-\(kind)")
             exitComputerStyle()
         }
     }
@@ -492,6 +516,52 @@ final class PracticeFlowTests: XCTestCase {
         element("confirm-submit").click()
         XCTAssert(element("score").waitForExistence(timeout: 5))
         capture("exam-review")
+    }
+
+    /// The lines of a selection stay apart, and a selection that becomes smaller leaves nothing behind.
+    func testSelectionIsAsTallAsTheLetters() throws {
+        relaunchInComputerStyle()
+        open(try unit(.reading) { _ in true }, in: "sidebar-reading")
+        // Beside the notes, there is less room for the text and it has more lines.
+        element("exam-notes").click()
+        Thread.sleep(forTimeInterval: 1)
+        let text = try XCTUnwrap((0..<5).map { paragraph(in: "passage", at: $0) }.first { $0.frame.height > 60 }, "no text with three lines")
+        let origin = text.coordinate(withNormalizedOffset: .zero)
+        // The box opens where the mouse is released, away from the beginning of the lines.
+        origin.withOffset(CGVector(dx: 60, dy: 10)).click(forDuration: 0.2, thenDragTo: origin.withOffset(CGVector(dx: 200, dy: text.frame.height - 12)))
+        XCTAssert(popover("annotate-note").waitForExistence(timeout: 5))
+        capture("exam-selection-lines")
+        let lines = selectedLines(in: text)
+        XCTAssertGreaterThanOrEqual(lines.count, 2, "\(lines)")
+        for line in lines { XCTAssert((14...20).contains(line), "\(lines)") }
+
+        // The first key moves the beginning of the selection to the beginning of the text, and the others move it down again.
+        window.typeKey(.upArrow, modifierFlags: .shift)
+        XCTAssertEqual(selectedLines(in: text).count, lines.count + 1)
+        for _ in lines { window.typeKey(.downArrow, modifierFlags: .shift) }
+        Thread.sleep(forTimeInterval: 0.5)
+        capture("exam-selection-smaller")
+        let left = selectedLines(in: text)
+        XCTAssertEqual(left.count, 1, "\(left)")
+        for line in left { XCTAssert((14...20).contains(line), "\(left)") }
+    }
+
+    /// The heights of what is selected at the beginning of the lines, in points.
+    private func selectedLines(in text: XCUIElement) -> [Double] {
+        guard let image = NSBitmapImageRep(data: text.screenshot().pngRepresentation) else { return [] }
+        let scale = Double(image.pixelsHigh) / text.frame.height
+        var heights: [Double] = [], height = 0.0
+        for y in 0...image.pixelsHigh {
+            let isSelected = y < image.pixelsHigh && (0..<Int(30 * scale)).contains { x in
+                guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                return color.blueComponent - color.redComponent > 0.3
+            }
+            if isSelected { height += 1 / scale } else if height > 0 {
+                heights.append(height)
+                height = 0
+            }
+        }
+        return heights
     }
 
     func testComputerStyleMockAndWriting() throws {

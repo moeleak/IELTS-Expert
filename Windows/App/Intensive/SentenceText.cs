@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -33,15 +32,13 @@ internal sealed partial class SentenceText : UserControl
 
     public double TextSize { set => block.FontSize = value; }
 
-    /// <summary>The word that is spoken. Marking it doesn't change the layout.</summary>
-    public int? Spoken
+    /// <summary>Marks the word that is spoken at a time in seconds. This doesn't change the layout.</summary>
+    public void ShowWord(double? seconds)
     {
-        set
-        {
-            if (spoken == value) return;
-            spoken = value;
-            Paint();
-        }
+        var word = seconds is { } now ? words.SpokenAt(now) : null;
+        if (spoken == word) return;
+        spoken = word;
+        Paint();
     }
 
     private void Paint()

@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using IELTSExpert.Update;
 using Microsoft.UI.Xaml;
@@ -38,8 +37,8 @@ public sealed partial class SidebarStatus : UserControl
         Paused.Visibility = Controls.Visible(download is FullDownload.Paused);
         if (download is FullDownload.Running { Progress: var progress })
         {
-            Progress.Value = progress.Fraction;
-            Amount.Text = $"{Labels.FileSize(progress.Received)} / {Labels.FileSize(progress.Total)}";
+            Progress.Value = progress.Fraction();
+            Amount.Text = progress.Amount;
         }
         if (download is FullDownload.Paused { Message: var message }) Message.Text = message ?? L.T("Download paused");
         ShowOrHide();

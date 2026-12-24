@@ -1,9 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Questions;
 using IELTSExpert.Text;
@@ -69,12 +66,13 @@ public sealed partial class TextPage : UserControl, IAnnotationActions
         for (var copy = 0; copy < Copies; copy++)
         {
             var first = copy * 2 + 1;
-            TextContent content = new(
+            static Inline Text(string text, bool bold = false, bool italic = false, bool underline = false) => new Inline.Text(text, new InlineStyle(bold, italic, underline));
+            var content = TextContent.From(
             [
-                new Inline.Text("The library opened in "), new Inline.Blank(first), new Inline.Text(" and lent more than 2,000 books in its first year. Visitors could borrow them for up to three weeks, "),
-                new Inline.Text("but not", InlineStyle.Bold), new Inline.Text(" on Sundays."), new Inline.LineBreak(),
-                new Inline.Text("Later it bought "), new Inline.Blank(first + 1), new Inline.Text(", which "), new Inline.Text("nobody", InlineStyle.Italic),
-                new Inline.Text(" had expected, and its "), new Inline.Text("reading club", InlineStyle.Underline), new Inline.Text(" met there every other Tuesday evening until late in the winter."),
+                Text("The library opened in "), new Inline.Blank(first), Text(" and lent more than 2,000 books in its first year. Visitors could borrow them for up to three weeks, "),
+                Text("but not", bold: true), Text(" on Sundays."), new Inline.LineBreak(),
+                Text("Later it bought "), new Inline.Blank(first + 1), Text(", which "), Text("nobody", italic: true),
+                Text(" had expected, and its "), Text("reading club", underline: true), Text(" met there every other Tuesday evening until late in the winter."),
             ]);
             var anchor = $"text-{copy}";
             var text = new AnnotatedText(content, look, anchor, number => number % 2 == 1 ? Blank(number, look) : Gap(number, look, drag)) { Annotations = this, Identifier = anchor };
@@ -88,7 +86,7 @@ public sealed partial class TextPage : UserControl, IAnnotationActions
         var bank = new StackPanel { Spacing = 9, Padding = new Thickness(16), Width = 240 };
         foreach (var option in Options) bank.Children.Add(Chip(option, look, drag));
         var clicks = 0;
-        var clickable = new AnnotatedText(new TextContent("This text can be clicked like an option, and a part of it can be selected."), look, "option") { Annotations = this, Identifier = "page-option" };
+        var clickable = new AnnotatedText(TextContent.From("This text can be clicked like an option, and a part of it can be selected."), look, "option") { Annotations = this, Identifier = "page-option" };
         clickable.IsOption = true;
         clickable.Clicked = () => log.Text = $"clicked {++clicks}";
         texts["option"] = clickable;

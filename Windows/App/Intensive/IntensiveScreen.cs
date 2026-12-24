@@ -1,7 +1,5 @@
 using System.ComponentModel;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Listening;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
@@ -76,11 +74,7 @@ internal sealed partial class IntensiveScreen : UserControl, IDisposable
 
     // MARK: Updates
 
-    private void OnRunChanged(object? sender, PropertyChangedEventArgs args)
-    {
-        // The current sentence is reported twice, by its index and by itself.
-        if (args.PropertyName != nameof(IntensiveRun.CurrentSentence)) Update();
-    }
+    private void OnRunChanged(object? sender, PropertyChangedEventArgs args) => Update();
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs args)
     {

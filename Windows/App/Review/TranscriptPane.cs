@@ -1,6 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
@@ -32,7 +30,7 @@ internal static class TranscriptPane
         var drop = Math.Round((context.Size - timeSize) * 1.08);
         foreach (var sentence in transcript.Sentences)
         {
-            var start = new TextBlock { Text = Clock.Text(sentence.Start / 1000.0), Style = Styles.Find("StartTimeStyle"), FontSize = timeSize, Margin = new Thickness(0, drop, 0, 0) };
+            var start = new TextBlock { Text = CoreMethods.ClockText(sentence.Start / 1000.0), Style = Styles.Find("StartTimeStyle"), FontSize = timeSize, Margin = new Thickness(0, drop, 0, 0) };
             var text = new TextBlock { Text = sentence.Text, FontSize = context.Size, TextWrapping = TextWrapping.Wrap };
             Grid.SetColumn(text, 1);
             var content = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new() { Width = GridLength.Auto }, new() }, Children = { start, text } };
@@ -57,19 +55,14 @@ internal static class TranscriptPane
                 target.WhenReady(() => target.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true }));
             }
         });
-        if (context.Run.Audio is { } audio)
+        column.Follow(context.Run, name =>
         {
-            var tracker = context.Keep(new SentenceTracker(audio, [.. transcript.Sentences]));
-            void Follow(int? current)
-            {
-                var previous = playing;
-                playing = current;
-                foreach (var index in new[] { previous, current }) if (index is { } changed && rows.ContainsKey(changed)) Show(changed);
-                ShowStop();
-            }
-            tracker.Changed += Follow;
-            Follow(tracker.Current);
-        }
+            if (name is not (null or nameof(ExamRun.CurrentSentence))) return;
+            var previous = playing;
+            playing = context.Run.CurrentSentence;
+            foreach (var index in new[] { previous, playing }) if (index is { } changed && rows.ContainsKey(changed)) Show(changed);
+            ShowStop();
+        });
         return Scrolling.Page(column, "transcript", L.T("Transcript"));
     }
 }

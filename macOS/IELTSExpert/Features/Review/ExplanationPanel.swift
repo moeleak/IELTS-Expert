@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// The explanations on the right during review.
@@ -24,10 +24,10 @@ struct ExplanationPanel: View {
 
     private func score(_ grade: UnitGrade) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(grade.correct) / \(grade.total)").font(.largeTitle.bold().monospacedDigit()).accessibilityIdentifier("score")
+            Text("\(grade.correct()) / \(grade.total())").font(.largeTitle.bold().monospacedDigit()).accessibilityIdentifier("score")
             Text("Time used: \(session.elapsed.clock)").foregroundStyle(.secondary)
             if let band = run.band {
-                Text("Estimated band \(band.formatted(.number.precision(.fractionLength(1))))").font(.headline)
+                Text("Estimated band \(bandText(band: band))").font(.headline)
                 Text("Estimated from a widely used public conversion table, for reference only.").font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -39,7 +39,7 @@ struct ExplanationPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Question \(question.number)").font(.headline)
             AnswerBadge(number: question.number)
-            if question.evidenceRange != nil {
+            if question.evidenceRange() != nil {
                 Button("Find in Text", systemImage: "text.viewfinder") { run.locate(question) }
                     .accessibilityIdentifier("locate")
             }
@@ -47,7 +47,7 @@ struct ExplanationPanel: View {
         if question.explanations.isEmpty { Text("There is no explanation for this question.").foregroundStyle(.secondary) }
         ForEach(Array(question.explanations.enumerated()), id: \.offset) { _, explanation in
             VStack(alignment: .leading, spacing: 4) {
-                Label(explanation.kind.label, systemImage: explanation.kind.symbol).font(.caption.bold()).foregroundStyle(explanation.kind.tint)
+                Label(explanation.kind.label(), systemImage: explanation.kind.symbol).font(.caption.bold()).foregroundStyle(explanation.kind.tint)
                 Text(explanation.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
             .padding(10)

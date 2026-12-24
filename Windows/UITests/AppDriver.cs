@@ -66,6 +66,17 @@ public sealed class AppDriver : IDisposable
         Assert.AreEqual(0, process.ExitCode);
     }
 
+    /// <summary>Does what Windows does when the user signs out: it tells the window, and doesn't wait for the app any longer than that.</summary>
+    public void EndSession()
+    {
+        const uint query = 0x11, end = 0x16;
+        var window = Window.Properties.NativeWindowHandle.Value;
+        Assert.AreEqual(1, SendMessage(window, query, 0, 0), "Nothing may keep Windows from ending the session");
+        SendMessage(window, end, 1, 0);
+        if (!app.HasExited) app.Kill();
+        Wait(() => app.HasExited ? "ended" : null, () => "The app didn't end", mayEnd: true);
+    }
+
     /// <summary>Waits until the app has started itself again.</summary>
     public AppDriver Relaunched()
     {
@@ -167,6 +178,9 @@ public sealed class AppDriver : IDisposable
     /// <summary>The name of an element. A text that is still empty has none.</summary>
     public string Text(string id) => Find(id).Properties.Name.ValueOrDefault ?? "";
 
+    /// <summary>Doesn't wait for the element. Null when it isn't there.</summary>
+    public string? TextNow(string id) => Locate(factory => factory.ByAutomationId(id))?.Properties.Name.ValueOrDefault;
+
     public void WaitForText(string id, string text) => WaitForText(id, current => current == text, $"“{text}”");
 
     private T Wait<T>(Func<T?> find, string message) where T : class => Wait(find, () => message);
@@ -198,6 +212,39 @@ public sealed class AppDriver : IDisposable
     {
         var (window, left, right) = (Window.BoundingRectangle, Place(first), Place(last));
         Assert.AreEqual(left.Left - window.Left, window.Right - right.Right, 16, $"{first} {left} and {last} {right} in the window {window}");
+    }
+
+    /// <summary>Checks that some buttons show all of their words. Those of a button without its last letter are too narrow in comparison with the others.</summary>
+    public void AssertNotCut(params string[] ids)
+    {
+        using var image = new Bitmap(1, 1);
+        using var graphics = Graphics.FromImage(image);
+        // Only the proportions matter, so it needn't be the same font.
+        using var font = new Font("Segoe UI", 100, GraphicsUnit.Pixel);
+        var widths = ids.Select(id => (Id: id, Share: Ink(id).Width / graphics.MeasureString(Find(id).Name, font, PointF.Empty, StringFormat.GenericTypographic).Width)).ToList();
+        Assert.IsLessThan(1.05, widths.Max(width => width.Share) / widths.Min(width => width.Share), string.Join(", ", widths));
+    }
+
+    /// <summary>The place of everything that is drawn on a button or in a field, inside of its border.</summary>
+    public Rectangle Ink(string id)
+    {
+        const int Border = 4;
+        var area = Rectangle.Inflate(Place(id), -Border, -Border);
+        using var image = new Bitmap(area.Width, area.Height);
+        using (var graphics = Graphics.FromImage(image)) graphics.CopyFromScreen(area.Location, Point.Empty, area.Size);
+        var background = image.GetPixel(0, area.Height / 2);
+        var ink = Rectangle.Empty;
+        for (var y = 0; y < image.Height; y++)
+        {
+            for (var x = 0; x < image.Width; x++)
+            {
+                var color = image.GetPixel(x, y);
+                if (Math.Abs(color.R - background.R) + Math.Abs(color.G - background.G) + Math.Abs(color.B - background.B) < 120) continue;
+                var point = new Rectangle(area.X + x, area.Y + y, 1, 1);
+                ink = ink.IsEmpty ? point : Rectangle.Union(ink, point);
+            }
+        }
+        return ink;
     }
 
     // MARK: Mouse and keyboard
@@ -319,6 +366,10 @@ public sealed class AppDriver : IDisposable
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint SendMessage(nint window, uint message, nuint wParam, nint lParam);
 
     private static readonly (string Name, int Id)[] StandardCursors =
         [("Arrow", 32512), ("IBeam", 32513), ("Wait", 32514), ("Cross", 32515), ("SizeNWSE", 32642), ("SizeNESW", 32643), ("SizeWE", 32644), ("SizeNS", 32645), ("SizeAll", 32646), ("No", 32648), ("Hand", 32649), ("AppStarting", 32650)];

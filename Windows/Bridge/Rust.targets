@@ -1,0 +1,89 @@
+<!--
+  Builds the core library in Rust, writes the C# code that calls it, and puts the library next to every program that uses this project.
+  Cargo decides by itself what is out of date, and is done at once when nothing is.
+-->
+<Project>
+  <PropertyGroup>
+    <RustSource>$(MSBuildThisFileDirectory)../../Core/</RustSource>
+    <!-- "dev" builds much faster. To test another configuration with it, pass -p:RustProfile=dev. -->
+    <RustProfile Condition="'$(RustProfile)' == '' and '$(Configuration)' == 'Debug'">dev</RustProfile>
+    <RustProfile Condition="'$(RustProfile)' == ''">release</RustProfile>
+  </PropertyGroup>
+
+  <!-- For the processor of the app, or else for this computer. -->
+  <PropertyGroup>
+    <RustRuntime>$(RuntimeIdentifier)</RustRuntime>
+    <RustRuntime Condition="'$(RustRuntime)' == '' and ('$(Platform)' == 'x64' or '$(Platform)' == 'ARM64')">win-$(Platform.ToLowerInvariant())</RustRuntime>
+    <RustRuntime Condition="'$(RustRuntime)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RustRuntime>
+    <RustTarget Condition="'$(RustRuntime)' == 'win-x64'">x86_64-pc-windows-msvc</RustTarget>
+    <RustTarget Condition="'$(RustRuntime)' == 'win-arm64'">aarch64-pc-windows-msvc</RustTarget>
+    <RustTargetOption Condition="'$(RustTarget)' != ''">--target $(RustTarget)</RustTargetOption>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <RustProducts>$(MSBuildThisFileDirectory)../../build/cargo/</RustProducts>
+    <RustLibraryName Condition="'$(RustTarget)' != ''">ielts_core.dll</RustLibraryName>
+    <RustLibraryName Condition="'$(RustLibraryName)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">libielts_core.dylib</RustLibraryName>
+    <RustLibraryName Condition="'$(RustLibraryName)' == ''">libielts_core.so</RustLibraryName>
+    <RustLibraryFolder>$(RustProducts)$(RustTarget)/$(RustProfile)/</RustLibraryFolder>
+    <RustLibraryFolder Condition="'$(RustProfile)' == 'dev'">$(RustProducts)$(RustTarget)/debug/</RustLibraryFolder>
+    <RustLibrary>$([MSBuild]::NormalizePath('$(RustLibraryFolder)$(RustLibraryName)'))</RustLibrary>
+    <RustGenerator>$([MSBuild]::NormalizePath('$(RustProducts)debug/bindgen-csharp'))</RustGenerator>
+    <RustGenerator Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(RustGenerator).exe</RustGenerator>
+  </PropertyGroup>
+
+  <!-- Visual Studio only starts a build when one of the files that it knows has changed. -->
+  <ItemGroup>
+    <UpToDateCheckInput Include="$(RustSource)**/*.rs;$(RustSource)**/*.toml;$(RustSource)Cargo.lock;$(MSBuildThisFileDirectory)../../Shared/Strings/*.xcstrings" />
+  </ItemGroup>
+
+  <!-- Cargo has to run in its own folder, because it finds its settings only there. The generator is a program for this computer. -->
+  <Target Name="BuildRust" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="cargo build --quiet --package bindgen" WorkingDirectory="$(RustSource)" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
+    </Exec>
+    <!-- What a shell answers when it doesn't know a command. -->
+    <Error Condition="'$(CargoExitCode)' == '127' or '$(CargoExitCode)' == '9009'" Text="Rust is missing. Install it from https://rustup.rs and open a new terminal, or use “nix develop” on Linux." />
+    <Error Condition="'$(CargoExitCode)' != '0'" Text="Cargo could not build the generator of the C# code (exit code $(CargoExitCode)). Its messages are above." />
+    <Exec Command="cargo build --quiet --profile $(RustProfile) $(RustTargetOption)" WorkingDirectory="$(RustSource)" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
+    </Exec>
+    <Error Condition="'$(CargoExitCode)' != '0' and '$(RustTarget)' != ''" Text="Cargo could not build the core library (exit code $(CargoExitCode)). Its messages are above. If the target is missing, run: rustup target add $(RustTarget)" />
+    <Error Condition="'$(CargoExitCode)' != '0'" Text="Cargo could not build the core library (exit code $(CargoExitCode)). Its messages are above." />
+  </Target>
+
+  <Target Name="FindRustCode">
+    <PropertyGroup>
+      <RustCodeFolder>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'Rust'))</RustCodeFolder>
+      <RustCode>$(RustCodeFolder)ielts_core.cs</RustCode>
+      <RustCodeStamp>$(RustCodeFolder)generated.txt</RustCodeStamp>
+    </PropertyGroup>
+  </Target>
+
+  <!-- The library contains the description of its functions. Most changes don't affect them, and then the C# code isn't compiled again. -->
+  <Target Name="GenerateRustCode" DependsOnTargets="BuildRust;FindRustCode" Condition="'$(DesignTimeBuild)' != 'true'" Inputs="$(RustLibrary);$(RustGenerator);$(RustSource)ielts-core/uniffi.toml" Outputs="$(RustCodeStamp)">
+    <Exec Command="&quot;$(RustGenerator)&quot; --library --no-format -o &quot;$(RustCodeFolder)new&quot; &quot;$(RustLibrary)&quot;" WorkingDirectory="$(RustSource)" StandardOutputImportance="low" StandardErrorImportance="low" />
+    <GetFileHash Files="$(RustCodeFolder)new/ielts_core.cs">
+      <Output TaskParameter="Hash" PropertyName="NewRustCodeHash" />
+    </GetFileHash>
+    <GetFileHash Condition="Exists('$(RustCode)')" Files="$(RustCode)">
+      <Output TaskParameter="Hash" PropertyName="OldRustCodeHash" />
+    </GetFileHash>
+    <Copy Condition="'$(NewRustCodeHash)' != '$(OldRustCodeHash)'" SourceFiles="$(RustCodeFolder)new/ielts_core.cs" DestinationFiles="$(RustCode)" />
+    <Touch Files="$(RustCodeStamp)" AlwaysCreate="true" />
+  </Target>
+
+  <Target Name="AddRustCode" DependsOnTargets="FindRustCode;GenerateRustCode" BeforeTargets="BeforeCompile;CoreCompile">
+    <ItemGroup>
+      <Compile Include="$(RustCode)" />
+      <FileWrites Include="$(RustCode);$(RustCodeStamp);$(RustCodeFolder)new/ielts_core.cs" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Projects that refer to this one copy the library as well, when they are built and when they are published. -->
+  <Target Name="AddRustLibrary" DependsOnTargets="BuildRust" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <None Include="$(RustLibrary)" Link="$(RustLibraryName)" CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" Visible="false" />
+    </ItemGroup>
+  </Target>
+</Project>

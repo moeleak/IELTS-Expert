@@ -1,14 +1,15 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// A question number. The current question has a blue frame.
 struct ExamNumber: View {
     @Environment(\.examTheme) private var theme
     @Environment(ExamSession.self) private var session
-    let marker: QuestionMarker
+    /// The numbers of a multiple-choice question share one place in the navigation, such as "18–19".
+    let number: Int
 
     var body: some View {
-        if let theme {
+        if let theme, let marker = session.marker(of: number) {
             let isCurrent = session.current.map(marker.numbers.contains) ?? false
             Text(marker.label)
                 .font(theme.font(weight: .bold))
@@ -94,11 +95,12 @@ struct ExamBlank: View {
             // Read the answer from the session, not from the last update of this view: the field asks for it again when Return is pressed.
             TextField("", text: Binding(get: { session.responses[number] ?? "" }, set: { session.type($0, in: number, hasCursor: isFocused) }))
                 .textFieldStyle(.plain)
-                .font(theme.font())
                 .autocorrectionDisabled()
                 .focused($isFocused)
                 .padding(.horizontal, 8)
-                .frame(width: 140 * theme.scale, height: 24 * theme.scale)
+                .modifier(AnswerWidth(answer: session.responses[number] ?? "", font: theme.nsFont, minimum: 140 * theme.scale))
+                .frame(height: 24 * theme.scale)
+                .font(theme.font())
                 .background(theme[\.background], in: .rect(cornerRadius: 3))
                 .overlay { if session.responses[number] == nil, !isFocused { Text("\(number)").font(theme.font(weight: .bold)).allowsHitTesting(false).accessibilityHidden(true) } }
                 .overlay {
@@ -123,7 +125,7 @@ struct ExamSlot: View {
     @Environment(ExamSession.self) private var session
     let number: Int
     let group: QuestionGroup
-    let matching: QuestionGroup.Matching
+    let matching: MatchingContent
 
     private var option: Option? { session.responses[number].flatMap { chosen in matching.options.first { $0.label == chosen } } }
 
@@ -132,7 +134,7 @@ struct ExamSlot: View {
             let option = option
             Group {
                 if let option {
-                    Text(option.examTitle(showsLetter: group.showsOptionLetters))
+                    Text(optionTitle(option: option, showsLetter: session.showsOptionLetters(group)))
                         .font(theme.font(weight: matching.headings ? .bold : .regular))
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -146,22 +148,15 @@ struct ExamSlot: View {
             .background(theme[\.background], in: .rect(cornerRadius: 5))
             .contentShape(.rect)
             .fixedSize(horizontal: !matching.headings && option == nil, vertical: false)
-            .draggableOption(option.map { OptionPayload(groupID: group.id, label: $0.label, source: number) }, onClick: tap)
+            .draggableOption(option.map { OptionPayload(groupId: group.id, label: $0.label, source: number) }, onClick: { session.tapGap(number) })
             .contextMenu { if option != nil { Button("Remove") { session.respond(number, nil) } } }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default, tap)
+            .accessibilityAction { session.tapGap(number) }
             .accessibilityLabel("Question \(number)")
-            .accessibilityValue(option.map { $0.examTitle(showsLetter: true) } ?? String(localized: "Not answered"))
+            .accessibilityValue(option.map { optionTitle(option: $0, showsLetter: true) } ?? String(localized: "Not answered"))
             .accessibilityIdentifier("slot-\(number)")
         }
-    }
-
-    private func tap() {
-        if let picked = session.picked, session.place(picked, at: number, in: group, reusable: matching.reusable) { return }
-        // Clicking a filled gap picks its option up; click another gap to put it down.
-        session.picked = option.map { OptionPayload(groupID: group.id, label: $0.label, source: number) }
-        session.current = number
     }
 }
 
@@ -170,7 +165,7 @@ struct ExamOptionBank: View {
     @Environment(\.examTheme) private var theme
     @Environment(ExamSession.self) private var session
     let group: QuestionGroup
-    let matching: QuestionGroup.Matching
+    let matching: MatchingContent
 
     var body: some View {
         if let theme {
@@ -188,18 +183,15 @@ struct ExamOptionBank: View {
             .contentShape(.rect)
             // Dragging an option back here clears the answer.
             .overlay {
-                OptionDropTarget(groupID: group.id) { payload in
-                    if let source = payload.source { session.respond(source, nil) }
-                }
+                OptionDropTarget(groupID: group.id) { payload in session.returnOption(payload, to: group) }
             }
         }
     }
 
     private func chip(_ option: Option, theme: ExamTheme) -> some View {
-        let payload = OptionPayload(groupID: group.id, label: option.label)
-        let isPicked = session.picked?.groupID == group.id && session.picked?.label == option.label
-        let title = option.examTitle(showsLetter: group.showsOptionLetters)
-        let pick = { session.picked = isPicked ? nil : payload }
+        let isPicked = session.isPicked(option.label, in: group)
+        let title = optionTitle(option: option, showsLetter: session.showsOptionLetters(group))
+        let pick = { session.tapOption(option.label, in: group) }
         return Text(title)
             .font(theme.font(weight: matching.headings ? .bold : .regular))
             .multilineTextAlignment(.leading)
@@ -209,7 +201,7 @@ struct ExamOptionBank: View {
             .background(isPicked ? theme[\.selected] : theme[\.background], in: .rect(cornerRadius: 4))
             .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(isPicked ? theme[\.accent] : theme[\.chip], lineWidth: isPicked ? 2 : 1) }
             .contentShape(.rect)
-            .draggableOption(payload, onClick: pick)
+            .draggableOption(OptionPayload(groupId: group.id, label: option.label, source: nil), onClick: pick)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
             .accessibilityAddTraits(isPicked ? [.isButton, .isSelected] : .isButton)
@@ -230,7 +222,7 @@ struct ExamMatrix: View {
             SpanTableLayout(columns: options.count + 1, rows: group.questions.count + 1, minimumColumnWidth: 30) {
                 cell(row: 0, column: 0, theme: theme) { Color.clear.frame(height: 1) }
                 ForEach(Array(options.enumerated()), id: \.element.label) { column, option in
-                    cell(row: 0, column: column + 1, theme: theme) { Text(option.examTitle(showsLetter: true)).font(theme.font(weight: .bold)) }
+                    cell(row: 0, column: column + 1, theme: theme) { Text(optionTitle(option: option, showsLetter: true)).font(theme.font(weight: .bold)) }
                 }
                 ForEach(Array(group.questions.enumerated()), id: \.element.number) { row, question in
                     cell(row: row + 1, column: 0, alignment: .leading, theme: theme) { QuestionPrompt(question: question) }.id(question.number)
@@ -244,7 +236,7 @@ struct ExamMatrix: View {
 
     private func choice(_ option: Option, question: Question) -> some View {
         let isSelected = session.responses[question.number] == option.label
-        return Button { session.respond(question.number, option.label) } label: {
+        return Button { session.choose(option.label, for: question.number, canClear: false) } label: {
             ExamMark(isSelected: isSelected, isMultiple: false).frame(minWidth: 18, maxWidth: .infinity, minHeight: 24, maxHeight: .infinity).contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -259,13 +251,5 @@ struct ExamMatrix: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
             .overlay { Rectangle().strokeBorder(theme[\.text], lineWidth: 0.5) }
             .layoutValue(key: SpanTableLayout.Placement.self, value: .init(row: row, column: column, rowSpan: 1, columnSpan: 1))
-    }
-}
-
-extension Option {
-    /// The exam usually shows only the text of an option.
-    func examTitle(showsLetter: Bool) -> String {
-        if text.isEmpty || text == label { return label }
-        return showsLetter ? "\(label)  \(text)" : text
     }
 }

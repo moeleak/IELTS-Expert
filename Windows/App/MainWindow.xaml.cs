@@ -1,9 +1,5 @@
 using System.ComponentModel;
 using IELTSExpert.Core;
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Settings;
 using IELTSExpert.Platform;
 using IELTSExpert.Shared;
 using IELTSExpert.Shell;
@@ -24,7 +20,6 @@ public sealed partial class MainWindow : Window
 
     private readonly AppSettings settings;
     private readonly AppModel? model;
-    private readonly CancellationTokenSource closing = new();
 
     /// <summary>Stays behind an exercise, so that the list is as before when the user comes back.</summary>
     private MainView? main;
@@ -75,10 +70,10 @@ public sealed partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
-            closing.Cancel();
             if (AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen) settings.WindowPlacement = WindowPlacement.Read(this);
             activity?.Dispose();
         };
+        this.WhenSessionEnds(Close);
     }
 
     private async void StartAsync(object sender, RoutedEventArgs args)
@@ -88,7 +83,7 @@ public sealed partial class MainWindow : Window
         // The version of the online pack is only known once it is open.
         await model.Library.OpenAsync();
         if (model.Options.File is { } file) await OpenPackAsync(file);
-        await model.Updates.RunAutomaticChecksAsync(() => model.Library.OnlinePackVersion, closing.Token);
+        model.Updates.StartAutomaticChecks();
     }
 
     /// <summary>Another copy of the app was started, possibly with a question pack.</summary>
@@ -104,7 +99,7 @@ public sealed partial class MainWindow : Window
 
     private void OnLibraryChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(LibraryModel.Phase)) ShowContent();
+        if (args.PropertyName is nameof(LibraryModel.Phase) or nameof(LibraryModel.Content)) ShowContent();
     }
 
     private void OnNavigated(object? sender, PropertyChangedEventArgs args)

@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Source;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -21,8 +20,8 @@ public sealed partial class LoadingView : UserControl
         if (progress.Total == 0) return;
         Ring.Visibility = Visibility.Collapsed;
         Download.Visibility = Visibility.Visible;
-        Progress.Value = progress.Fraction;
-        Amount.Text = $"{Labels.FileSize(progress.Received)} / {Labels.FileSize(progress.Total)}";
+        Progress.Value = progress.Fraction();
+        Amount.Text = progress.Amount;
     }
 
     private void Cancel(object sender, RoutedEventArgs args) => cancel();

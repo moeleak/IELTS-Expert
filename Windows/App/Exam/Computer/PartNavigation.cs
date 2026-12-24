@@ -1,6 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
@@ -21,7 +19,9 @@ internal sealed partial class PartNavigation : UserControl
     private readonly ExamTheme theme;
     private readonly ExamSession session;
     private readonly List<(QuestionMarker Marker, ExamCell Cell)> cells = [];
-    private readonly List<(ExamUnit Unit, TextBlock Progress)> others = [];
+
+    /// <summary>The other parts with the number of their questions.</summary>
+    private readonly List<(int Index, int Count, TextBlock Progress)> others = [];
     private readonly List<TextBlock> labels = [];
     private readonly Grid row = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private ArrowRow? arrows;
@@ -39,7 +39,7 @@ internal sealed partial class PartNavigation : UserControl
         {
             var isActive = index == session.UnitIndex && !isSubmitting;
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = isActive ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
-            FrameworkElement part = isActive ? Active(unit) : Other(unit, index, show);
+            FrameworkElement part = isActive ? Active(unit, index) : Other(unit, index, show);
             Grid.SetColumn(part, index);
             row.Children.Add(part);
         }
@@ -76,7 +76,7 @@ internal sealed partial class PartNavigation : UserControl
     private Button Other(ExamUnit unit, int index, Action<int> show)
     {
         var progress = Label("", color => color.Faint);
-        others.Add((unit, progress));
+        others.Add((index, unit.Questions.Count(), progress));
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(14, 0, 14, 0), Children = { Label($"Part {unit.Part}"), progress } };
         var button = ExamTheme.Button(content, $"Part {unit.Part}", () => show(index), $"part-{index + 1}");
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -84,13 +84,13 @@ internal sealed partial class PartNavigation : UserControl
         return button;
     }
 
-    private StackPanel Active(ExamUnit unit)
+    private StackPanel Active(ExamUnit unit, int index)
     {
         var title = Label($"Part {unit.Part}");
         title.FontWeight = FontWeights.SemiBold;
         title.Margin = new Thickness(20, 0, 28, 0);
         var part = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Grid { Children = { Track(theme[color => color.Track]), title } } } };
-        foreach (var marker in unit.Markers())
+        foreach (var marker in session.Markers(index))
         {
             var cell = new ExamCell(theme, Label(marker.Label), Track(theme[color => color.Track]));
             var toggle = OptionToggles.Create("part-navigation", L.T("Question %@", marker.Label), $"number-{marker.Id}", () => session.GoTo(marker.Id));
@@ -114,12 +114,12 @@ internal sealed partial class PartNavigation : UserControl
             var isAnswered = session.IsAnswered(marker);
             var isFlagged = marker.Numbers.Any(session.Flagged.Contains);
             cell.Show(session.Current is { } current && marker.Numbers.Contains(current), isAnswered, isFlagged);
-            AutomationProperties.SetItemStatus(cell.Toggle, Labels.AnswerState(isAnswered, isFlagged));
+            AutomationProperties.SetItemStatus(cell.Toggle, CoreMethods.AnswerState(isAnswered, isFlagged));
         }
         arrows?.Show([.. cells.Select(item => item.Cell.Toggle)], cells.Find(item => session.Current is { } current && item.Marker.Numbers.Contains(current)).Cell?.Toggle);
-        foreach (var (unit, progress) in others)
+        foreach (var (index, count, progress) in others)
         {
-            var text = $"{session.AnsweredCountIn(unit)} of {unit.Questions.Count()}";
+            var text = $"{session.AnsweredCountIn(index)} of {count}";
             if (progress.Text == text) continue;
             progress.Text = text;
             // A longer text may need another size.

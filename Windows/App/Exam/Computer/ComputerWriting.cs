@@ -1,8 +1,5 @@
 using System.ComponentModel;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using IELTSExpert.Text;
@@ -17,7 +14,7 @@ namespace IELTSExpert.Exam.Computer;
 internal sealed partial class ComputerWriting : ComputerShell, IEssayScreen
 {
     private readonly WritingRun run;
-    private readonly PackReader reader;
+    private readonly LibraryContent pack;
     private readonly Action leave;
     private AnnotationScope? annotations;
     private AnswerBox? essay;
@@ -27,17 +24,17 @@ internal sealed partial class ComputerWriting : ComputerShell, IEssayScreen
     /// <summary>Where the task was before everything was built again.</summary>
     private double position;
 
-    public ComputerWriting(WritingRun run, PackReader reader, AppSettings settings, Action leave)
-        : base(settings, new ExamNotes([.. run.Tasks.Select(task => new NoteList.Source(task.Id, task.Task, Unit: null))], run.Store))
+    public ComputerWriting(WritingRun run, LibraryContent pack, AppSettings settings, Action leave)
+        : base(settings, run.Notes)
     {
         this.run = run;
-        this.reader = reader;
+        this.pack = pack;
         this.leave = leave;
         Build();
         run.PropertyChanged += OnRunChanged;
     }
 
-    protected override string Summary => string.Join(' ', run.Tasks.Index().Select(item => $"Part {item.Item.Task}: {run.WordCount(item.Index)} words."));
+    protected override string Summary => string.Join(' ', run.Tasks.Index().Select(item => $"Part {item.Item.Task}: {run.WordCounts[item.Index]} words."));
 
     public override void Dispose()
     {
@@ -77,12 +74,12 @@ internal sealed partial class ComputerWriting : ComputerShell, IEssayScreen
         annotations = new AnnotationScope(run.Store, run.Task.Id, Notes);
         var task = run.Task;
         var column = new StackPanel { Spacing = 24, Padding = new Thickness(16, 24, 32, 24) };
-        column.AddTask(task, reader, annotations, Theme, Theme.Points);
+        column.AddTask(task, pack, annotations, Theme, Theme.Points);
         prompt = Scrolling.Page(column, "prompt", $"Part {task.Task}", isText: true);
         prompt.Restore(position);
         split = new ExamSplit(Theme, prompt, Editor(run.Index), fraction);
         Grid.SetRow(split, 1);
-        var banner = new ExamBanner(Theme, task.Task, [new Core.Model.Inline.Text($"You should spend about {task.Minutes} minutes on this task. Write at least {task.MinimumWords} words.")]) { Margin = new Thickness(16) };
+        var banner = new ExamBanner(Theme, task.Task, TextContent.From($"You should spend about {task.Minutes()} minutes on this task. Write at least {task.MinimumWords()} words.")) { Margin = new Thickness(16) };
         return new Grid { RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Children = { banner, split } };
     }
 
@@ -123,7 +120,7 @@ internal sealed partial class ComputerWriting : ComputerShell, IEssayScreen
         var words = Theme.Label("");
         words.HorizontalAlignment = HorizontalAlignment.Right;
         AutomationProperties.SetAutomationId(words, "word-count");
-        void ShowWords() => words.Text = $"Words: {run.WordCount(index)}";
+        void ShowWords() => words.Text = $"Words: {run.WordCounts[index]}";
         ShowWords();
         field.TextChanged += (_, _) =>
         {

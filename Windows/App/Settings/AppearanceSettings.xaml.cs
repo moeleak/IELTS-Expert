@@ -1,6 +1,5 @@
 using System.Globalization;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;

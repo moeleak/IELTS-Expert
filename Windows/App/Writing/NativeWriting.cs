@@ -1,10 +1,6 @@
 using System.ComponentModel;
 using CommunityToolkit.WinUI.Controls;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using IELTSExpert.Text;
@@ -21,7 +17,7 @@ internal sealed partial class NativeWriting : UserControl, IEssayScreen
     private const double SmallestPane = 320, SplitterWidth = 10;
 
     private readonly WritingRun run;
-    private readonly PackReader reader;
+    private readonly LibraryContent pack;
     private readonly AppSettings settings;
     private readonly ScreenHeader header;
     private readonly SidePanelLayout layout;
@@ -38,13 +34,13 @@ internal sealed partial class NativeWriting : UserControl, IEssayScreen
     private ScrollViewer? page;
     private bool isConfirming;
 
-    public NativeWriting(WritingRun run, PackReader reader, AppSettings settings, Action leave)
+    public NativeWriting(WritingRun run, LibraryContent pack, AppSettings settings, Action leave)
     {
         this.run = run;
-        this.reader = reader;
+        this.pack = pack;
         this.settings = settings;
         IsTabStop = false;
-        header = new ScreenHeader(run.IsMock ? Subject.Writing.MockTitle : run.Task.Title, leave);
+        header = new ScreenHeader(run.IsMock ? Subject.Writing.MockTitle() : run.Task.Title, leave);
         submit = new SubmitButton(L.T("Done"), Submit);
         history = new ToggleButton { Height = 32, AllowFocusOnInteraction = false, Content = L.T("Previous Versions") };
         history.Click += (_, _) => ShowHistory();
@@ -175,9 +171,9 @@ internal sealed partial class NativeWriting : UserControl, IEssayScreen
         header.Subtitle = run.IsMock ? $"Task {task.Task}" : task.TitleZh ?? $"Task {task.Task}";
         annotations?.Dispose();
         annotations = new AnnotationScope(run.Store, task.Id, notes: null);
-        var advice = new TextBlock { Text = L.T("Spend about %lld minutes and write at least %lld words", task.Minutes, task.MinimumWords), FontSize = settings.TextSize, TextWrapping = TextWrapping.Wrap, Style = Styles.Find("SecondaryTextStyle") };
+        var advice = new TextBlock { Text = L.T("Spend about %lld minutes and write at least %lld words", task.Minutes(), task.MinimumWords()), FontSize = settings.TextSize, TextWrapping = TextWrapping.Wrap, Style = Styles.Find("SecondaryTextStyle") };
         var column = new StackPanel { Spacing = 14, Padding = new Thickness(24), Children = { advice } };
-        column.AddTask(task, reader, annotations, theme: null, settings.TextSize);
+        column.AddTask(task, pack, annotations, theme: null, settings.TextSize);
         page = Scrolling.Page(column, "prompt", L.T("Task"), isText: true);
         page.Restore(position);
         prompt.Children.Clear();
@@ -192,7 +188,7 @@ internal sealed partial class NativeWriting : UserControl, IEssayScreen
 
     private void ShowWords()
     {
-        var (count, needed) = (run.WordCount(run.Index), run.Task.MinimumWords);
+        var (count, needed) = (run.WordCounts[run.Index], run.Task.MinimumWords());
         words.Text = L.T("%lld / %lld words", count, needed);
         words.Style = Styles.Find(count >= needed ? "CorrectTextStyle" : "SecondaryTextStyle");
         submit.Show(run.Progress);
@@ -208,7 +204,7 @@ internal sealed partial class NativeWriting : UserControl, IEssayScreen
         header.Show(items);
         essay.IsReadOnly = run.IsSubmitted;
         saved.Visibility = revisions.Visibility = Controls.Visible(run.IsSubmitted);
-        saved.Text = run.IsSaved ? L.T("Saved to History. Time used: %@", Clock.Text(run.Elapsed)) : L.T("Not saved yet. Free up some space on the disk.");
+        saved.Text = run.IsSaved ? L.T("Saved to History. Time used: %@", CoreMethods.ClockText(run.Elapsed)) : L.T("Not saved yet. Free up some space on the disk.");
         saved.Style = Styles.Find(run.IsSaved ? "CorrectTextStyle" : "WrongTextStyle");
         ShowWords();
     }

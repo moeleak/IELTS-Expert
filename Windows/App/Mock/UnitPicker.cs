@@ -1,12 +1,10 @@
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Windows.System;
-using Choice = (string Id, string Title, string? TitleZh);
 
 namespace IELTSExpert.Mock;
 
@@ -14,7 +12,7 @@ namespace IELTSExpert.Mock;
 internal sealed partial class UnitPicker : UserControl
 {
     private readonly string name;
-    private readonly IReadOnlyList<Choice> choices;
+    private readonly IReadOnlyList<PaperChoice> choices;
     private readonly Action<string> choose;
     private readonly DropDownButton button = new() { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly Flyout flyout = new() { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft };
@@ -22,7 +20,7 @@ internal sealed partial class UnitPicker : UserControl
     private readonly ListView list = new() { SelectionMode = ListViewSelectionMode.Single, IsItemClickEnabled = true };
     private string selected;
 
-    public UnitPicker(string name, string id, IReadOnlyList<Choice> choices, string selected, Action<string> choose)
+    public UnitPicker(string name, string id, IReadOnlyList<PaperChoice> choices, string selected, Action<string> choose)
     {
         this.name = name;
         this.choices = choices;
@@ -76,7 +74,7 @@ internal sealed partial class UnitPicker : UserControl
         list.Items.Clear();
         foreach (var (id, title, titleZh) in choices)
         {
-            if (query.Length > 0 && !Search.Contains(title, query) && !Search.Contains(titleZh ?? "", query)) continue;
+            if (!CoreMethods.SearchMatches(title, query) && !CoreMethods.SearchMatches(titleZh ?? "", query)) continue;
             var row = new StackPanel { Spacing = 1, Margin = new Thickness(0, 6, 0, 8), Tag = id, Children = { new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap } } };
             if (titleZh is not null) row.Children.Add(new TextBlock { Text = titleZh, FontSize = 12, TextWrapping = TextWrapping.Wrap, Style = Styles.Find("SecondaryTextStyle") });
             var item = new ListViewItem { Content = row, Tag = id };

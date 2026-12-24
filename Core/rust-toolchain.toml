@@ -1,0 +1,5 @@
+# For rustup, which GitHub Actions and the Nix shell for the Mac use. The Nix shell for Linux brings its own Rust.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

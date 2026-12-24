@@ -1,7 +1,4 @@
-using IELTSExpert.Core.Grading;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
@@ -43,12 +40,12 @@ internal static class ExplanationPanel
 
     private static StackPanel Score(QuestionContext context, UnitGrade grade)
     {
-        var score = new TextBlock { Text = $"{grade.Correct} / {grade.Total}", Style = Styles.Find("TitleTextBlockStyle") };
+        var score = new TextBlock { Text = $"{grade.Correct()} / {grade.Total()}", Style = Styles.Find("TitleTextBlockStyle") };
         AutomationProperties.SetAutomationId(score, "score");
-        var column = new StackPanel { Spacing = 4, Children = { score, Text(context, L.T("Time used: %@", Clock.Text(context.Session.Elapsed)), "SecondaryTextStyle") } };
+        var column = new StackPanel { Spacing = 4, Children = { score, Text(context, L.T("Time used: %@", CoreMethods.ClockText(context.Session.Elapsed)), "SecondaryTextStyle") } };
         if (context.Run.Band is { } band)
         {
-            var estimate = Text(context, L.T("Estimated band %@", Labels.Band(band)));
+            var estimate = Text(context, L.T("Estimated band %@", CoreMethods.BandText(band)));
             estimate.FontWeight = FontWeights.SemiBold;
             column.Children.Add(estimate);
             column.Children.Add(new TextBlock { Text = L.T("Estimated from a widely used public conversion table, for reference only."), Style = Styles.Find("SecondaryTextStyle"), FontSize = 12, TextWrapping = TextWrapping.Wrap });
@@ -62,7 +59,7 @@ internal static class ExplanationPanel
         var title = Text(context, L.T("Question %lld", question.Number));
         title.FontWeight = FontWeights.SemiBold;
         var heading = new StackPanel { Spacing = 8, Children = { title, Blanks.Badge(context, question.Number) } };
-        if (question.EvidenceRange is not null)
+        if (question.EvidenceRange() is not null)
         {
             var locate = Controls.Button(L.T("Find in Text"), () => context.Run.Locate(question), id: "locate");
             locate.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new FontIcon { Glyph = "\uE721", FontSize = 14 }, new TextBlock { Text = L.T("Find in Text") } } };
@@ -71,7 +68,7 @@ internal static class ExplanationPanel
             heading.Children.Add(locate);
         }
         yield return heading;
-        if (question.Explanations.Count == 0) yield return Text(context, L.T("There is no explanation for this question."), "SecondaryTextStyle");
+        if (question.Explanations.Length == 0) yield return Text(context, L.T("There is no explanation for this question."), "SecondaryTextStyle");
         foreach (var explanation in question.Explanations) yield return Card(context, explanation);
     }
 
@@ -83,7 +80,7 @@ internal static class ExplanationPanel
             ExplanationKind.Trap => ("TrapCardStyle", "CautionTextStyle", "\uE7BA"),
             _ => ("AnalysisCardStyle", "AccentTextStyle", "\uE82F"),
         };
-        var title = new TextBlock { Text = explanation.Kind.Label, Style = Styles.Find(label), FontSize = 12, FontWeight = FontWeights.SemiBold };
+        var title = new TextBlock { Text = explanation.Kind.Label(), Style = Styles.Find(label), FontSize = 12, FontWeight = FontWeights.SemiBold };
         var icon = new TextBlock { Text = glyph, Style = Styles.Find(label), FontSize = 12, FontFamily = Styles.Symbols, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         var text = Text(context, explanation.Text);

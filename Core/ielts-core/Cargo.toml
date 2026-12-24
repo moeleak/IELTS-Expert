@@ -1,0 +1,39 @@
+[package]
+name = "ielts-core"
+description = "Everything that the Mac app and the Windows app of IELTS Expert have in common, except their interfaces"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+# The Mac app links the static library, the Windows app loads the dynamic one, and the command line tool and the tests use the Rust library.
+crate-type = ["cdylib", "rlib", "staticlib"]
+
+[dependencies]
+async-trait = "0.1"
+crc32fast = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+# HTTP/1.1 only. The certificates come from the system, and so do the proxies if the app doesn't name them.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "socks", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+unicode-normalization = "0.1"
+unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
+# Not with its feature "tokio", which would start a second runtime. See `ffi::call`.
+uniffi = { workspace = true }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["test-util"] }
+
+[lints]
+workspace = true

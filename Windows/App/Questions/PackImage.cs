@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices.WindowsRuntime;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Localization;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -17,9 +16,9 @@ namespace IELTSExpert.Questions;
 internal sealed partial class PackImage : UserControl
 {
     /// <summary>Pictures that are still in use, so that a page in another text size has them at once and doesn't move.</summary>
-    private static readonly ConditionalWeakTable<PackReader, Dictionary<string, WeakReference<BitmapImage>>> Known = [];
+    private static readonly ConditionalWeakTable<LibraryContent, Dictionary<string, WeakReference<BitmapImage>>> Known = [];
 
-    private readonly PackReader reader;
+    private readonly LibraryContent pack;
     private readonly string path;
     /// <summary>It is stretched to whatever size it gets, so it needs both.</summary>
     private readonly ProgressRing ring = new() { Width = 32, Height = 32, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
@@ -28,14 +27,14 @@ internal sealed partial class PackImage : UserControl
 
     /// <param name="corner">The radius of the corners.</param>
     /// <param name="isZoomable">Whether a click enlarges it.</param>
-    public PackImage(PackReader reader, string path, double corner, bool isZoomable = true)
+    public PackImage(LibraryContent pack, string path, double corner, bool isZoomable = true)
     {
         this.isZoomable = isZoomable;
-        this.reader = reader;
+        this.pack = pack;
         this.path = path;
         this.corner = corner;
         IsTabStop = false;
-        if (Known.GetOrCreateValue(reader).TryGetValue(path, out var known) && known.TryGetTarget(out var image))
+        if (Known.GetOrCreateValue(pack).TryGetValue(path, out var known) && known.TryGetTarget(out var image))
         {
             Show(image);
             return;
@@ -74,11 +73,11 @@ internal sealed partial class PackImage : UserControl
         try
         {
             using var stream = new InMemoryRandomAccessStream();
-            await stream.WriteAsync((await reader.DataAsync(path)).AsBuffer());
+            await stream.WriteAsync((await pack.DataAsync(path)).AsBuffer());
             stream.Seek(0);
             var image = new BitmapImage();
             await image.SetSourceAsync(stream);
-            Known.GetOrCreateValue(reader)[path] = new WeakReference<BitmapImage>(image);
+            Known.GetOrCreateValue(pack)[path] = new WeakReference<BitmapImage>(image);
             Show(image);
         }
         catch (OperationCanceledException) { }

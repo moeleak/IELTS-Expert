@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -88,7 +87,8 @@ internal abstract partial class ComputerShell : UserControl, IDisposable
         settings.PropertyChanged -= OnSettingsChanged;
         Notes.PropertyChanged -= OnNotesChanged;
         notesPanel?.Dispose();
-        Notes.Dispose();
+        // The exercise keeps them, but the panel is closed when the exam style is chosen again.
+        Notes.IsPresented = false;
     }
 
     protected void ShowSubmissionPage(bool isShown)

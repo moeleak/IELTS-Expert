@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 extension [Inline] {
@@ -15,13 +15,13 @@ extension [Inline] {
 }
 
 extension AttributedString {
-    fileprivate init(_ text: String, style: Inline.Style) {
+    fileprivate init(_ text: String, style: InlineStyle) {
         self.init(text)
         var intent: InlinePresentationIntent = []
-        if style.contains(.bold) { intent.insert(.stronglyEmphasized) }
-        if style.contains(.italic) { intent.insert(.emphasized) }
+        if style.bold { intent.insert(.stronglyEmphasized) }
+        if style.italic { intent.insert(.emphasized) }
         if !intent.isEmpty { self.inlinePresentationIntent = intent }
-        if style.contains(.underline) { self.underlineStyle = .single }
+        if style.underline { self.underlineStyle = .single }
     }
 }
 
@@ -40,7 +40,7 @@ struct BlocksView<Blank: View>: View {
                 let anchor = "\(anchor)/\(index)"
                 switch block {
                 case .text(let text): TextBlockView(text: text, anchor: anchor, isBold: isBold, blank: blank)
-                case .table(let table): AnyView(BlockTable(table: table, anchor: anchor, blank: blank))
+                case .table(let table): AnyView(BlockTableView(table: table, anchor: anchor, blank: blank))
                 case .box(let blocks):
                     AnyView(BlocksView(blocks: blocks, anchor: anchor, isBold: isBold, blank: blank))
                         .padding(12)
@@ -54,7 +54,7 @@ struct BlocksView<Blank: View>: View {
 
 private struct TextBlockView<Blank: View>: View {
     @Environment(\.examTheme) private var theme
-    let text: Block.TextBlock
+    let text: BlockText
     let anchor: String
     let isBold: Bool
     let blank: (Int) -> Blank
@@ -62,7 +62,7 @@ private struct TextBlockView<Blank: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             if let bullet = text.bullet { Text(bullet).foregroundStyle(theme == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary)) }
-            AnnotatedText(content: TextContent(text.inlines), anchor: anchor, style: TextStyle(isBold: isBold, isCentered: text.centered), blank: blank)
+            AnnotatedText(content: textContent(inlines: text.inlines), anchor: anchor, style: TextStyle(isBold: isBold, isCentered: text.centered), blank: blank)
         }
         .frame(maxWidth: text.centered ? .infinity : nil, alignment: text.centered ? .center : .leading)
         .padding(.leading, CGFloat(text.indent) * 20)
@@ -93,7 +93,7 @@ struct InlineFlow<Blank: View>: View {
 
 nonisolated struct InlineToken: Equatable {
     nonisolated enum Content: Equatable {
-        case word(String, Inline.Style)
+        case word(String, InlineStyle)
         case blank(Int)
     }
 

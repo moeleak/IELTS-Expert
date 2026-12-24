@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using IELTSExpert.Core;
-using IELTSExpert.Core.Localization;
 using IELTSExpert.Shared;
 using IELTSExpert.Update;
 using Microsoft.UI.Xaml;
@@ -76,7 +75,7 @@ public sealed partial class GeneralSettings : UserControl
         hasFoundUpdate = null;
         VersionRow.Description = "";
         // What was found is shown below, also when one of the two checks failed.
-        var failure = await model.Updates.CheckManuallyAsync(() => model.Library.OnlinePackVersion);
+        var failure = (await model.Updates.CheckAsync() as UpdateCheck.Failed)?.Message;
         if (failure is null) hasFoundUpdate = HasUpdate;
         VersionRow.Description = failure ?? (HasUpdate ? L.T("An Update Is Available") : L.T("You’re Up to Date"));
         CheckButton.Announce(VersionRow.Description);

@@ -1,7 +1,4 @@
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Update;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -42,7 +39,7 @@ public sealed partial class UpdateDetails : UserControl
         if (app is not null)
         {
             AppTitle.Text = $"IELTS Expert {app.Version}";
-            Notes.Text = ReleaseNotes.Plain(app.Notes);
+            Notes.Text = CoreMethods.PlainReleaseNotes(app.Notes);
             AutomationProperties.SetName(NotesScroller, AppTitle.Text);
             NotesScroller.Visibility = Controls.Visible(Notes.Text.Length > 0);
         }
@@ -72,7 +69,7 @@ public sealed partial class UpdateDetails : UserControl
 
     private async void DownloadAsync(object sender, RoutedEventArgs args)
     {
-        if (model.Updates.AppUpdate is { } update) await Launcher.LaunchUriAsync(update.Installer);
+        if (model.Updates.AppUpdate is { } update) await Launcher.LaunchUriAsync(new Uri(update.Installer));
         close?.Invoke();
     }
 

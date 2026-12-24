@@ -1,7 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using IELTSExpert.Shell;
 using Microsoft.UI.Xaml;
@@ -23,7 +20,7 @@ internal sealed partial class MockPage : UserControl, IMainPage
         this.navigator = navigator;
         this.context = context;
         IsTabStop = false;
-        var title = new TextBlock { Text = SidebarSection.Mock.Label, Style = Styles.Find("TitleTextBlockStyle") };
+        var title = new TextBlock { Text = SidebarSection.Mock.Label(), Style = Styles.Find("TitleTextBlockStyle") };
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
         var column = new StackPanel { Spacing = 16, MaxWidth = 860, Padding = new Thickness(24, 20, 24, 24), Children = { title } };
         foreach (var (subject, summary) in new[]
@@ -33,12 +30,12 @@ internal sealed partial class MockPage : UserControl, IMainPage
             (Subject.Writing, L.T("Task 1 and Task 2, 60 minutes. Not graded automatically.")),
         })
         {
-            var card = new PaperCard(subject, summary, context.Content.Catalog, () => Draw(subject), () => Start(subject));
+            var card = new PaperCard(subject, summary, part => context.PaperChoices(subject, part), () => Draw(subject), () => Start(subject));
             cards[subject] = card;
             column.Children.Add(card);
             Draw(subject);
         }
-        Content = Scrolling.Page(column, "mock-papers", SidebarSection.Mock.Label);
+        Content = Scrolling.Page(column, "mock-papers", SidebarSection.Mock.Label());
     }
 
     public void Refresh() { }
@@ -54,16 +51,12 @@ internal sealed partial class MockPage : UserControl, IMainPage
         }
     }
 
-    private void Draw(Subject subject)
-    {
-        var attempted = subject == Subject.Writing ? context.Store.Essays().Select(essay => essay.UnitID) : context.Store.Attempts().SelectMany(attempt => attempt.UnitIDs);
-        cards[subject].Paper = MockPaper.Draw(subject, context.Content.Catalog, attempted.ToHashSet(StringComparer.Ordinal), Random.Shared);
-    }
+    private void Draw(Subject subject) => cards[subject].Paper = context.DrawPaper(subject);
 
     private void Start(Subject subject)
     {
         if (cards[subject].Paper is not { } paper) return;
         cards[subject].Paper = null;
-        navigator.Open(subject == Subject.Writing ? new Activity.WritingMock(paper) : new Activity.Mock(subject, paper));
+        navigator.Open(subject == Subject.Writing ? new Activity.WritingMock([.. paper]) : new Activity.Mock(subject, [.. paper]));
     }
 }

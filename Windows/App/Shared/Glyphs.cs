@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Model;
+using IELTSExpert.Core;
 
 namespace IELTSExpert.Shared;
 

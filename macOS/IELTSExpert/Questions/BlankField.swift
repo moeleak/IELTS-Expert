@@ -1,10 +1,11 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// The text field of a blank. Shows the question number until it gets the cursor, and the result and the correct answer during review.
 struct BlankField: View {
     @Environment(ExamSession.self) private var session
     @Environment(\.examTheme) private var theme
+    @AppStorage(TextSize.key) private var textSize = TextSize.standard
     @FocusState private var isFocused: Bool
     let number: Int
 
@@ -20,7 +21,7 @@ struct BlankField: View {
             .focused($isFocused)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .frame(width: 150)
+            .modifier(AnswerWidth(answer: session.responses[number] ?? "", font: .systemFont(ofSize: textSize), minimum: 150))
             .background(.background, in: .rect(cornerRadius: 6))
             .overlay {
                 RoundedRectangle(cornerRadius: 6)
@@ -31,6 +32,20 @@ struct BlankField: View {
             .onChange(of: session.focusRequest) { _, request in if request.number == number { isFocused = true } }
             .accessibilityLabel("Question \(number)")
             .accessibilityIdentifier("blank-\(number)")
+    }
+}
+
+/// Lets a field with a padding of 8 points grow with a long answer, which would otherwise be cut off. The computer-delivered exam does the same.
+struct AnswerWidth: ViewModifier {
+    let answer: String
+    let font: NSFont
+    let minimum: CGFloat
+
+    func body(content: Content) -> some View {
+        let text = (answer as NSString).size(withAttributes: [.font: font]).width
+        // The padding, and the room that the field keeps for its cursor.
+        let width = max(minimum, text.rounded(.up) + 24)
+        content.frame(minWidth: minimum, idealWidth: width, maxWidth: width)
     }
 }
 

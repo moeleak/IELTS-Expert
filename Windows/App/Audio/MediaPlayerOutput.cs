@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices.WindowsRuntime;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using Microsoft.UI.Dispatching;
 using Windows.Media.Core;
 using Windows.Media.Playback;
@@ -10,6 +9,7 @@ using Windows.Storage.Streams;
 namespace IELTSExpert.Audio;
 
 /// <summary>Plays one track with the media player of Windows, which keeps the pitch at other speeds.</summary>
+/// <remarks>The library creates it on one of its own threads, and may already move it to a position or close it there. Everything after that happens on the thread of the interface.</remarks>
 public sealed partial class MediaPlayerOutput : IAudioOutput
 {
     /// <summary>MF_E_NO_AUDIO_PLAYBACK_DEVICE and MF_E_AUDIO_PLAYBACK_DEVICE_IN_USE.</summary>
@@ -30,7 +30,8 @@ public sealed partial class MediaPlayerOutput : IAudioOutput
 
     private readonly byte[] data;
     private readonly AudioFormat format;
-    private readonly DispatcherQueue queue = DispatcherQueue.GetForCurrentThread();
+    private readonly DispatcherQueue queue;
+    private readonly Lock access = new();
 
     /// <summary>Null after <see cref="Dispose"/>. A failed player is replaced, because it never recovers.</summary>
     private MediaPlayer? player;
@@ -46,12 +47,16 @@ public sealed partial class MediaPlayerOutput : IAudioOutput
     private bool isSeeking;
     private long seekStart;
 
-    /// <exception cref="InvalidDataException">The data is not sound in a known format.</exception>
-    public MediaPlayerOutput(byte[] data)
+    /// <summary>The player and the file don't always agree on the duration, so the end counts as the duration of the file.</summary>
+    private bool isAtEnd;
+
+    /// <param name="queue">Of the interface, where <see cref="Ended"/> and <see cref="Failed"/> are reported.</param>
+    public MediaPlayerOutput(byte[] data, AudioFormat format, DispatcherQueue queue)
     {
         this.data = data;
-        format = AudioFormat.Read(data) ?? throw new InvalidDataException("unknown audio format");
-        Load();
+        this.format = format;
+        this.queue = queue;
+        lock (access) Load();
     }
 
     public event Action? Ended;
@@ -63,52 +68,72 @@ public sealed partial class MediaPlayerOutput : IAudioOutput
     {
         get
         {
-            if (state != State.Opened || player is null) return target;
-            var position = player.PlaybackSession.Position.TotalSeconds;
-            if (!isSeeking) return position;
-            var elapsed = Stopwatch.GetElapsedTime(seekStart);
-            var distance = position - target;
-            // The event at the end of a seek may belong to an earlier one, so compare the positions instead.
-            isSeeking = (distance < 0 || distance > elapsed.TotalSeconds * rate + Tolerance) && (distance is < 0 and > -Tolerance || elapsed < SeekTimeout);
-            return isSeeking ? target : position;
+            lock (access)
+            {
+                if (isAtEnd) return Duration;
+                if (state != State.Opened || player is null) return target;
+                var position = player.PlaybackSession.Position.TotalSeconds;
+                if (!isSeeking) return position;
+                var elapsed = Stopwatch.GetElapsedTime(seekStart);
+                var distance = position - target;
+                // The event at the end of a seek may belong to an earlier one, so compare the positions instead.
+                isSeeking = (distance < 0 || distance > elapsed.TotalSeconds * rate + Tolerance) && (distance is < 0 and > -Tolerance || elapsed < SeekTimeout);
+                return isSeeking ? target : position;
+            }
         }
         set
         {
-            target = Math.Clamp(value, 0, Duration);
-            if (state == State.Opened) Seek();
+            lock (access)
+            {
+                isAtEnd = false;
+                target = Math.Clamp(value, 0, Duration);
+                if (state == State.Opened) Seek();
+            }
         }
     }
 
     public double Rate
     {
-        get => rate;
         set
         {
-            rate = value;
-            if (state == State.Opened) player?.PlaybackSession.PlaybackRate = value;
+            lock (access)
+            {
+                rate = value;
+                if (state == State.Opened) player?.PlaybackSession.PlaybackRate = value;
+            }
         }
     }
 
     public void Play()
     {
-        if (player is null) return;
-        wantsToPlay = true;
-        if (state == State.Opened) player.Play();
-        else if (state == State.Failed) Load();
+        lock (access)
+        {
+            if (player is null) return;
+            isAtEnd = false;
+            wantsToPlay = true;
+            if (state == State.Opened) player.Play();
+            else if (state == State.Failed) Load();
+        }
     }
 
     public void Pause()
     {
-        wantsToPlay = false;
-        if (state == State.Opened) player?.Pause();
+        lock (access)
+        {
+            wantsToPlay = false;
+            if (state == State.Opened) player?.Pause();
+        }
     }
 
     public void Dispose()
     {
-        var player = this.player;
-        this.player = null;
-        player?.Dispose();
-        stream?.Dispose();
+        lock (access)
+        {
+            var player = this.player;
+            this.player = null;
+            player?.Dispose();
+            stream?.Dispose();
+        }
     }
 
     private void Load()
@@ -117,11 +142,21 @@ public sealed partial class MediaPlayerOutput : IAudioOutput
         state = State.Opening;
         var player = this.player = new MediaPlayer { AudioCategory = MediaPlayerAudioCategory.Media, AutoPlay = false };
         // The player reports from another thread. When it is the turn of a report, the player may already be closed.
-        void Post(Action action) => queue.TryEnqueue(() => { if (player == this.player) action(); });
+        void Post(Action action) => queue.TryEnqueue(() =>
+        {
+            lock (access)
+            {
+                if (player == this.player) action();
+            }
+        });
         // Media keys and headphone buttons must not pause a mock exam. This has to come before the source.
         player.CommandManager.IsEnabled = false;
         player.MediaOpened += (_, _) => Post(Open);
-        player.MediaEnded += (_, _) => Post(() => Ended?.Invoke());
+        player.MediaEnded += (_, _) => Post(() =>
+        {
+            isAtEnd = true;
+            Ended?.Invoke();
+        });
         player.MediaFailed += (_, args) => Post(() =>
         {
             state = State.Failed;

@@ -1,5 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Questions;
 using IELTSExpert.Shared;
 using Microsoft.UI;
@@ -31,6 +30,8 @@ public sealed partial class AnnotatedText : UserControl
     private readonly List<TextElement> elements = [];
     private readonly Paragraph paragraph;
     private readonly List<FrameworkElement> inline = [];
+    /// <summary>The text fields, which are above the text.</summary>
+    private readonly Canvas fields = new();
     private readonly List<FrameworkElement> leading = [];
     private readonly TextLook look;
     private TextMap? map;
@@ -39,7 +40,7 @@ public sealed partial class AnnotatedText : UserControl
     /// <summary>The text of a note that is being written. The control doesn't draw its selection while the note has the focus.</summary>
     private TextSpan? pending;
     private Point? pressed;
-    private TextSpan selectionBefore;
+    private TextSpan selectionBefore = new(0, 0);
     private IClosable? popover;
     private InputCursor? cursor;
 
@@ -62,14 +63,14 @@ public sealed partial class AnnotatedText : UserControl
             var child = blank?.Invoke(number) ?? new TextBlock { Text = "____" };
             if (child is IInlineControl control) control.HeightChanged += FitLines;
             this.inline.Add(child);
-            return new InlineUIContainer { Child = child };
+            return new InlineUIContainer { Child = child is IGrowingField ? new FieldRoom(child, fields) : child };
         }
         foreach (var part in content.Parts)
         {
-            Inline inline = part.Inline switch
+            Microsoft.UI.Xaml.Documents.Inline inline = part.Inline switch
             {
-                Core.Model.Inline.Text text => Run(text),
-                Core.Model.Inline.Blank { Number: var number } => Blank(number),
+                Core.Inline.Text text => Run(text),
+                Core.Inline.Blank { Number: var number } => Blank(number),
                 _ => new LineBreak(),
             };
             elements.Add(inline);
@@ -81,7 +82,7 @@ public sealed partial class AnnotatedText : UserControl
         block.Margin = new Thickness(0, -look.LineSpacing, 0, 0);
         FitLines();
         if (elements.Count > 0) block.Blocks.Add(paragraph);
-        Content = block;
+        Content = fields.Children.Count == 0 ? block : new Grid { Children = { block, fields } };
         ApplyColors();
 
         block.ContextFlyout = CreateContextMenu();
@@ -138,7 +139,7 @@ public sealed partial class AnnotatedText : UserControl
     public double LineHeight => look.Line.Height;
 
     /// <summary>The current selection in stored offsets.</summary>
-    public TextSpan Selection => block.SelectionStart is { } start && block.SelectionEnd is { } end ? Map.StoredSpan(start.Offset, end.Offset) : default;
+    public TextSpan Selection => block.SelectionStart is { } start && block.SelectionEnd is { } end ? Map.StoredSpan(start.Offset, end.Offset) : new TextSpan(0, 0);
 
     /// <summary>The offsets of the elements exist only once the control has all of its text.</summary>
     private TextMap Map => map ??= new TextMap(Source, [.. elements.Select(element => element is Run
@@ -179,12 +180,12 @@ public sealed partial class AnnotatedText : UserControl
         foreach (var control in leading) control.Margin = new Thickness(0, middle - control.Height / 2, 0, 0);
     }
 
-    private Run Run(Core.Model.Inline.Text text)
+    private Run Run(Core.Inline.Text text)
     {
         var run = new Run { Text = text.Value };
-        if (look.IsBold || text.Style.HasFlag(Core.Model.InlineStyle.Bold)) run.FontWeight = FontWeights.Bold;
-        if (text.Style.HasFlag(Core.Model.InlineStyle.Italic)) run.FontStyle = FontStyle.Italic;
-        if (text.Style.HasFlag(Core.Model.InlineStyle.Underline)) run.TextDecorations = TextDecorations.Underline;
+        if (look.IsBold || text.Style.Bold) run.FontWeight = FontWeights.Bold;
+        if (text.Style.Italic) run.FontStyle = FontStyle.Italic;
+        if (text.Style.Underline) run.TextDecorations = TextDecorations.Underline;
         return run;
     }
 
@@ -285,12 +286,12 @@ public sealed partial class AnnotatedText : UserControl
     /// <summary>Whether there is a letter at a point. The room between two lines belongs to both.</summary>
     private bool IsText(Point point)
     {
-        if (Source.Length == 0) return false;
+        if (Source.Text.Length == 0) return false;
         var offset = Map.StoredOffset(block.GetPositionFromPoint(point).Offset);
         return new[] { offset, offset - 1 }.Any(index =>
         {
             // A blank to click has the pointer of a button, which should not change just above it. One to type in has the cursor for text itself.
-            if (index < 0 || index >= Source.Length || (Source.Text[index] == TextContent.BlankCharacter && inline[Source.Text.AsSpan(0, index).Count(TextContent.BlankCharacter)] is not (TextBox or ExamBlank))) return false;
+            if (index < 0 || index >= Source.Text.Length || (Source.Text[index] == TextContent.BlankCharacter && inline[Source.Text.AsSpan(0, index).Count(TextContent.BlankCharacter)] is not (TextBox or ExamBlank))) return false;
             var letter = CharacterRect(index);
             return point.X >= letter.Left && point.X <= letter.Right && point.Y >= letter.Top - look.LineSpacing && point.Y <= letter.Bottom + look.LineSpacing;
         });

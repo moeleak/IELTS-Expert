@@ -111,6 +111,34 @@
         }
       }
     },
+    "%lld bytes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byte"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bytes"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld字节"
+          }
+        }
+      }
+    },
     "%lld of %lld sets" : {
       "localizations" : {
         "zh-Hans" : {
@@ -425,6 +453,26 @@
         }
       }
     },
+    "Can’t read your records: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取记录：%@"
+          }
+        }
+      }
+    },
+    "Can’t save your records: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存记录：%@"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "zh-Hans" : {
@@ -691,6 +739,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "点击显示"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
           }
         }
       }
@@ -1541,6 +1599,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS 原生"
+          }
+        }
+      }
+    },
+    "macOS couldn’t start the playback." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 无法开始播放。"
           }
         }
       }
@@ -2715,6 +2783,16 @@
         }
       }
     },
+    "The app closed unexpectedly while reading them." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取时 App 意外退出。"
+          }
+        }
+      }
+    },
     "The image format isn’t recognised" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2765,12 +2843,32 @@
         }
       }
     },
+    "The recording is damaged." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录音已损坏。"
+          }
+        }
+      }
+    },
     "There is no explanation for this question." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "这道题没有解析。"
+          }
+        }
+      }
+    },
+    "They were saved by a newer version of the app. Update the app first." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录由更高版本的 App 保存，请先更新 App。"
           }
         }
       }
@@ -3123,6 +3221,16 @@
         }
       }
     },
+    "Your earlier records couldn’t be taken over: %@\nThe app will try again the next time it starts. The records are still in %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法导入旧版本的做题记录：%@\nApp 会在下次启动时重试，旧记录仍保存在 %@。"
+          }
+        }
+      }
+    },
     "Your records, notes and essays are kept. Exercises will have to be downloaded again." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3159,6 +3267,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "字数已达到要求"
+          }
+        }
+      }
+    },
+    "Zero kB" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 kB"
           }
         }
       }

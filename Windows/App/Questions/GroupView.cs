@@ -1,6 +1,4 @@
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
@@ -20,7 +18,7 @@ internal static class GroupView
         var heading = theme?.Label(group.Range, isBold: true) ?? new TextBlock { Text = group.Range, FontSize = context.Size + 2, FontWeight = FontWeights.SemiBold };
         heading.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
-        var introduction = new StackPanel { Spacing = theme is null ? 4 : 9, Children = { heading, context.Text(new TextContent(group.Instructions), $"{group.Id}/instructions", TextRole.Instructions) } };
+        var introduction = new StackPanel { Spacing = theme is null ? 4 : 9, Children = { heading, context.Text(TextContent.From(group.Instructions), $"{group.Id}/instructions", TextRole.Instructions) } };
         var view = new StackPanel { Spacing = theme is null ? 14 : 20, Children = { introduction } };
         if (theme is not null && group.Body is QuestionBody.Labelling { Image: { } map, Options: var letters })
         {
@@ -39,7 +37,7 @@ internal static class GroupView
         return view;
     }
 
-    private static PackImage Image(QuestionContext context, string path) => new(context.Reader, path, corner: context.Theme is null ? 8 : 0) { MaxWidth = 640, MaxHeight = context.Theme is null ? 520 : double.PositiveInfinity };
+    private static PackImage Image(QuestionContext context, string path) => new(context.Pack, path, corner: context.Theme is null ? 8 : 0) { MaxWidth = 640, MaxHeight = context.Theme is null ? 520 : double.PositiveInfinity };
 
     private static IEnumerable<FrameworkElement> Body(QuestionContext context, QuestionGroup group)
     {
@@ -70,14 +68,14 @@ internal static class GroupView
                 break;
             case QuestionBody.Labelling labelling:
                 var rows = new StackPanel { Spacing = 14 };
-                foreach (var question in group.Questions) rows.Children.Add(Choices.Letters(context, group, question, labelling.Options));
+                foreach (var question in group.Questions) rows.Children.Add(Choices.Letters(context, question, labelling.Options));
                 yield return rows;
                 break;
         }
     }
 
     private static FrameworkElement? Title(QuestionContext context, QuestionGroup group, string? title) =>
-        title is null ? null : context.Text(new TextContent(title), $"{group.Id}/title", TextRole.Title);
+        title is null ? null : context.Text(TextContent.From(title), $"{group.Id}/title", TextRole.Title);
 
     // MARK: Matching
 
@@ -86,7 +84,7 @@ internal static class GroupView
     {
         var bank = OptionBanks.Create(context, group, matching);
         // The gaps are above the paragraphs in the passage on the left.
-        if (context.Theme is not null && group.IsInPassage()) return bank;
+        if (context.Theme is not null && context.Session.IsInPassage(group)) return bank;
         var slots = new StackPanel { Spacing = 8 };
         if (Title(context, group, group.Title) is { } title) slots.Children.Add(title);
         slots.Children.Add(Blocks.Create(context, matching.Content, $"{group.Id}/content", (number, look) => Slots.Create(context, group, matching, number, look)));
@@ -120,12 +118,12 @@ internal static class GroupView
     private static SpanTable Matrix(QuestionContext context, ExamTheme theme, QuestionGroup group, IReadOnlyList<Option> options)
     {
         var session = context.Session;
-        var table = new SpanTable(options.Count + 1, group.Questions.Count + 1, minimumWidth: 30, line: 1) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var table = new SpanTable(options.Count + 1, group.Questions.Length + 1, minimumWidth: 30, line: 1) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         void Add(FrameworkElement content, int row, int column, Thickness padding)
         {
             var cell = Blocks.Cell(context, content, new Thickness(1));
             cell.Padding = padding;
-            table.Add(cell, new TableLayout.Placement(row, column));
+            table.Add(cell, new CellPlacement(row, column, RowSpan: 1, ColumnSpan: 1));
         }
 
         Add(new Grid(), 0, 0, default);

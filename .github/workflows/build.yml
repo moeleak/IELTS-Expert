@@ -14,6 +14,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # What is only useful for the next build on the same machine, and for a debugger.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
   # Xcode's compilation cache is keyed by content, so results from an older commit are only reused where nothing changed.
   XCODEBUILD_FLAGS: COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_LIMIT_SIZE=2G
 
@@ -21,22 +24,48 @@ jobs:
   linux:
     name: Core library (Linux)
     runs-on: ubuntu-latest
-    container: swift:6.4
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: apt-get update -q && apt-get install -yq make python3
-      - run: make test-pack
+      # The crates that the library uses. Its own code is always built, because every file looks new after a checkout.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
       - run: make sample
       - uses: actions/upload-artifact@v7
         with:
           name: sample-pack
           path: build/sample
+      - run: cd Core && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
+      - run: make test-core
+
+  # Swift runs on Linux too, where there are always enough machines. The container has its own key, because its system is another one.
+  swift:
+    name: Swift classes for the Mac app (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update -q && apt-get install -yq build-essential curl make
+      - run: |
+          curl --proto =https -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-swift-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - run: make test-mac-core
 
   build-tests:
     name: Build and unit tests (macOS, Intel)
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - id: xcode
@@ -44,8 +73,14 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: build/DerivedData/CompilationCache.noindex
-          key: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
+          key: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Core/**') }}
           restore-keys: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-debug-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
       - run: make build-tests
       # A tar file keeps the permissions and symbolic links that signed bundles need.
       - run: tar -czf build/tests.tar.gz -C build DerivedData/Build/Products
@@ -72,13 +107,13 @@ jobs:
       matrix:
         include:
           - name: flows
-            tests: testReadingFromAnswerToReview testListeningFromAnswerToReview testSpacePlaysTheRecordingInAReview testQuestionPackIsChosenOnFirstLaunch testListFollowsTheSidebar testSidebarButtonStaysUsable
+            tests: testReadingFromAnswerToReview testListeningFromAnswerToReview testSpacePlaysTheRecordingInAReview testQuestionPackIsChosenOnFirstLaunch testListFollowsTheSidebar testSidebarButtonStaysUsable testBlankGrowsWithALongAnswer
           - name: questions
             tests: testEveryQuestionKindCanBeAnswered testNativeMatchingDrag testMockExamKeepsRunningAndCanBeLeft testCurrentQuestionFollowsTheCursor
           - name: sections
             tests: testEverySectionOpensInBothAppearancesAndLanguages testTrainingModules testAppearanceCanBeChosenInSettings testLanguageCanBeChosenInSettings testOptionTextCanBeClickedAndSelected
           - name: exam-style
-            tests: testComputerStyleAnswersEveryQuestionKind testComputerMatchingDrag testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam
+            tests: testComputerStyleAnswersEveryQuestionKind testComputerMatchingDrag testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam testSelectionIsAsTallAsTheLetters
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -90,6 +125,14 @@ jobs:
           name: sample-pack
           path: build/sample
       - run: tar -xzf build/tests.tar.gz -C build
+      # The service that draws their icons crashes on these machines, and an app waits for it for minutes when a test looks at the menu bar.
+      - name: Show no recent items in the Apple menu
+        run: |
+          osascript -e 'tell application "System Events" to tell appearance preferences
+            set recent applications limit to 0
+            set recent documents limit to 0
+            set recent servers limit to 0
+          end tell'
       # An app that keeps the processor busy can't answer the tests, so record what it is doing at that moment.
       - name: Run the tests
         run: |
@@ -115,11 +158,22 @@ jobs:
   # Builds the tests itself, because those of the other machines are for Intel.
   full-screen:
     name: UI tests, full screen (macOS 27)
+    needs: linux
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - run: make test-ui UI_TESTS="testListFollowsTheSidebar testSidebarButtonStaysUsable testSidebarButtonWorksInFullScreen"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-debug-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: sample-pack
+          path: build/sample-from-linux
+      - run: make test-ui TEST_PACK=build/sample-from-linux/sample.ieltspack UI_TESTS="testListFollowsTheSidebar testSidebarButtonStaysUsable testSidebarButtonWorksInFullScreen"
       - name: Export screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots || mkdir -p build/screenshots
@@ -132,7 +186,7 @@ jobs:
   release-build:
     name: Release build (Apple silicon and Intel)
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - id: xcode
@@ -140,14 +194,25 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: build/DerivedData/CompilationCache.noindex
-          key: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
+          key: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Core/**') }}
           restore-keys: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml', 'macOS/Core/build.sh') }}
       - run: make app
-      - run: lipo -archs "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"
+      - name: Check the program
+        run: |
+          program="build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"
+          lipo "$program" -verify_arch arm64 x86_64
+          # A release is built at home, so the app mustn't contain the name of the user.
+          if grep -q "$HOME" "$program"; then echo "The program contains $HOME"; exit 1; fi
       - name: Package the app
         run: ditto -c -k --keepParent "build/DerivedData/Build/Products/Release/IELTS Expert.app" build/IELTS-Expert.zip
       - uses: actions/upload-artifact@v7
         with:
           name: IELTS-Expert-app
           path: build/IELTS-Expert.zip
-      - run: make test-pack
+      - run: make test-core

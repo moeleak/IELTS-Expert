@@ -1,3 +1,4 @@
+import IELTSCore
 import SwiftUI
 
 /// The appearance of the exam screens, chosen in Settings. It only affects answering; reviews always use the native appearance.
@@ -10,6 +11,9 @@ nonisolated enum ExamAppearance: String, CaseIterable, Identifiable {
     static let key = "ExamAppearance"
 
     var id: Self { self }
+
+    /// The library decides what works before a listening test has started, which depends on the appearance.
+    var core: IELTSCore.ExamAppearance { self == .computer ? .computer : .native }
 
     var label: String {
         switch self {

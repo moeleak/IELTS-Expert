@@ -74,7 +74,7 @@
 | | 普通版 | 离线版 |
 |---|---|---|
 | 文件 | `IELTS-Expert-<版本>.dmg` | `IELTS-Expert-Offline-<版本>.dmg` 和 `….002.dmgpart` |
-| 大小 | 约 4 MB | 约 2.8 GB |
+| 大小 | 约 12 MB | 约 2.8 GB |
 | 题库 | 打开哪套题就下载哪套，也可以一次全部下载；也能打开本机的题库文件 | 已内置，不联网也能用 |
 
 1. 下载安装包。离线版要下载**两个**文件，放在同一个文件夹，不要改名。
@@ -97,7 +97,7 @@
 | | 普通版 | 离线版 |
 |---|---|---|
 | 文件 | `IELTS-Expert-<版本>-Setup.exe` | 同一个 `Setup.exe`，再加 `….ieltspack.001` 和 `….ieltspack.002` |
-| 大小 | 约 100 MB | 约 3.4 GB |
+| 大小 | 约 110 MB | 约 3.4 GB |
 | 题库 | 打开哪套题就下载哪套，也可以一次全部下载；也能打开本机的题库文件 | 已内置，不联网也能用 |
 
 1. 下载安装程序。离线版要下载**三个**文件，放在同一个文件夹，不要改名。
@@ -129,7 +129,7 @@
 
 ## 开发
 
-macOS 版用 Swift 6 和 SwiftUI 编写，没有第三方依赖。Windows 版用 C# 和 WinUI 3 编写，与 macOS 版共用题库格式、翻译和测试数据。题库使用自定义的单文件格式 [`.ieltspack`](Pack/FORMAT.md)，解析器和打包工具可以在 Linux 和 macOS 上运行。
+题库解析、判分、做题流程、做题记录、下载和更新都在 [`Core/`](Core) 里，用 Rust 编写，两个平台共用。界面各用系统原生的框架：macOS 版是 Swift 6 和 SwiftUI，Windows 版是 C# 和 WinUI 3。题库使用自定义的单文件格式 [`.ieltspack`](Core/FORMAT.md)，打包工具可以在 Linux 和 macOS 上运行。
 
 构建、测试和发布的方法见[开发文档](docs/DEVELOPMENT.md)，提交代码前请先看 [AGENTS.md](AGENTS.md)。
 

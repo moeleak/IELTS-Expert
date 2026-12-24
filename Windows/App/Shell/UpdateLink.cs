@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Localization;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -17,7 +17,7 @@ internal sealed partial class UpdateLink : HyperlinkButton
             Visibility = Controls.Visible(update is not null);
             if (update is null) return;
             Content = L.T("Download IELTS Expert %@", update.Version);
-            NavigateUri = update.Installer;
+            NavigateUri = new Uri(update.Installer);
         });
     }
 }

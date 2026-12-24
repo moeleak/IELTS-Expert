@@ -1,7 +1,6 @@
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Model;
+using IELTSExpert.Core;
 
 namespace IELTSExpert.UITests;
 
@@ -13,15 +12,15 @@ public class IntensiveTests
     private static readonly string Pack = Environment.GetEnvironmentVariable("PACK_PATH") ?? throw new InvalidOperationException("Set PACK_PATH to the sample pack");
     private static IReadOnlyList<TranscriptSentence> sentences = [];
 
-    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert-").FullName;
+    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert 记录-").FullName;
 
     public TestContext TestContext { get; set; } = null!;
 
     [ClassInitialize]
     public static async Task ReadPack(TestContext context)
     {
-        using var reader = await PackReader.OpenAsync(Pack, context.CancellationToken);
-        sentences = [.. (await reader.TranscriptAsync(Unit, context.CancellationToken)).Sentences];
+        using var content = await CoreMethods.OpenContent(Pack);
+        sentences = [.. (await content.Transcript(Unit)).Sentences];
     }
 
     [TestCleanup]
@@ -127,7 +126,7 @@ public class IntensiveTests
         var words = sentences[1].Words;
         Keyboard.Type(string.Join(' ', words.Skip(1).Select(word => word.Text.ToLowerInvariant())) + " again");
         Keyboard.Type(VirtualKeyShort.ENTER);
-        app.WaitForText("dictation-result", text => text.Contains($"{words.Count - 1} / {words.Count}", StringComparison.Ordinal));
+        app.WaitForText("dictation-result", text => text.Contains($"{words.Length - 1} / {words.Length}", StringComparison.Ordinal));
         Assert.IsFalse(app.Has("dictation-field"));
         app.Screenshot("result");
 

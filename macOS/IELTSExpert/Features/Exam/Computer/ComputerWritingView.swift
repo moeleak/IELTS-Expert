@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// The exam-style screen for writing.
@@ -10,8 +10,8 @@ struct ComputerWritingView: View {
     var body: some View {
         ComputerShell(
             isSubmitting: $isSubmitting,
-            notesPanel: NotesPanel(sources: run.tasks.map { .init(unitID: $0.id, part: $0.task) }, packID: run.packID),
-            summary: run.tasks.indices.map { "Part \(run.tasks[$0].task): \(WordCounter.count(run.texts[$0])) words." }.joined(separator: " "),
+            notes: run.notes,
+            summary: run.tasks.indices.map { "Part \(run.tasks[$0].task): \(run.wordCounts[$0]) words." }.joined(separator: " "),
             previous: run.index > 0 ? { run.index -= 1 } : nil,
             next: run.index + 1 < run.tasks.count ? { run.index += 1 } : nil,
             onExit: onExit, onSubmit: { run.submit() }
@@ -21,9 +21,9 @@ struct ComputerWritingView: View {
             EmptyView()
         } content: {
             VStack(spacing: 0) {
-                ExamBanner(part: run.task.task, text: AttributedString("You should spend about \(run.task.minutes) minutes on this task. Write at least \(run.task.minimumWords) words.")).padding(16)
+                ExamBanner(part: run.task.task, text: AttributedString("You should spend about \(run.task.minutes()) minutes on this task. Write at least \(run.task.minimumWords()) words.")).padding(16)
                 ExamSplit {
-                    WritingPrompt(task: run.task).annotatable(unitID: run.task.id, packID: run.packID).id(run.index)
+                    WritingPrompt(task: run.task).annotatable(unitID: run.task.id).id(run.index)
                 } trailing: {
                     WritingEditor(text: $run.texts[run.index], wordCount: run.wordCount).id(run.index)
                 }
@@ -92,7 +92,7 @@ private struct WritingNavigation: View {
             HStack(spacing: 0) {
                 ForEach(run.tasks.indices, id: \.self) { index in
                     let isActive = index == run.index && !isSubmitting
-                    let isAttempted = WordCounter.count(run.texts[index]) > 0
+                    let isAttempted = run.wordCounts[index] > 0
                     Button {
                         run.index = index
                         isSubmitting = false

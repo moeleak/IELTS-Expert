@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Settings;
+using IELTSExpert.Core;
 using IELTSExpert.Platform;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;

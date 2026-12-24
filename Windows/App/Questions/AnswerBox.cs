@@ -1,4 +1,5 @@
 using IELTSExpert.Shared;
+using IELTSExpert.Text;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -10,8 +11,11 @@ using Windows.UI.Core;
 namespace IELTSExpert.Questions;
 
 /// <summary>A text field for answers. Windows neither corrects nor suggests anything in it.</summary>
-public sealed partial class AnswerBox : TextBox
+public sealed partial class AnswerBox : TextBox, IGrowingField
 {
+    /// <summary>The padding, the border, the button that deletes the text, and the cursor.</summary>
+    private const double Frame = 60;
+
     private bool isComposing;
 
     public AnswerBox()
@@ -20,7 +24,10 @@ public sealed partial class AnswerBox : TextBox
         IsTextPredictionEnabled = false;
         TextCompositionStarted += (_, _) => isComposing = true;
         TextCompositionEnded += (_, _) => isComposing = false;
+        TextChanged += (_, _) => NeededWidthChanged?.Invoke();
     }
+
+    public event Action? NeededWidthChanged;
 
     /// <summary>Return was pressed, but not to choose a candidate of an input method. A field with several lines needs Ctrl, too.</summary>
     public event Action? Submitted;
@@ -38,6 +45,20 @@ public sealed partial class AnswerBox : TextBox
 
     /// <summary>The width of a blank between the words. It becomes smaller when a table cell has less room, instead of being cut off.</summary>
     public double IdealWidth { get; init; } = double.NaN;
+
+    /// <summary>The width that a long answer needs. Otherwise it would be cut off.</summary>
+    public double NeededWidth => Math.Max(double.IsNaN(IdealWidth) ? 0 : IdealWidth, TextWidth + Frame);
+
+    /// <summary>Of the text alone.</summary>
+    public double TextWidth
+    {
+        get
+        {
+            var text = new TextBlock { Text = Text, FontFamily = FontFamily, FontSize = FontSize };
+            text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return Math.Ceiling(text.DesiredSize.Width);
+        }
+    }
 
     /// <summary>Puts the cursor behind the text.</summary>
     public void TakeCursor() => this.WhenReady(() =>
@@ -70,7 +91,7 @@ public sealed partial class AnswerBox : TextBox
     protected override Size MeasureOverride(Size availableSize)
     {
         if (double.IsNaN(IdealWidth)) return base.MeasureOverride(availableSize);
-        var width = Math.Min(IdealWidth, availableSize.Width);
+        var width = Math.Min(NeededWidth, availableSize.Width);
         return new Size(width, base.MeasureOverride(new Size(width, availableSize.Height)).Height);
     }
 

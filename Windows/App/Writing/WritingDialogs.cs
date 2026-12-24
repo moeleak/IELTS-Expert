@@ -1,7 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Storage;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -15,16 +12,16 @@ internal static class WritingDialogs
     /// <returns>Whether to finish now.</returns>
     public static async Task<bool> ConfirmSubmitAsync(WritingRun run, FrameworkElement owner)
     {
-        var isShort = run.Tasks.Index().Any(item => run.WordCount(item.Index) < item.Item.MinimumWords);
+        var isShort = run.Tasks.Index().Any(item => run.WordCounts[item.Index] < item.Item.MinimumWords());
         var time = new TextBlock { Style = Styles.Find("SecondaryTextStyle"), HorizontalAlignment = HorizontalAlignment.Center };
         AutomationProperties.SetAutomationId(time, "dialog-message");
-        void ShowTime() => time.Text = L.T("Time used: %@", Clock.Text(run.Elapsed));
+        void ShowTime() => time.Text = L.T("Time used: %@", CoreMethods.ClockText(run.Elapsed));
         ShowTime();
         var column = new StackPanel { Spacing = 16, MinWidth = 320, Children = { Dialogs.Ring(run.Progress, run.Progress.ToString("P0", L.Culture)), time } };
         var tasks = new StackPanel { Spacing = 8 };
         foreach (var (index, task) in run.Tasks.Index())
         {
-            var count = new TextBlock { Text = L.T("%lld / %lld words", run.WordCount(index), task.MinimumWords), HorizontalAlignment = HorizontalAlignment.Right };
+            var count = new TextBlock { Text = L.T("%lld / %lld words", run.WordCounts[index], task.MinimumWords()), HorizontalAlignment = HorizontalAlignment.Right };
             tasks.Children.Add(new Grid { Children = { new TextBlock { Text = $"Task {task.Task}" }, count } });
         }
         column.Children.Add(tasks);
@@ -42,7 +39,7 @@ internal static class WritingDialogs
     /// <summary>Shows a finished essay.</summary>
     public static async Task ShowEssayAsync(Essay essay, string title, FrameworkElement owner)
     {
-        var details = new TextBlock { Text = L.T("%@, %lld words, time used: %@", Labels.LongDate(essay.SubmittedAt ?? essay.UpdatedAt), WordCounter.Count(essay.Text), Clock.Text(essay.Elapsed)), Style = Styles.Find("SecondaryTextStyle"), TextWrapping = TextWrapping.Wrap };
+        var details = new TextBlock { Text = L.T("%@, %lld words, time used: %@", Dates.LongDate(essay.SubmittedAt ?? essay.UpdatedAt), CoreMethods.CountWords(essay.Text), CoreMethods.ClockText(essay.Elapsed)), Style = Styles.Find("SecondaryTextStyle"), TextWrapping = TextWrapping.Wrap };
         // The text of an essay can be long, and a read-only field scrolls and can be selected and copied.
         var text = new Questions.AnswerBox { Answer = essay.Text, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = Math.Clamp(owner.XamlRoot.Size.Height - 320, 160, 420) };
         ScrollViewer.SetVerticalScrollBarVisibility(text, ScrollBarVisibility.Auto);

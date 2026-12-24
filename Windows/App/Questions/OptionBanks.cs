@@ -1,6 +1,4 @@
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Exam.Computer;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
@@ -37,15 +35,15 @@ internal static class OptionBanks
         {
             var chip = new TapTarget { HorizontalAlignment = HorizontalAlignment.Left };
             AutomationProperties.SetAutomationId(chip, Id(group, option));
-            AutomationProperties.SetName(chip, option.ExamTitle(group.ShowsOptionLetters()));
+            AutomationProperties.SetName(chip, option.ExamTitle(context.Session.ShowsOptionLetters(group)));
             chip.Activated = () => session.TapOption(option.Label, group);
-            context.Drag.AddSource(chip, () => new OptionPayload(group.Id, option.Label), () => ExamChip(theme, group, matching, option, isPicked: true), chip.Activated);
+            context.Drag.AddSource(chip, () => new OptionPayload(group.Id, option.Label), () => ExamChip(context, group, matching, option, isPicked: true), chip.Activated);
             context.Follow(name =>
             {
                 if (name is null or nameof(ExamSession.Picked))
                 {
                     chip.IsPicked = session.IsPicked(option.Label, group);
-                    chip.Content = ExamChip(theme, group, matching, option, chip.IsPicked.Value);
+                    chip.Content = ExamChip(context, group, matching, option, chip.IsPicked.Value);
                 }
                 if (name is not (null or nameof(ExamSession.Responses))) return;
                 var isUsed = !matching.Reusable && session.ChosenLabels(group).Contains(option.Label);
@@ -60,9 +58,10 @@ internal static class OptionBanks
     }
 
     /// <summary>One option, also under the pointer while it is dragged.</summary>
-    public static Border ExamChip(ExamTheme theme, QuestionGroup group, MatchingContent matching, Option option, bool isPicked)
+    public static Border ExamChip(QuestionContext context, QuestionGroup group, MatchingContent matching, Option option, bool isPicked)
     {
-        var label = theme.Label(option.ExamTitle(group.ShowsOptionLetters()), matching.Headings);
+        var theme = context.Theme!;
+        var label = theme.Label(option.ExamTitle(context.Session.ShowsOptionLetters(group)), matching.Headings);
         label.TextWrapping = TextWrapping.Wrap;
         var line = isPicked ? 2 : 1;
         return new Border

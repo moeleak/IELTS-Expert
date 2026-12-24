@@ -1,6 +1,5 @@
 import AppKit
-import IELTSPackKit
-import SwiftData
+import IELTSCore
 import SwiftUI
 
 /// A writing practice or mock exam. Writing uses the exam or native appearance according to the settings; a finished essay is always native.
@@ -18,13 +17,9 @@ struct WritingScreen: View {
                 NativeWritingView(run: run, onExit: leave)
             }
         }
-        .navigationTitle(run.isMock ? Subject.writing.mockTitle : run.task.title)
-        .task(id: run.isSubmitted) { await run.runClock() }
-        .task(id: run.texts) {
-            do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            run.save()
-        }
-        .onDisappear { run.save() }
+        .navigationTitle(run.isMock ? Subject.writing.mockTitle() : run.task.title)
+        .task { await run.runClock() }
+        .ending(run)
         .sheet(isPresented: $isConfirmingLeave) {
             ConfirmationSheet.leaving(message: String(localized: "A writing mock exam can’t be continued later, so submit it before you leave."), confirmTitle: String(localized: "Submit and Leave")) {
                 run.submit()
@@ -50,7 +45,7 @@ private struct NativeWritingView: View {
 
     var body: some View {
         HSplitView {
-            prompt.annotatable(unitID: run.task.id, packID: run.packID).modifier(SplitPane.leading)
+            prompt.annotatable(unitID: run.task.id).modifier(SplitPane.leading)
             editor.modifier(SplitPane.trailing)
         }
         .font(.system(size: textSize))
@@ -61,32 +56,27 @@ private struct NativeWritingView: View {
     }
 
     private var submitSheet: some View {
-        let short = run.tasks.indices.filter { WordCounter.count(run.texts[$0]) < run.tasks[$0].minimumWords }
+        let short = run.tasks.indices.filter { run.wordCounts[$0] < run.tasks[$0].minimumWords() }
         return ConfirmationSheet(
             title: short.isEmpty ? String(localized: "You’ve reached the word count") : String(localized: "You’re below the word count"),
             message: String(localized: "Time used: \(run.elapsed.clock)"),
-            progress: progress, progressText: progress.formatted(.percent.precision(.fractionLength(0))),
+            progress: run.progress, progressText: run.progress.formatted(.percent.precision(.fractionLength(0))),
             confirmTitle: String(localized: "Done"), cancelTitle: String(localized: "Keep Writing"), onConfirm: { run.submit() }
         ) {
             VStack(spacing: 8) {
                 ForEach(run.tasks.indices, id: \.self) { index in
                     LabeledContent("Task \(run.tasks[index].task)") {
-                        Text("\(WordCounter.count(run.texts[index])) / \(run.tasks[index].minimumWords) words").monospacedDigit()
+                        Text("\(run.wordCounts[index]) / \(run.tasks[index].minimumWords()) words").monospacedDigit()
                     }
                 }
             }
         }
     }
 
-    /// The average completion of the word counts.
-    private var progress: Double {
-        run.tasks.indices.map { min(1, Double(WordCounter.count(run.texts[$0])) / Double(max(1, run.tasks[$0].minimumWords))) }.reduce(0, +) / Double(max(1, run.tasks.count))
-    }
-
     private var prompt: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Spend about \(run.task.minutes) minutes and write at least \(run.task.minimumWords) words").font(.callout).foregroundStyle(.secondary)
+                Text("Spend about \(run.task.minutes()) minutes and write at least \(run.task.minimumWords()) words").font(.callout).foregroundStyle(.secondary)
                 ForEach(Array(run.task.prompt.enumerated()), id: \.offset) { AnnotatedText($0.element, anchor: "prompt/\($0.offset)") }
                 if let image = run.task.image { PackImage(path: image, isZoomable: false).id(image) }
             }
@@ -114,9 +104,9 @@ private struct NativeWritingView: View {
                 .accessibilityIdentifier("essay")
             Divider()
             HStack {
-                Text("\(run.wordCount) / \(run.task.minimumWords) words")
+                Text("\(run.wordCount) / \(run.task.minimumWords()) words")
                     .monospacedDigit()
-                    .foregroundStyle(run.wordCount >= run.task.minimumWords ? .green : .secondary)
+                    .foregroundStyle(run.wordCount >= run.task.minimumWords() ? .green : .secondary)
                     .accessibilityIdentifier("word-count")
                 Spacer()
                 if run.isSubmitted {
@@ -152,26 +142,24 @@ private struct NativeWritingView: View {
         ToolbarGap()
         if !run.isSubmitted {
             ToolbarItem(placement: .primaryAction) {
-                SubmitButton(title: String(localized: "Done"), progress: progress) { isConfirmingSubmit = true }.disabled(run.texts.allSatisfy(\.isEmpty))
+                SubmitButton(title: String(localized: "Done"), progress: run.progress) { isConfirmingSubmit = true }.disabled(!run.canSubmit)
             }
         }
     }
 }
 
 private struct EssayHistory: View {
-    @Query private var essays: [Essay]
+    @Environment(RecordStore.self) private var store
     @State private var opened: Essay?
-
-    init(unitID: String) {
-        _essays = Query(filter: #Predicate { $0.unitID == unitID && $0.submittedAt != nil }, sort: \.updatedAt, order: .reverse)
-    }
+    let unitID: String
 
     var body: some View {
+        let essays = store.essays.filter { $0.unitId == unitID && $0.isSubmitted() }
         List(essays) { essay in
             Button { opened = essay } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text((essay.submittedAt ?? essay.updatedAt).formatted(date: .abbreviated, time: .shortened))
-                    Text("\(WordCounter.count(essay.text)) words, time used: \(essay.elapsed.clock)").font(.caption).foregroundStyle(.secondary)
+                    Text("\(countWords(text: essay.text)) words, time used: \(essay.elapsed.clock)").font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
@@ -193,7 +181,7 @@ struct EssaySheet: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline)
-                Text("\((essay.submittedAt ?? essay.updatedAt).formatted(date: .long, time: .shortened)), \(WordCounter.count(essay.text)) words, time used: \(essay.elapsed.clock)")
+                Text("\((essay.submittedAt ?? essay.updatedAt).formatted(date: .long, time: .shortened)), \(countWords(text: essay.text)) words, time used: \(essay.elapsed.clock)")
                     .font(.callout).foregroundStyle(.secondary)
             }
             .padding(16)

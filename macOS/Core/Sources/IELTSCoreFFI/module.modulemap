@@ -1,0 +1,4 @@
+module IELTSCoreFFI {
+    header "Library.h"
+    export *
+}

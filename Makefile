@@ -4,6 +4,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 SWIFT ?= $(or $(shell command -v swift),$(lastword $(wildcard $(HOME)/.local/share/swift-*/usr/bin/swift)))
+CARGO ?= cargo
 PACK_VERSION ?= $(shell date +%Y.%m.%d)
 
 config = $(shell sed -n 's/^$(1) *= *//p' Shared/Config.xcconfig)
@@ -27,13 +28,15 @@ APP ?= $(BUILT_APP)
 WINDOWS_RELEASE := build/release-windows
 SETUP := IELTS-Expert-$(VERSION)-Setup.exe
 
-.PHONY: help pack sample test test-pack test-windows-core build-tests test-app test-ui app offline standard release release-files release-windows release-files-windows version require-mac require-pack
+.PHONY: help pack sample test test-core test-windows-core core core-release test-mac-core build-tests test-app test-ui app offline standard release release-files release-windows release-files-windows version require-mac require-pack
 
 help:
 	@echo "make pack      build the question pack and latest.json from data/ (PACK_VERSION=$(PACK_VERSION))"
 	@echo "make sample    build a small sample pack with original content, for development and tests without data/"
-	@echo "make test      run all tests; test-pack, test-app and test-ui run them separately"
-	@echo "make test-windows-core  test the core library of the Windows app (needs .NET 10)"
+	@echo "make test      run all tests; test-core, test-mac-core, test-app and test-ui run them separately"
+	@echo "make core      build the core library for the Mac app; needed once before the project is opened in Xcode, and after each change in Core/"
+	@echo "make test-mac-core  test the classes between the core library and the Mac app (Linux or Mac)"
+	@echo "make test-windows-core  test the classes between the core library and the Windows app (needs .NET 10)"
 	@echo "make offline   build the offline DMG (needs a Mac and an existing question pack)"
 	@echo "make standard  build the DMG without a pack, which opens a file or the online pack (needs a Mac)"
 	@echo "make release-files  build the offline DMG and split it for GitHub into build/release (needs a Mac)"
@@ -41,28 +44,40 @@ help:
 	@echo "make release-files-windows  get the Windows installer from GitHub Actions and split the pack for it (needs Linux)"
 	@echo "make release-windows  do the same and add these files to the draft that make release created"
 
+# Cargo finds its settings only from inside this folder. On a Mac the tool shares its crates with the library inside the app.
+PACK_TOOL = cd Core && $(CARGO) run --quiet $(if $(filter Darwin,$(shell uname)),--profile app) --package ieltspack --
+
 pack:
-	"$(SWIFT)" build --package-path Pack -c release --product ieltspack
-	Pack/.build/release/ieltspack build data -o build --version $(PACK_VERSION)
-	Pack/.build/release/ieltspack verify "build/IELTS-Expert-$(PACK_VERSION).ieltspack"
+	$(PACK_TOOL) build "$(abspath data)" -o "$(abspath build)" --version $(PACK_VERSION)
+	$(PACK_TOOL) verify "$(abspath build)/IELTS-Expert-$(PACK_VERSION).ieltspack"
 
 sample:
 	@mkdir -p $(dir $(SAMPLE))
-	"$(SWIFT)" run --package-path Pack ieltspack sample "$(abspath $(SAMPLE))"
+	$(PACK_TOOL) sample "$(abspath $(SAMPLE))"
 
-test: test-pack $(if $(filter Darwin,$(shell uname)),test-app test-ui)
+test: test-core test-mac-core $(if $(filter Darwin,$(shell uname)),test-app test-ui)
 
-test-pack:
-	"$(SWIFT)" test --package-path Pack
+test-core:
+	cd Core && $(CARGO) test --workspace
 
-# The folder matters: global.json there chooses the SDK and the test runner.
+# The folder matters: global.json there chooses the SDK and the test runner. The build of the bridge also calls Cargo.
 test-windows-core:
-	cd Windows && dotnet test --project Core.Tests
+	cd Windows && dotnet test --project Bridge.Tests
 
-build-tests: require-mac
+# The library in Rust for the Mac app and its Swift side: for this Mac only, or for Apple silicon and Intel. Both do nothing when nothing has changed; the app gets the one that was built last.
+core:
+	CARGO="$(CARGO)" macOS/Core/build.sh debug
+
+core-release:
+	CARGO="$(CARGO)" macOS/Core/build.sh release
+
+test-mac-core: core sample
+	"$(SWIFT)" test --package-path macOS/Core --scratch-path build/core/swift
+
+build-tests: require-mac core
 	$(XCODEBUILD) -destination 'platform=macOS' build-for-testing
 
-test-app: require-mac
+test-app: require-mac $(if $(PREBUILT_TESTS),,core)
 	rm -rf build/UnitTests.xcresult
 	$(RUN_TESTS) -only-testing:IELTSExpertTests -resultBundlePath build/UnitTests.xcresult
 
@@ -71,7 +86,7 @@ test-app: require-mac
 # A test that takes longer than five minutes hangs. Xcode then records what every process was doing and goes on with the next test.
 TEST_PACK ?= $(SAMPLE)
 UI_TESTS ?=
-test-ui: require-mac $(if $(PREBUILT_TESTS),,$(if $(filter $(SAMPLE),$(TEST_PACK)),sample))
+test-ui: require-mac $(if $(PREBUILT_TESTS),,core $(if $(filter $(SAMPLE),$(TEST_PACK)),sample))
 	rm -rf build/UITests.xcresult
 	TEST_RUNNER_PACK_PATH="$(abspath $(TEST_PACK))" $(RUN_TESTS) $(if $(UI_TESTS),$(UI_TESTS:%=-only-testing:IELTSExpertUITests/PracticeFlowTests/%),-only-testing:IELTSExpertUITests) -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -resultBundlePath build/UITests.xcresult
 
@@ -81,6 +96,9 @@ require-mac:
 require-pack:
 	@[[ -f "$(PACK)" ]] || { echo "No question pack in build/. Run make pack first, or copy the pack and latest.json from another machine"; exit 1; }
 
+ifeq ($(APP),$(BUILT_APP))
+app: core-release
+endif
 app: require-mac
 ifeq ($(APP),$(BUILT_APP))
 	$(XCODEBUILD) -configuration Release ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build

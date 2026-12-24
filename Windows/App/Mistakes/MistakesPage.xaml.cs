@@ -1,10 +1,5 @@
 using System.Collections.ObjectModel;
-using IELTSExpert.Core.Library;
-using IELTSExpert.Core.Localization;
-using IELTSExpert.Core.Model;
-using IELTSExpert.Core.Navigation;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Storage;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using IELTSExpert.Shell;
 using Microsoft.UI.Xaml;
@@ -32,9 +27,9 @@ public sealed partial class MistakesPage : UserControl, IMainPage
         this.navigator = navigator;
         this.context = context;
         InitializeComponent();
-        Heading.Text = SidebarSection.Mistakes.Label;
-        AutomationProperties.SetName(List, SidebarSection.Mistakes.Label);
-        foreach (var (title, id) in new[] { (L.T("All"), "all"), (Subject.Listening.Label, "listening"), (Subject.Reading.Label, "reading") })
+        Heading.Text = SidebarSection.Mistakes.Label();
+        AutomationProperties.SetName(List, SidebarSection.Mistakes.Label());
+        foreach (var (title, id) in new[] { (L.T("All"), "all"), (Subject.Listening.Label(), "listening"), (Subject.Reading.Label(), "reading") })
         {
             var item = new SelectorBarItem { Text = title };
             AutomationProperties.SetAutomationId(item, $"mistakes-{id}");
@@ -48,7 +43,7 @@ public sealed partial class MistakesPage : UserControl, IMainPage
     public void Refresh()
     {
         var subject = Subjects.Items.IndexOf(Subjects.SelectedItem) switch { 1 => Subject.Listening, 2 => Subject.Reading, _ => (Subject?)null };
-        var groups = MistakeGroup.Read(context.Content, context.Store, subject, Mastered.IsChecked == true);
+        var groups = context.MistakeGroups(subject, Mastered.IsChecked == true);
         List<MistakeSection> rows = [.. groups.Select(group => new MistakeSection(group.Unit, group.Mistakes, () => navigator.Open(new Activity.Practice(group.Unit.Id))))];
         var selected = (List.SelectedItem as Mistake)?.Id;
         // Few changes are made one by one, so that the list keeps its place.
@@ -72,7 +67,7 @@ public sealed partial class MistakesPage : UserControl, IMainPage
         if (args.InRecycleQueue || args.Item is not Mistake mistake) return;
         ((MistakeRowView)args.ItemContainer.ContentTemplateRoot).Show(mistake, () => Open(mistake));
         AutomationProperties.SetName(args.ItemContainer, MistakeRowView.Describe(mistake));
-        AutomationProperties.SetAutomationId(args.ItemContainer, $"mistake-{mistake.UnitID}-{mistake.Number}");
+        AutomationProperties.SetAutomationId(args.ItemContainer, $"mistake-{mistake.UnitId}-{mistake.Number}");
         args.Handled = true;
     }
 
@@ -88,9 +83,9 @@ public sealed partial class MistakesPage : UserControl, IMainPage
         Items =
         {
             Controls.MenuItem(L.T("Explanations"), () => Open(mistake), "menu-open"),
-            Controls.MenuItem(mistake.IsMastered ? L.T("Mark as Not Mastered") : L.T("Mark as Mastered"), () => context.Store.SetMastered(mistake.Id, !mistake.IsMastered), "menu-mastered"),
+            Controls.MenuItem(mistake.IsMastered() ? L.T("Mark as Not Mastered") : L.T("Mark as Mastered"), () => context.Store.SetMastered(mistake.Id, !mistake.IsMastered()), "menu-mastered"),
         },
     };
 
-    private void Open(Mistake mistake) => navigator.Open(new Activity.Mistake(mistake.UnitID, mistake.Number, mistake.LastResponse));
+    private void Open(Mistake mistake) => navigator.Open(new Activity.Mistake(mistake.UnitId, mistake.Number, mistake.LastResponse));
 }

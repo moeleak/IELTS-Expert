@@ -1,4 +1,4 @@
-using IELTSExpert.Core.Practice;
+using IELTSExpert.Core;
 using IELTSExpert.Shared;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -38,7 +38,7 @@ internal sealed partial class TaskNavigation : UserControl
             row.Children.Add(button);
             updates.Add(() =>
             {
-                var isAttempted = run.WordCount(index) > 0;
+                var isAttempted = run.WordCounts[index] > 0;
                 progress.Text = $"{(isAttempted ? 1 : 0)} of 1";
                 track.Background = theme[color => isAttempted ? color.Answered : color.Track];
                 AutomationProperties.SetItemStatus(button, progress.Text);

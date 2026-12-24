@@ -1,8 +1,5 @@
 using System.ComponentModel;
-using IELTSExpert.Core.Format;
-using IELTSExpert.Core.Practice;
-using IELTSExpert.Core.Settings;
-using IELTSExpert.Core.Text;
+using IELTSExpert.Core;
 using IELTSExpert.Listening;
 using IELTSExpert.Questions;
 using IELTSExpert.Reading;
@@ -17,7 +14,7 @@ namespace IELTSExpert.Exam.Computer;
 internal sealed partial class ComputerExam : ComputerShell
 {
     private readonly ExamRun run;
-    private readonly PackReader reader;
+    private readonly LibraryContent pack;
     private readonly Action leave;
     private QuestionContext? context;
     private ScrollViewer? passage, questions;
@@ -26,11 +23,11 @@ internal sealed partial class ComputerExam : ComputerShell
     /// <summary>Where both panes were before everything was built again.</summary>
     private (double Passage, double Questions) positions;
 
-    public ComputerExam(ExamRun run, PackReader reader, AppSettings settings, Action leave)
-        : base(settings, new ExamNotes([.. run.Session.Units.Select(unit => new NoteList.Source(unit.Id, unit.Part, unit))], run.Store))
+    public ComputerExam(ExamRun run, LibraryContent pack, AppSettings settings, Action leave)
+        : base(settings, run.Notes)
     {
         this.run = run;
-        this.reader = reader;
+        this.pack = pack;
         this.leave = leave;
         Build();
         Session.PropertyChanged += OnSessionChanged;
@@ -110,7 +107,7 @@ internal sealed partial class ComputerExam : ComputerShell
     {
         if (split is not null) fraction = split.Fraction;
         context?.Dispose();
-        context = new QuestionContext(run, reader, Theme, Theme.Points, Notes);
+        context = new QuestionContext(run, pack, Theme, Theme.Points, Notes);
         (passage, split) = (null, null);
         var unit = Session.Unit;
         questions = QuestionsPane.Create(context, showsBanner: unit.Passage is null);
@@ -120,7 +117,7 @@ internal sealed partial class ComputerExam : ComputerShell
         passage.Restore(positions.Passage);
         split = new ExamSplit(Theme, passage, questions, fraction);
         Grid.SetRow(split, 1);
-        return new Grid { RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Children = { new ExamBanner(Theme, unit.Part, unit.Instructions) { Margin = new Thickness(16) }, split } };
+        return new Grid { RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Children = { new ExamBanner(Theme, unit.Part, TextContent.From(unit.Instructions)) { Margin = new Thickness(16) }, split } };
     }
 
     protected override FrameworkElement CreateNavigation() => new PartNavigation(Theme, Session, IsSubmitting, index =>
