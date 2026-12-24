@@ -392,6 +392,40 @@
         }
       }
     },
+    "the server can’t be found, so there may be no internet connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the server can’t be found, so there may be no internet connection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到服务器，可能没有连接互联网"
+          }
+        }
+      }
+    },
+    "the server can’t be reached" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the server can’t be reached"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接服务器"
+          }
+        }
+      }
+    },
     "the server didn’t answer in time" : {
       "extractionState" : "manual",
       "localizations" : {
