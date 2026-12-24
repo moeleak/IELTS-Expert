@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::io::{self, ErrorKind};
 use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -214,8 +215,29 @@ fn parse_content_range(value: &str) -> Option<(u64, u64, Option<u64>)> {
 fn network_error(error: reqwest::Error) -> PackError {
     // The outer errors only say that the request failed.
     let mut cause: &dyn Error = &error;
+    let mut is_lookup = false;
     while let Some(source) = cause.source() {
         cause = source;
+        // The library that looks up the address has no type for this that others can use.
+        is_lookup |= cause.to_string() == "dns error";
     }
-    PackError::Network(system_message(cause))
+    if is_lookup {
+        return PackError::Network(
+            "the server can’t be found, so there may be no internet connection".into(),
+        );
+    }
+    // Some systems say this in English only, whatever the language of the app is.
+    match cause.downcast_ref().map(io::Error::kind) {
+        Some(
+            ErrorKind::ConnectionRefused
+            | ErrorKind::HostUnreachable
+            | ErrorKind::NetworkUnreachable
+            | ErrorKind::NetworkDown
+            | ErrorKind::TimedOut,
+        ) => PackError::Network("the server can’t be reached".into()),
+        Some(
+            ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::UnexpectedEof,
+        ) => PackError::Network("the connection was interrupted".into()),
+        _ => PackError::Network(system_message(cause)),
+    }
 }

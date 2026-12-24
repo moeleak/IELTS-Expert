@@ -1,12 +1,11 @@
 use std::fs;
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use reqwest::{StatusCode, Url};
 
 use crate::PackError;
-use crate::error::system_message;
 use crate::ffi::{call, lock};
 use crate::source::http::{HttpFetcher, HttpFetching, check_part, may_follow};
 use crate::source::proxy::ProxyResolver;
@@ -99,12 +98,26 @@ async fn a_server_that_is_not_there_is_a_network_error() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let server = listener.local_addr().unwrap();
     drop(listener);
-    let address = format!("http://{server}/");
-    let result = Bucket::fetcher().fetch(&address, 100).await;
-    // It has the reason of the system and not only that the request failed.
-    let reason = TcpStream::connect(server).unwrap_err();
-    let error = PackError::Network(system_message(&reason));
-    assert_eq!(result, Err(error));
+    for (address, reason) in [
+        (format!("http://{server}/"), "the server can’t be reached"),
+        (
+            "http://missing.invalid/".into(),
+            "the server can’t be found, so there may be no internet connection",
+        ),
+    ] {
+        let result = Bucket::fetcher().fetch(&address, 100).await;
+        assert_eq!(result, Err(PackError::Network(reason.into())));
+    }
+}
+
+#[tokio::test]
+async fn a_connection_that_ends_early_is_a_network_error() {
+    let bucket = Bucket::new();
+    fs::write(bucket.file("a"), media(1, 5000)).unwrap();
+    let address = format!("{}/a", bucket.server.address());
+    bucket.server.fail(Fault::Truncate);
+    let interrupted = PackError::Network("the connection was interrupted".into());
+    assert_eq!(fetch(&bucket.fetcher, &address).await, Err(interrupted));
 }
 
 struct Recorder {
