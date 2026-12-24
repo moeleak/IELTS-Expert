@@ -41,7 +41,7 @@ struct HistoryView: View {
         } message: { _ in
             Text("This can’t be undone. Your mistakes are not affected.")
         }
-        // Without a button in it, the title bar would be lower than that of the other sections.
+        // Without a button in it, the title bar would be lower than that of the other sections, and their buttons would appear late when they are opened from here.
         .navigationSubtitle("\(rows.count) records")
         .toolbar {
             ToolbarItem {

@@ -1621,6 +1621,16 @@
         }
       }
     },
+    "Listening, Reading and Writing" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听力、阅读和写作"
+          }
+        }
+      }
+    },
     "Loop Sentence" : {
       "localizations" : {
         "zh-Hans" : {

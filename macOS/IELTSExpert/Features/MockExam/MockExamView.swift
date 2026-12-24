@@ -18,7 +18,8 @@ struct MockExamView: View {
             .frame(maxWidth: .infinity)
         }
         .onAppear { for subject in Subject.allCases where papers[subject] == nil { papers[subject] = practice.drawPaper(subject) } }
-        // Without a button in it, the title bar would be lower than that of the other sections.
+        // Without a button in it, the title bar would be lower than that of the other sections, and their buttons would appear late when they are opened from here.
+        .navigationSubtitle("Listening, Reading and Writing")
         .toolbar {
             ToolbarItem {
                 Button("Shuffle All", systemImage: "shuffle") { for subject in Subject.allCases { papers[subject] = practice.drawPaper(subject) } }
