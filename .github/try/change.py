@@ -40,6 +40,7 @@ for name in sys.argv[1:]:
         ])
         sub('macOS/Core/Sources/IELTSCore/Relay.swift', [('            target?.sync()\n', '            note("relay \\(String(describing: target))")\n            target?.sync()\n')])
         sub('macOS/Core/Sources/IELTSCore/ExamRun.swift', [('            group.change { core.tick() }\n', '            note("tick")\n            group.change { core.tick() }\n            note("ticked")\n')])
+    elif name == 'views':
         for f, name in [('Features/Exam/ExamScreen.swift', 'struct ExamScreen: View'), ('Features/Exam/ExamScreen.swift', 'private struct NativeExamView: View'), ('App/ActivityView.swift', 'struct ActivityView: View'),
                         ('App/RootView.swift', 'struct RootView: View'), ('Features/Review/TranscriptPane.swift', 'struct TranscriptPane: View'), ('Features/Review/ExplanationPanel.swift', 'struct ExplanationPanel: View')]:
             f = 'macOS/IELTSExpert/' + f

@@ -8,52 +8,50 @@ permissions:
 
 jobs:
   compare:
-    name: Compare on one machine, ${{ matrix.name }}
-    runs-on: macos-26-intel
-    timeout-minutes: 60
+    name: Compare on one machine, ${{ matrix.runner }} ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: a, load: 12 }
-          - { name: b, load: 12 }
-          - { name: c, load: 12 }
-          - { name: d, load: 12 }
-          - { name: e, load: 12 }
+          - { runner: macos-26, name: a, versions: main port before tracker }
+          - { runner: macos-26, name: b, versions: main port before tracker }
+          - { runner: macos-26, name: c, versions: main-logged port-logged }
+          - { runner: xcode-27, name: d, versions: main port before tracker }
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          fetch-depth: 0
           path: try
-      - uses: actions/checkout@v7
-        with:
-          ref: 45e18eb98df14195dcef092abf76ede3ad4bc7fe
-          path: port
-      - uses: actions/checkout@v7
-        with:
-          ref: 45e18eb98df14195dcef092abf76ede3ad4bc7fe
-          path: tracker
       - run: |
           sysctl -n machdep.cpu.brand_string hw.ncpu
-          for version in port tracker; do
+          for version in ${{ matrix.versions }}; do
+            case $version in
+              main) ref=origin/main change= ;;
+              main-logged) ref=origin/main change="probe views" ;;
+              port) ref=45e18eb98 change= ;;
+              port-logged) ref=45e18eb98 change="probe log views" ;;
+              before) ref=7eb975e94 change= ;;
+              tracker) ref=45e18eb98 change=tracker ;;
+            esac
+            git -C try worktree add --detach "$PWD/$version" $ref
             cd $version
             sed -i '' 's/^        capture("evidence-.*$/&; if evidence != "" { return }/' macOS/IELTSExpertUITests/PracticeFlowTests.swift
-            python3 ../try/.github/try/change.py $([ $version = port ] || echo $version)
+            python3 ../try/.github/try/change.py $change
             make build-tests sample
             cd ..
           done
       - run: |
-          while sleep 2; do pgrep -fl "IELTS Expert.app/Contents/MacOS/IELTS Expert"; done > apps.txt 2>&1 &
-          for ((i = 0; i < ${{ matrix.load }}; i++)); do yes > /dev/null & done
-          for round in 1 2 3 4 5; do
-            for version in port tracker; do
+          for round in 1 2 3; do
+            for version in ${{ matrix.versions }}; do
               cd $version
               make test-ui PREBUILT_TESTS=1 UI_TESTS=testListeningFromAnswerToReview RUN_TESTS="xcodebuild test-without-building -xctestrun $(ls build/DerivedData/Build/Products/*.xctestrun) -destination platform=macOS -test-iterations 5" || true
-              xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path ../result/$version-$round/flows
+              xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path ../result/$version-$round/flows || true
               cd ..
             done
           done
-          cp apps.txt result
+          log show --last 60m --info --debug --style compact --predicate 'subsystem == "probe" OR category == "Changed Body Properties"' > result/probe.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
