@@ -72,6 +72,23 @@ import Testing
         output.close()
     }
 
+    /// For example because there is no sound output any more. Nobody is told about it.
+    @Test func aSoundThatMacOSStopsKeepsItsPosition() async throws {
+        let received = Received()
+        let output = try #require(try await makeOutput(recording(5), received) as? SystemAudioOutput)
+        output.setPosition(seconds: 2)
+        output.play()
+        output.player?.pause()
+        #expect(abs(output.position() - 2) < 0.5)
+        output.pause()
+        #expect(abs(output.position() - 2) < 0.5)
+        // The user tries it again.
+        output.play()
+        #expect(abs(output.position() - 2) < 0.5)
+        #expect(received.reports.isEmpty)
+        output.close()
+    }
+
     @Test func otherDataIsNoRecording() async throws {
         await #expect(throws: AudioError.self) { _ = try await makeOutput(Data("Not a sound".utf8), Received()) }
     }

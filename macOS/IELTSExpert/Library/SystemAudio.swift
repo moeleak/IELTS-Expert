@@ -22,7 +22,7 @@ nonisolated final class SystemAudioOutput: NSObject, AudioOutput, AVAudioPlayerD
 
     private let lock = NSLock()
     /// Nil after a failure, until the next attempt.
-    private var player: AVAudioPlayer?
+    private(set) var player: AVAudioPlayer?
     /// Where the next attempt goes on.
     private var failedPosition: TimeInterval = 0
     private var speed: Float = 1
