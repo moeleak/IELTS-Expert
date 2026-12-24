@@ -3,16 +3,16 @@
 ## 目录
 
 ```
-macOS/    macOS App（Swift、SwiftUI）
-Windows/  Windows App（C#、WinUI 3）
+Core/     两个 App 共用的核心库和打包工具（Rust），.ieltspack 格式见 Core/FORMAT.md
+macOS/    macOS App 的界面（Swift、SwiftUI）
+Windows/  Windows App 的界面（C#、WinUI 3）
 Shared/   两个平台共用的版本号、地址、翻译、图标原图和下载说明
-Pack/     .ieltspack 格式、Swift 核心库和打包工具（见 Pack/FORMAT.md）
 docs/     文档和 README 的截图
 data/     原始题库，只读，不进仓库
 build/    所有产物，可随时删除
 ```
 
-只有一个平台用到的文件放在那个平台的目录里，两个平台都用的放在 `Shared/`。
+题库、判分、练习、记录、下载和更新的规则都写在 `Core/` 里，App 只负责界面。只有一个平台用到的文件放在那个平台的目录里，两个平台都用的文字、图标和设置放在 `Shared/`。
 
 `Shared/Icon.svg` 是图标的原图，编译时不会用到。修改后要重新生成 `macOS/IELTSExpert/Resources/Assets.xcassets` 里的 PNG 和 `Windows/App/Assets/AppIcon.ico`。
 
@@ -30,61 +30,82 @@ build/    所有产物，可随时删除
 
 | 命令 | 作用 | 需要 |
 |---|---|---|
-| `make pack` | 由 `data/` 生成题库包和 `latest.json` | Swift 6，Linux 或 Mac |
-| `make sample` | 生成自编内容的小样例包，没有 `data/` 时用于开发和测试 | Swift 6，Linux 或 Mac |
-| `make test-windows-core` | 测试 Windows 版的核心库 | .NET 10，任何系统 |
-| `make test` | 运行测试；在 Mac 上包含 App 单元测试和界面测试 | Mac 部分需要 Xcode 26 或更新版本和已登录的桌面 |
-| `make offline` | 生成离线版 DMG | Mac、Xcode、`build/` 中的题库包 |
-| `make standard` | 生成普通版 DMG | Mac、Xcode |
+| `make pack` | 由 `data/` 生成题库包和 `latest.json` | Rust，Linux 或 Mac |
+| `make sample` | 生成自编内容的小样例包，没有 `data/` 时用于开发和测试 | Rust，Linux 或 Mac |
+| `make core` | 编译 Mac 版用的核心库，并生成调用它的 Swift 代码 | Rust，Linux 或 Mac |
+| `make test-core` | 测试核心库和打包工具 | Rust，Linux 或 Mac |
+| `make test-mac-core` | 测试核心库和 Mac 界面之间的 Swift 类 | Rust、Swift 6，Linux 或 Mac |
+| `make test-windows-core` | 测试核心库和 Windows 界面之间的 C# 类 | Rust、.NET 10、Python，任何系统 |
+| `make test` | 运行 `test-core` 和 `test-mac-core`；在 Mac 上还有 App 单元测试和界面测试 | 同上；Mac 部分需要 Xcode 26 或更新版本和已登录的桌面 |
+| `make offline` | 生成离线版 DMG | Mac、Xcode、Rust、`build/` 中的题库包 |
+| `make standard` | 生成普通版 DMG | Mac、Xcode、Rust |
 | `make release-files` | 生成离线版 DMG，并分成 GitHub 能接受的大小，放在 `build/release/` | 同 `make offline` |
 | `make release` | 同上，并创建 GitHub Release 草稿 | 另需登录 `gh` |
 | `make release-files-windows` | 从 GitHub Actions 下载 Windows 安装程序，并分割题库包，放在 `build/release-windows/` | Linux、已登录的 `gh`、`build/` 中的题库包 |
 | `make release-windows` | 同上，并加到 `make release` 创建的草稿里 | 同上 |
 
+Rust 用 [rustup](https://rustup.rs) 安装，版本写在 `Core/rust-toolchain.toml` 里，会自动下载。Linux 上还需要 C 编译器。
+
 存储桶地址和 GitHub 仓库名在 `Shared/Config.xcconfig` 中设置，两者都会写入 App，不要在其中放任何密钥。
 
-没有 Xcode 的 Mac 也能打包：从 GitHub Actions 下载 `IELTS-Expert-app` 并解压，再运行 `make offline APP="<路径>/IELTS Expert.app"`。
+没有 Xcode 和 Rust 的 Mac 也能打包：从 GitHub Actions 下载 `IELTS-Expert-app` 并解压，再运行 `make offline APP="<路径>/IELTS Expert.app"`。
 
 ### Nix 开发环境
 
 装了 Nix（启用 flakes）的机器可以运行 `nix develop` 进入开发环境；用 direnv 的话，运行一次 `direnv allow`，之后进入目录时自动启用。
 
-Nix 提供 make、Python、gh 和 .NET 10，版本由 `flake.lock` 固定。Apple 的许可不允许由 Nix 提供 Xcode，所以 Mac 上要先从 App Store 安装 Xcode 并打开一次；环境会自动找到它，不需要运行 `xcode-select`。Linux 上还需要自行安装 Swift 6。
+Nix 提供 make、Python、gh、.NET 10 和 Rust，版本由 `flake.lock` 固定；Mac 上提供的是 rustup，Rust 的版本仍由 `Core/rust-toolchain.toml` 决定。Apple 的许可不允许由 Nix 提供 Xcode，所以 Mac 上要先从 App Store 安装 Xcode 并打开一次；环境会自动找到它，不需要运行 `xcode-select`。Linux 上还需要自行安装 C 编译器；只有 `make test-mac-core` 需要 Swift 6。
+
+### 核心库
+
+```
+Core/
+  ielts-core/  核心库：题库格式、判分、练习、记录、下载和更新
+  ieltspack/   打包工具
+  bindgen/     生成调用核心库的 Swift 和 C# 代码
+```
+
+- 接口用 [UniFFI](https://mozilla.github.io/uniffi-rs/) 导出。生成的 Swift 和 C# 代码是编译产物，不进仓库；两种语言里的名称在 `Core/ielts-core/uniffi.toml` 中调整。
+- 核心库用带锁的对象保存状态，任何线程都可以调用。两个 App 各有一层很薄的类：调用之后读取新状态，只把变了的属性通知界面。规则不要写在这一层。
+- 判分、估分、字数、听写等规则的期望值在 `Core/ielts-core/tests/vectors/`，那里还有 1.0.0 留下的记录和下载，用来保证旧文件仍能使用。
+- 用真实题库包测试：在 `Core/` 中运行 `PACK_PATH=<题库包的完整路径> cargo test -p ielts-core --test real_pack -- --ignored`。
+- 提交前在 `Core/` 中运行 `cargo fmt --all` 和 `cargo clippy --workspace --all-targets -- -D warnings`，GitHub Actions 也会检查。
 
 ### macOS 版
 
 ```
 macOS/
-  IELTSExpert.xcodeproj/  Xcode 项目，直接引用 Pack/ 和 Shared/
-  IELTSExpert/            界面、做题流程和做题记录
+  IELTSExpert.xcodeproj/  Xcode 项目，引用 macOS/Core/ 和 Shared/
+  Core/                   核心库和界面之间的 Swift 类，以及它们的测试
+  IELTSExpert/            界面，以及声音、代理等只有 Mac 需要的部分
   IELTSExpertTests/       单元测试
   IELTSExpertUITests/     界面测试
   DMG/                    随 DMG 附上的打开说明
 ```
 
-题库解析、判分、下载和更新的规则在 `Pack/Sources/IELTSPackKit/`。
+- 用 Xcode 打开项目之前，先运行一次 `make core`；改动 `Core/` 之后也要再运行。`make` 的其他命令会自动编译核心库。在 Xcode 里编译 Release 版之前，要先运行 `make core-release`，它同时支持 Apple 芯片和 Intel。
+- 做题记录保存在 `Records.sqlite`。早先的版本用 SwiftData 保存在 `Records.store`，App 首次启动时会导入一次，原文件不会改动。`macOS/IELTSExpert/Storage/EarlierRecords.swift` 里的模型描述的是旧文件，不要修改。
 
 ### Windows 版
 
 ```
 Windows/
-  Core/        题库、判分、下载、更新、记录和练习规则，不含界面
-  Core.Tests/  核心库的测试，在 Linux、macOS 和 Windows 上都能运行
-  App/         WinUI 3 界面
-  UITests/     界面测试
-  Installer/   安装程序和它的测试
+  Bridge/        核心库和界面之间的 C# 类，编译时会一起编译核心库
+  Bridge.Tests/  它们的测试，在 Linux、macOS 和 Windows 上都能运行
+  App/           WinUI 3 界面
+  UITests/       界面测试
+  Installer/     安装程序和它的测试
 ```
 
-- `Core` 的文件名和结构与 Swift 代码一致，改动一边时请同步另一边。判分、估分、字数、听写等规则的期望值在 `Pack/Tests/Vectors/`，由 Swift 代码生成，两边的测试读同一份文件。
-- 翻译和 Mac 版共用 `Shared/Strings/` 中的文件；Windows 独有的文字放在 `Windows/Core/Resources/Windows.xcstrings`。
-- 界面只能在 Windows 上编译和运行：`dotnet build Windows/App -p:Platform=x64`（或 `ARM64`）。没有 Windows 电脑时，推送后从 GitHub Actions 下载 `IELTS-Expert-Preview-x64` 或 `IELTS-Expert-Preview-arm64`，解压后运行 `IELTSExpert.exe`。
+- 翻译和 Mac 版共用 `Shared/Strings/` 中的文件；Windows 独有的文字放在 `Windows/Bridge/Resources/Windows.xcstrings`。
+- 界面只能在 Windows 上编译和运行：`dotnet build Windows/App -p:Platform=x64`（或 `ARM64`）。除了 .NET 10，还需要 Rust 和 Visual Studio 的 C++ 生成工具；编译 ARM64 版时，还要安装其中的 Clang。没有 Windows 电脑时，推送后从 GitHub Actions 下载 `IELTS-Expert-Preview-x64` 或 `IELTS-Expert-Preview-arm64`，解压后运行 `IELTSExpert.exe`。
 - 预览版的数据放在单独的 `%LOCALAPPDATA%\IELTSExpert-Preview`，并接受测试用的启动参数，例如 `-PackPath sample.ieltspack -Language en`。正式版不接受这些参数。
 
 ### 测试
 
 界面测试（`make test-ui`）会控制鼠标和键盘，运行时不要使用这台 Mac。开发版和正式版的标识与数据目录不同，测试不会影响已安装的 App、做题记录和设置。Windows 的界面测试在 GitHub Actions 上运行，截图可以在那里下载。
 
-每次推送到 `main`，GitHub Actions 都会编译并测试 macOS 版；`Windows/`、`Pack/` 或 `Shared/` 有改动时，也会编译并测试 Windows 版。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。
+每次推送到 `main`，GitHub Actions 都会编译并测试 macOS 版；`Windows/`、`Core/` 或 `Shared/` 有改动时，也会编译并测试 Windows 版。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。
 
 ## 发布
 
