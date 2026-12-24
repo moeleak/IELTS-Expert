@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,6 +21,47 @@ env:
   XCODEBUILD_FLAGS: COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_LIMIT_SIZE=2G
 
 jobs:
+  linux:
+    name: Core library (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # The crates that the library uses. Its own code is always built, because every file looks new after a checkout.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - run: make sample
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sample-pack
+          path: build/sample
+      - run: cd Core && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
+      - run: make test-core
+
+  # Swift runs on Linux too, where there are always enough machines. The container has its own key, because its system is another one.
+  swift:
+    name: Swift classes for the Mac app (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update -q && apt-get install -yq build-essential curl make
+      - run: |
+          curl --proto =https -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-swift-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - run: make test-mac-core
+
   build-tests:
     name: Build and unit tests (macOS, Intel)
     runs-on: macos-26-intel
@@ -49,55 +89,91 @@ jobs:
           name: tests
           path: build/tests.tar.gz
       # In the same job, because GitHub often has too few macOS runners for one more.
-      - run: make test-app PREBUILT_TESTS=1 2>&1 | tee test-app.log; grep MEASURED test-app.log || true
+      - run: make test-app PREBUILT_TESTS=1
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: UnitTests
           path: build/UnitTests.xcresult
           if-no-files-found: ignore
-      - name: A change in Rust alone reaches the app
-        if: always()
-        run: |
-          grep -rl "GitHub returned an unexpected response" build/DerivedData/Build/Products/Debug/"IELTS Expert.app"/Contents/MacOS
-          sed -i '' 's/"GitHub returned an unexpected response."/"GitHub returned a RELINKED response."/' Core/ielts-core/src/update/update_model.rs
-          grep -c RELINKED Core/ielts-core/src/update/update_model.rs
-          make build-tests | tail -5
-          grep -rl RELINKED build/DerivedData/Build/Products/Debug/"IELTS Expert.app"/Contents/MacOS
 
-  width:
-    name: Width ${{ matrix.version }}
+  ui:
+    name: UI tests, ${{ matrix.name }} (macOS, Intel)
+    needs: [linux, build-tests]
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        version: [before, after]
+        include:
+          - name: flows
+            tests: testReadingFromAnswerToReview testListeningFromAnswerToReview testSpacePlaysTheRecordingInAReview testQuestionPackIsChosenOnFirstLaunch testListFollowsTheSidebar testSidebarButtonStaysUsable
+          - name: questions
+            tests: testEveryQuestionKindCanBeAnswered testNativeMatchingDrag testMockExamKeepsRunningAndCanBeLeft testCurrentQuestionFollowsTheCursor
+          - name: sections
+            tests: testEverySectionOpensInBothAppearancesAndLanguages testTrainingModules testAppearanceCanBeChosenInSettings testLanguageCanBeChosenInSettings testOptionTextCanBeClickedAndSelected
+          - name: exam-style
+            tests: testComputerStyleAnswersEveryQuestionKind testComputerMatchingDrag testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          fetch-depth: 0
+          name: tests
+          path: build
+      - uses: actions/download-artifact@v8
+        with:
+          name: sample-pack
+          path: build/sample
+      - run: tar -xzf build/tests.tar.gz -C build
+      # An app that keeps the processor busy can't answer the tests, so record what it is doing at that moment.
+      - name: Run the tests
+        run: |
+          mkdir -p build/stacks
+          while sleep 10; do
+            for pid in $(pgrep -x "IELTS Expert"); do
+              busy=$(ps -o %cpu= -p "$pid" | cut -d. -f1) || continue
+              if (( busy > 60 )); then sample "$pid" 2 10 -mayDie -file "build/stacks/$(date +%H%M%S).txt" || true; fi
+            done
+          done > /dev/null 2>&1 &
+          make test-ui PREBUILT_TESTS=1 UI_TESTS="${{ matrix.tests }}"
+      - name: Export screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots || mkdir -p build/screenshots
+          cp -R build/stacks build/screenshots/
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.name }}
+          path: build/screenshots
+
+  # Builds the tests itself, because those of the other machines are for Intel.
+  full-screen:
+    name: UI tests, full screen (macOS 27)
+    needs: linux
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/cache@v6
         with:
           path: |
             build/cargo
             ~/.cargo/registry
           key: cargo-debug-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
-      - if: matrix.version == 'before'
-        run: git checkout 58bbc37 -- macOS/IELTSExpert/Features/Exam/ExamScreen.swift
-      - run: |
-          sed -i '' 's/^        capture("evidence-.*$/&; if evidence != "" { return }/' macOS/IELTSExpertUITests/PracticeFlowTests.swift
-          make build-tests sample
-          for load in 0 12; do
-            for ((i = 0; i < load; i++)); do yes > /dev/null & done
-            make test-ui PREBUILT_TESTS=1 UI_TESTS=testListeningFromAnswerToReview RUN_TESTS="xcodebuild test-without-building -xctestrun $(ls build/DerivedData/Build/Products/*.xctestrun) -destination platform=macOS -test-iterations 10" || true
-            xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path result/$load
-          done
+      - uses: actions/download-artifact@v8
+        with:
+          name: sample-pack
+          path: build/sample-from-linux
+      - run: make test-ui TEST_PACK=build/sample-from-linux/sample.ieltspack UI_TESTS="testListFollowsTheSidebar testSidebarButtonStaysUsable testSidebarButtonWorksInFullScreen"
+      - name: Export screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots || mkdir -p build/screenshots
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: width-${{ matrix.version }}
-          path: result
+          name: screenshots-full-screen
+          path: build/screenshots
 
   release-build:
     name: Release build (Apple silicon and Intel)
@@ -125,58 +201,10 @@ jobs:
           lipo "$program" -verify_arch arm64 x86_64
           # A release is built at home, so the app mustn't contain the name of the user.
           if grep -q "$HOME" "$program"; then echo "The program contains $HOME"; exit 1; fi
-      - name: The oldest macOS of every object
-        if: always()
-        run: |
-          otool -arch all -l build/core/universal/libielts_core.a | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN" | grep -E "minos|version|platform" | sort | uniq -c
-          otool -l "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert" | grep -E "minos|nsyms|strsize"
-          codesign --verify --deep --strict "build/DerivedData/Build/Products/Release/IELTS Expert.app"
       - name: Package the app
-        if: always()
         run: ditto -c -k --keepParent "build/DerivedData/Build/Products/Release/IELTS Expert.app" build/IELTS-Expert.zip
       - uses: actions/upload-artifact@v7
-        if: always()
         with:
           name: IELTS-Expert-app
           path: build/IELTS-Expert.zip
-      - run: make sample
-      - name: Package it with a question pack
-        if: always()
-        run: |
-          cp build/sample/sample.ieltspack build/Sample.ieltspack
-          echo '{"file": "Sample.ieltspack"}' > build/latest.json
-          make release-files
-          mkdir -p dmg && hdiutil attach -nobrowse -mountpoint dmg build/release/IELTS-Expert-Offline-*.dmg
-          codesign --verify --deep --strict --verbose=2 "dmg/IELTS Expert.app"
-          cp -R "dmg/IELTS Expert.app" new.app
-          hdiutil detach dmg
-      - name: Go from the old version to the new one, back, and forward again
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir old && gh run download 51399988293 --name IELTS-Expert-app --dir old && ditto -x -k old/IELTS-Expert.zip old
-          support="$HOME/Library/Application Support/IELTSExpert"
-          mkdir -p "$support" && cp macOS/IELTSExpertTests/Records-1.0.0.store "$support/Records.store"
-          defaults write com.ieltsexpert.IELTSExpert AutomaticUpdateChecks -bool NO
-          run() {
-            open "$1"; sleep 15
-            pgrep -fl "$1/Contents/MacOS" || echo "NOT RUNNING"
-            screencapture -x "build/$2.png" || true
-            osascript -e 'tell application id "com.ieltsexpert.IELTSExpert" to quit' || true
-            for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$1/Contents/MacOS" > /dev/null || break; sleep 1; done
-            pkill -f "$1/Contents/MacOS" && echo "HAD TO KILL" || true
-            ls -la "$support"
-          }
-          show() { sqlite3 "$support/Records.sqlite" "SELECT 'essay', text FROM essays; SELECT 'attempt', title, submitted_at FROM attempts; SELECT 'word', item_id, attempts FROM spelling; SELECT * FROM imports"; }
-          run new.app new-1; show
-          run "old/IELTS Expert.app" old
-          sqlite3 "$support/Records.store" "UPDATE ZESSAY SET ZTEXT = 'Longer', ZUPDATEDAT = strftime('%s', 'now') - 978307200; SELECT ZTEXT, ZUPDATEDAT FROM ZESSAY"
-          run new.app new-2; show
-          run new.app new-3; show
-          ls ~/Library/Logs/DiagnosticReports | grep -i ielts || echo "no crash"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: pictures
-          path: build/*.png
+      - run: make test-core

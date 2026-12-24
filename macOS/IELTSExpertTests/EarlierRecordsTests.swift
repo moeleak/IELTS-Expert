@@ -215,33 +215,6 @@ import Testing
         database.close()
     }
 
-    @Test func measureManyRecords() throws {
-        let day = day
-        let responses = Dictionary(uniqueKeysWithValues: (1...40).map { ($0, "answer \($0)") })
-        try save(.init(
-            attempts: (0..<3000).map {
-                .init(
-                    id: UUID(), packId: "pack", subject: .reading, isMock: false, title: "Passage \($0)", unitIds: ["r\($0)"], startedAt: day, updatedAt: day, submittedAt: day, elapsed: 5,
-                    responses: responses, flagged: [1, 2], correct: 1, total: 40)
-            },
-            mistakes: (0..<10000).map { .init(packId: "pack", unitId: "r\($0)", number: 1, subject: .reading, wrongCount: 1, lastWrongAt: day, masteredAt: nil, lastResponse: "x") },
-            annotations: (0..<10000).map { .init(packId: "pack", unitId: "r\($0)", anchor: "a", paragraph: -1, range: TextSpan(start: 0, length: 3), note: "note", quote: "abc", createdAt: day) },
-            essays: (0..<500).map {
-                .init(id: UUID(), packId: "pack", unitId: "w\($0)", text: String(repeating: "Some words ", count: 150), startedAt: day, updatedAt: day, submittedAt: day, elapsed: 1200, isMock: true)
-            },
-            spelling: (0..<5000).map { .init(packId: "pack", unitId: "s1", itemId: "s\($0)", attempts: 3, mistakes: 2, isMastered: true, updatedAt: day) }))
-        let database = try openDatabase()
-        let start = ContinuousClock.now
-        let records = try EarlierRecords.read(store)
-        print("MEASURED read", ContinuousClock.now - start)
-        #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
-        print("MEASURED all", ContinuousClock.now - start, records.attempts.count)
-        let list = RecordStore(database: database, packID: "pack")
-        #expect(list.attempts.count == 3000 && list.mistakes.count == 10000)
-        print("MEASURED lists", ContinuousClock.now - start)
-        database.close()
-    }
-
     @Test func aNewUserHasNothingToTakeOver() throws {
         let database = try openDatabase()
         #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
