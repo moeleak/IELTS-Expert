@@ -7,6 +7,7 @@ struct ComputerExamView: View {
     let run: ExamRun
     /// Listening doesn't start the clock or the audio until Play is clicked.
     let isWaiting: Bool
+    let onStart: () -> Void
     let onExit: () -> Void
 
     private var session: ExamSession { run.session }
@@ -30,7 +31,7 @@ struct ComputerExamView: View {
             PartNavigation(session: session, isSubmitting: $isSubmitting)
         }
         .disabled(isWaiting)
-        .overlay { if isWaiting { ListeningStart(run: run, onExit: onExit) } }
+        .overlay { if isWaiting { ListeningStart(run: run, onStart: onStart, onExit: onExit) } }
     }
 
     @ViewBuilder
@@ -66,6 +67,7 @@ private struct ExamStatus: View {
 /// The notice shown before a listening test starts.
 private struct ListeningStart: View {
     let run: ExamRun
+    let onStart: () -> Void
     let onExit: () -> Void
 
     var body: some View {
@@ -75,7 +77,7 @@ private struct ListeningStart: View {
                 .multilineTextAlignment(.center)
             Text("To continue, click Play.")
             if let error = run.audio?.error { Text(verbatim: "Can’t play the audio: \(error)").multilineTextAlignment(.center).accessibilityIdentifier("audio-failure") }
-            Button { run.play() } label: {
+            Button(action: onStart) {
                 Label { Text(verbatim: "Play") } icon: { Image(systemName: "play.circle.fill") }.padding(.horizontal, 22).frame(height: 46).background(.black, in: .rect(cornerRadius: 3)).contentShape(.rect)
             }
             .buttonStyle(.plain)
