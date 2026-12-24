@@ -98,13 +98,16 @@ async fn a_server_that_is_not_there_is_a_network_error() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let server = listener.local_addr().unwrap();
     drop(listener);
+    // Too long for a name, so nobody has to be asked for it.
+    let nobody = "a".repeat(64);
     for (address, reason) in [
-        (format!("http://{server}/"), "the server can’t be reached"),
+        (server.to_string(), "the server can’t be reached"),
         (
-            "http://missing.invalid/".into(),
+            nobody,
             "the server can’t be found, so there may be no internet connection",
         ),
     ] {
+        let address = format!("http://{address}/");
         let result = Bucket::fetcher().fetch(&address, 100).await;
         assert_eq!(result, Err(PackError::Network(reason.into())));
     }
