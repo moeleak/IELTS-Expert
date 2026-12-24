@@ -69,7 +69,7 @@ jobs:
             Start-Sleep $seconds
             $app.Refresh(); $app.TotalProcessorTime.TotalMilliseconds - $before
           }
-          $results = foreach ($round in 0..6) {
+          $results = foreach ($round in 0..3) {
             foreach ($version in 'old', 'new') {
               $support = Join-Path $env:RUNNER_TEMP "support-$version-$round"
               $watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -97,11 +97,11 @@ jobs:
               $open = $watch.ElapsedMilliseconds
               Start-Sleep 3
               if ($play.Current.Name -eq 'Pause') { Click (Find $element 'play-pause') 1; Start-Sleep 1 }
-              $paused = Used $app 5
+              $parts = foreach ($part in 1..5) { Used $app 10 }; $paused = $parts[4]
               Click (Find $element 'play-pause') 1; Start-Sleep 1
               $playing = Used $app 5
               $name = (Find $element 'play-pause').Current.Name
-              [pscustomobject]@{ round = $round; version = $version; window = $window; list = $list; used = $used; idle = $idle; workingSet = $workingSet; private = $private; threads = $threads; mock = $mock; open = $open; paused = $paused; playing = $playing; state = $name; after = [int] ($app.PrivateMemorySize64 / 1MB) }
+              [pscustomobject]@{ round = $round; version = $version; window = $window; list = $list; used = $used; idle = $idle; workingSet = $workingSet; private = $private; threads = $threads; mock = $mock; open = $open; paused = $paused; playing = $playing; parts = ($parts | ForEach-Object { [int] $_ }) -join '/'; state = $name; after = [int] ($app.PrivateMemorySize64 / 1MB) }
               Stop-Process $app; $app.WaitForExit()
             }
           }
