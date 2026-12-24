@@ -178,6 +178,9 @@ public sealed class AppDriver : IDisposable
     /// <summary>The name of an element. A text that is still empty has none.</summary>
     public string Text(string id) => Find(id).Properties.Name.ValueOrDefault ?? "";
 
+    /// <summary>Doesn't wait for the element. Null when it isn't there.</summary>
+    public string? TextNow(string id) => Locate(factory => factory.ByAutomationId(id))?.Properties.Name.ValueOrDefault;
+
     public void WaitForText(string id, string text) => WaitForText(id, current => current == text, $"“{text}”");
 
     private T Wait<T>(Func<T?> find, string message) where T : class => Wait(find, () => message);

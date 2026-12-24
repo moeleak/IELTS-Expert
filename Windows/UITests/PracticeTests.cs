@@ -253,14 +253,14 @@ public class PracticeTests
         app.Click("sidebar-listening");
         app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());
         app.Find("questions");
-        // Without speakers the player fails as soon as it has loaded the sound.
-        Thread.Sleep(1000);
+        // Without speakers the player fails as soon as it has loaded the sound, and the buttons for playing go away.
+        SpinWait.SpinUntil(() => app.Has("retry-audio"), TimeSpan.FromSeconds(3));
         app.Click(appearance == Computer ? "start-audio" : app.Has("retry-audio") ? "retry-audio" : "play-pause");
-        var failure = "";
-        app.WaitUntil(() => (failure = app.Has("audio-failure") ? app.Text("audio-failure") : "").Length > 0 || app.Has("audio-time") && app.Text("audio-time") is not ("0:00" or ""));
+        string? failure = null;
+        app.WaitUntil(() => (failure = app.TextNow("audio-failure")) is { Length: > 0 } || app.TextNow("audio-time") is not (null or "" or "0:00"));
         app.Screenshot("sound");
         TestContext.WriteLine($"Failure: “{failure}”");
-        Assert.IsTrue(failure is "" or "Can’t play the audio: no speakers or headphones were found", failure);
+        Assert.IsTrue(failure is null or "" or "Can’t play the audio: no speakers or headphones were found", failure);
     }
 
     [TestMethod]
