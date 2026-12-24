@@ -19,6 +19,7 @@ jobs:
           - { name: b, load: 12 }
           - { name: c, load: 12 }
           - { name: d, load: 12 }
+          - { name: e, load: 12 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,21 +32,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: 45e18eb98df14195dcef092abf76ede3ad4bc7fe
-          path: noclock
+          path: tracker
       - run: |
           sysctl -n machdep.cpu.brand_string hw.ncpu
-          for version in port noclock; do
+          for version in port tracker; do
             cd $version
             sed -i '' 's/^        capture("evidence-.*$/&; if evidence != "" { return }/' macOS/IELTSExpertUITests/PracticeFlowTests.swift
-            python3 ../try/.github/try/change.py probe log $([ $version = port ] || echo $version)
+            python3 ../try/.github/try/change.py $([ $version = port ] || echo $version)
             make build-tests sample
             cd ..
           done
       - run: |
           while sleep 2; do pgrep -fl "IELTS Expert.app/Contents/MacOS/IELTS Expert"; done > apps.txt 2>&1 &
           for ((i = 0; i < ${{ matrix.load }}; i++)); do yes > /dev/null & done
-          for round in 1 2 3 4; do
-            for version in port noclock; do
+          for round in 1 2 3 4 5; do
+            for version in port tracker; do
               cd $version
               make test-ui PREBUILT_TESTS=1 UI_TESTS=testListeningFromAnswerToReview RUN_TESTS="xcodebuild test-without-building -xctestrun $(ls build/DerivedData/Build/Products/*.xctestrun) -destination platform=macOS -test-iterations 5" || true
               xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path ../result/$version-$round/flows
@@ -53,7 +54,6 @@ jobs:
             done
           done
           cp apps.txt result
-          log show --last 50m --info --debug --style compact --predicate 'subsystem == "probe" OR category == "Changed Body Properties"' > result/probe.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
