@@ -248,7 +248,7 @@ public sealed partial class AnnotatedText : UserControl
         {
             // The popover goes below the selected text, also when it was selected from its end.
             var isUpwards = start.Y - end.Y > look.Line.Height / 2;
-            if (Annotations is not null) ShowActions(selection, isUpwards ? start : end);
+            if (Annotations is not null) AfterClick(() => ShowActions(selection, isUpwards ? start : end));
         }
         else if (Clicked is not null)
         {
@@ -256,9 +256,12 @@ public sealed partial class AnnotatedText : UserControl
         }
         else if (MarkAt(end) is { } mark)
         {
-            ShowActions(mark, end);
+            AfterClick(() => ShowActions(mark, end));
         }
     }
+
+    /// <summary>At the end of a click, WinUI gives the focus to this text. A note that is already open by then sometimes closes again before anyone sees it.</summary>
+    private void AfterClick(Action show) => DispatcherQueue.TryEnqueue(() => { if (IsLoaded) show(); });
 
     /// <summary>The control has the cursor for text everywhere, also in the empty space after a line.</summary>
     private void ShowCursor(object sender, PointerRoutedEventArgs args)
