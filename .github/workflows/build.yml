@@ -39,6 +39,28 @@ jobs:
         with:
           name: sample-pack
           path: build/sample
+      - run: cd Core && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
+      - run: make test-core
+
+  # Swift runs on Linux too, where there are always enough machines. The container has its own key, because its system is another one.
+  swift:
+    name: Swift classes for the Mac app (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update -q && apt-get install -yq build-essential curl make
+      - run: |
+          curl --proto =https -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-swift-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - run: make test-mac-core
 
   build-tests:
     name: Build and unit tests (macOS, Intel)
@@ -67,6 +89,7 @@ jobs:
           name: tests
           path: build/tests.tar.gz
       # In the same job, because GitHub often has too few macOS runners for one more.
+      - run: make test-app PREBUILT_TESTS=1
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -83,8 +106,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: flows
+            tests: testReadingFromAnswerToReview testListeningFromAnswerToReview testSpacePlaysTheRecordingInAReview testQuestionPackIsChosenOnFirstLaunch testListFollowsTheSidebar testSidebarButtonStaysUsable
+          - name: questions
+            tests: testEveryQuestionKindCanBeAnswered testNativeMatchingDrag testMockExamKeepsRunningAndCanBeLeft testCurrentQuestionFollowsTheCursor
+          - name: sections
+            tests: testEverySectionOpensInBothAppearancesAndLanguages testTrainingModules testAppearanceCanBeChosenInSettings testLanguageCanBeChosenInSettings testOptionTextCanBeClickedAndSelected
           - name: exam-style
-            tests: testComputerStyleMockAndWriting
+            tests: testComputerStyleAnswersEveryQuestionKind testComputerMatchingDrag testComputerStyleReadingUntilSubmission testComputerStyleMockAndWriting testAnnotationPopoverStaysNextToTheSelection testNewNotesTakeTheFocus testOptionsCoverTheExam
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -117,3 +146,60 @@ jobs:
         with:
           name: screenshots-${{ matrix.name }}
           path: build/screenshots
+
+  # Builds the tests itself, because those of the other machines are for Intel.
+  full-screen:
+    name: UI tests, full screen (macOS 27)
+    needs: linux
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-debug-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: sample-pack
+          path: build/sample-from-linux
+      - run: make test-ui TEST_PACK=build/sample-from-linux/sample.ieltspack UI_TESTS="testListFollowsTheSidebar testSidebarButtonStaysUsable testSidebarButtonWorksInFullScreen"
+      - name: Export screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/screenshots || mkdir -p build/screenshots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-full-screen
+          path: build/screenshots
+
+  release-build:
+    name: Release build (Apple silicon and Intel)
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - id: xcode
+        run: xcodebuild -version | awk 'END { print "build=" $NF }' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: build/DerivedData/CompilationCache.noindex
+          key: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Core/**') }}
+          restore-keys: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+      - run: make app
+      - run: lipo "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert" -verify_arch arm64 x86_64
+      - name: Package the app
+        run: ditto -c -k --keepParent "build/DerivedData/Build/Products/Release/IELTS Expert.app" build/IELTS-Expert.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IELTS-Expert-app
+          path: build/IELTS-Expert.zip
+      - run: make test-core

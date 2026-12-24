@@ -504,14 +504,6 @@ final class PracticeFlowTests: XCTestCase {
         XCTAssert(element("mock-audio").waitForExistence(timeout: 10))
         XCTAssertFalse(element("play-pause").exists, "a mock exam has no playback controls")
         capture("exam-mock-listening")
-        for second in 1...4 {
-            Thread.sleep(forTimeInterval: 1)
-            capture("hover-after-\(second)")
-        }
-        element("mock-audio").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
-        capture("hover-elsewhere")
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 527 / 820)).hover()
-        capture("hover-moved-back")
         element("exam-options").click()
         element("close-activity").click()
         XCTAssert(element("confirm-submit").waitForExistence(timeout: 5))
