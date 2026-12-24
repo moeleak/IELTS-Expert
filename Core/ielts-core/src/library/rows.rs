@@ -170,11 +170,16 @@ impl LibraryRows {
 
     /// The places of the rows to show, in their order.
     pub fn arranged(&self, filter: &LibraryFilter, order: LibraryOrder) -> Vec<Num> {
+        self.arranged_by_all(filter, &[order])
+    }
+
+    /// The same for a table that keeps the headers that were clicked before: rows that are equal in the first column are sorted by the second one, and so on.
+    pub fn arranged_by_all(&self, filter: &LibraryFilter, orders: &[LibraryOrder]) -> Vec<Num> {
         let query = folded(filter.query.trim());
         let mut places: Vec<_> = (0..self.rows.len())
             .filter(|place| self.includes(*place, filter, &query))
             .collect();
-        places.sort_unstable_by(|a, b| self.compare(*a, *b, order));
+        places.sort_unstable_by(|a, b| self.compare(*a, *b, orders));
         places.into_iter().map(|place| place as Num).collect()
     }
 
@@ -263,27 +268,31 @@ impl LibraryRows {
             && details.titles.iter().any(|title| title.contains(query))
     }
 
-    fn compare(&self, a: usize, b: usize, order: LibraryOrder) -> Ordering {
+    fn compare(&self, a: usize, b: usize, orders: &[LibraryOrder]) -> Ordering {
         let (first, second) = (&self.rows[a], &self.rows[b]);
         let (a, b) = (&self.details[a], &self.details[b]);
-        let by_title = a.title_rank.cmp(&b.title_rank);
         // Rows without data come before all others.
         let accuracy = |row: &LibraryRow| row.accuracy.unwrap_or(-1.0);
-        let by_column = match order.column {
-            LibraryColumn::Title => by_title,
+        let by_column = |column| match column {
+            LibraryColumn::Title => a.title_rank.cmp(&b.title_rank),
             LibraryColumn::Part => first.part.cmp(&second.part),
             LibraryColumn::Kind => a.kinds_rank.cmp(&b.kinds_rank),
             LibraryColumn::Accuracy => accuracy(first).total_cmp(&accuracy(second)),
             LibraryColumn::Status => first.status.cmp(&second.status),
         };
-        let by_column = if order.is_descending {
-            by_column.reverse()
-        } else {
-            by_column
-        };
-        by_column
-            .then_with(|| first.part.cmp(&second.part))
-            .then(by_title)
+        let mut by_orders = orders.iter().map(|order| {
+            let result = by_column(order.column);
+            if order.is_descending {
+                result.reverse()
+            } else {
+                result
+            }
+        });
+        by_orders
+            .find(|result| result.is_ne())
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| by_column(LibraryColumn::Part))
+            .then_with(|| by_column(LibraryColumn::Title))
             .then_with(|| first.id.cmp(&second.id))
     }
 }
@@ -554,6 +563,41 @@ mod tests {
             "test 9, Test 10, Bus, Zoo, Ärger",
             "rows without data come first"
         );
+    }
+
+    #[test]
+    fn headers_that_were_clicked_before_still_count() {
+        let with = |title, part, status, accuracy| Item {
+            row: LibraryRow {
+                status,
+                accuracy,
+                ..item(title, part).row
+            },
+            ..Item::default()
+        };
+        let rows = rows(vec![
+            with("a", 1, RowStatus::Done, Some(50.0)),
+            with("b", 2, RowStatus::Done, Some(90.0)),
+            with("c", 2, RowStatus::New, None),
+            with("d", 2, RowStatus::Done, Some(50.0)),
+        ]);
+        let order = |column, is_descending| LibraryOrder {
+            column,
+            is_descending,
+        };
+        let sorted = |orders: &[LibraryOrder]| {
+            let places = rows.arranged_by_all(&LibraryFilter::default(), orders);
+            let titles = places.into_iter().map(|place| &rows.rows[place as usize]);
+            titles.map(|row| row.title.as_str()).collect::<String>()
+        };
+        let status = order(LibraryColumn::Status, true);
+        let accuracy = order(LibraryColumn::Accuracy, false);
+        assert_eq!(sorted(&[status]), "abdc");
+        assert_eq!(sorted(&[status, accuracy]), "adbc");
+        let part = order(LibraryColumn::Part, true);
+        assert_eq!(sorted(&[status, accuracy, part]), "dabc");
+        assert_eq!(sorted(&[accuracy, part]), "cdab");
+        assert_eq!(sorted(&[]), "abcd", "the usual order");
     }
 
     #[test]
