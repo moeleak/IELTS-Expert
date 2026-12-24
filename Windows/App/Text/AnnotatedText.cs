@@ -38,7 +38,7 @@ public sealed partial class AnnotatedText : UserControl
     /// <summary>The text of a note that is being written. The control doesn't draw its selection while the note has the focus.</summary>
     private TextSpan? pending;
     private Point? pressed;
-    private TextSpan selectionBefore;
+    private TextSpan selectionBefore = new(0, 0);
     private IClosable? popover;
     private InputCursor? cursor;
 
@@ -137,7 +137,7 @@ public sealed partial class AnnotatedText : UserControl
     public double LineHeight => look.Line.Height;
 
     /// <summary>The current selection in stored offsets.</summary>
-    public TextSpan Selection => block.SelectionStart is { } start && block.SelectionEnd is { } end ? Map.StoredSpan(start.Offset, end.Offset) : default;
+    public TextSpan Selection => block.SelectionStart is { } start && block.SelectionEnd is { } end ? Map.StoredSpan(start.Offset, end.Offset) : new TextSpan(0, 0);
 
     /// <summary>The offsets of the elements exist only once the control has all of its text.</summary>
     private TextMap Map => map ??= new TextMap(Source, [.. elements.Select(element => element is Run
