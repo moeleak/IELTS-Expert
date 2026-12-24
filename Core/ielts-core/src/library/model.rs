@@ -594,8 +594,8 @@ impl LibraryModel {
             return Ok(false);
         };
         let request = self.change_if(|state| {
-            // Updates are only offered for the online pack.
-            if state.is_installing || state.is_closed || !state.uses_online_pack {
+            // Updates are only offered for the online pack that is open. While it is opening, a failed update would leave nothing open.
+            if state.is_installing || state.is_closed || state.online_pack_version().is_none() {
                 return None;
             }
             state.is_installing = true;

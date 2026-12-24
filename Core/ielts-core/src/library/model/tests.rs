@@ -414,6 +414,27 @@ async fn a_failed_update_keeps_the_version_in_use() {
     assert_readable(&online.model).await;
 }
 
+/// It would take the place of the request that opens the pack, and nothing would be open after a failure.
+#[tokio::test]
+async fn an_update_needs_a_version_in_use() {
+    let online = Online::new();
+    online.model().open_online_pack().await;
+    let release = online.publish("2").await;
+    fs::remove_file(online.bucket.file("pack-2.ieltspack")).unwrap();
+    online.bucket.publish_practice("1");
+    online.connection.hold();
+    let clearing = tokio::spawn(online.model().clear_downloads());
+    until("the request", || online.connection.arrived() > 0).await;
+    let installing = tokio::spawn(online.model().install(release));
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    online.connection.release();
+    assert_eq!(installing.await.unwrap(), Ok(false));
+    clearing.await.unwrap();
+    let version = online.model.state().online_pack_version;
+    assert_eq!(version.as_deref(), Some("1"));
+    assert_readable(&online.model).await;
+}
+
 #[tokio::test]
 async fn a_file_opened_during_a_slow_connection_stays() {
     for is_working in [true, false] {
