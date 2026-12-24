@@ -12,6 +12,9 @@ namespace IELTSExpert.Questions;
 /// <param name="line">The width of the border of the cells. Neighbouring cells share it.</param>
 internal sealed partial class SpanTable(int columns, int rows, double minimumWidth, double line) : Panel
 {
+    /// <summary>At 125% or 150%, borders and texts are rounded to whole points of the screen, and that must not take the room of the last letter.</summary>
+    private const double Rounding = 2;
+
     private readonly List<CellPlacement> places = [];
     private double[] widths = [];
     private double[] heights = [];
@@ -30,7 +33,7 @@ internal sealed partial class SpanTable(int columns, int rows, double minimumWid
         {
             if (place.ColumnSpan > 1) continue;
             cell.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            ideal[place.Column] = Math.Max(ideal[place.Column], Math.Ceiling(cell.DesiredSize.Width) - line);
+            ideal[place.Column] = Math.Max(ideal[place.Column], Math.Ceiling(cell.DesiredSize.Width) + Rounding - line);
         }
         widths = CoreMethods.DistributeWidths(ideal, availableSize.Width - line);
         var cells = new List<CellHeight>();

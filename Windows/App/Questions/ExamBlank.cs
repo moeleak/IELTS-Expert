@@ -48,6 +48,8 @@ public sealed partial class ExamBlank : UserControl
         look.PutInLine(this, Math.Max(Math.Round(24 * theme.Scale), Math.Ceiling(look.Line.Height + 4)));
         Content = new Grid { Children = { Input, this.number } };
         Input.TextChanged += (_, _) => ShowNumber();
+        // WinUI doesn't report the text that a field already has when it appears.
+        Input.Loaded += (_, _) => ShowNumber();
         Input.GotFocus += (_, _) => ShowNumber();
         Input.LostFocus += (_, _) => ShowNumber();
     }

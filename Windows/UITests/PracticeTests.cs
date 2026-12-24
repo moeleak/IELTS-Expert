@@ -224,6 +224,25 @@ public class PracticeTests
         Assert.AreEqual(typed.Width, app.Ink(first).Width, 3);
     }
 
+    /// <summary>A column is as wide as its widest text, and at 125% or 150% the borders are rounded to whole points of the screen.</summary>
+    [TestMethod, TestCategory("Scaled")]
+    [DataRow(Native)]
+    [DataRow(Computer)]
+    public void WordsInTablesAreNotBroken(string appearance)
+    {
+        static Block.Table? Table(QuestionGroup group) => (group.Body as QuestionBody.Completion)?.Content[0] as Block.Table;
+        var unit = Unit(Subject.Reading, unit => unit.Groups.Any(group => Table(group) is not null));
+        var group = unit.Groups.First(group => Table(group) is not null);
+        using var app = Start(appearance);
+        Open(app, unit);
+        app.Click($"number-{group.Questions[^1].Number}");
+        Thread.Sleep(600);
+        app.Screenshot(appearance);
+        // The first column has one word in every row.
+        var heights = Table(group)!.Content.Rows.Select((_, row) => app.Place($"{group.Id}/content/0/{row}.0/0").Height).ToList();
+        Assert.IsLessThan(1.5 * heights.Min(), heights.Max(), string.Join(", ", heights));
+    }
+
     /// <summary>All other tests use an output that is silent. The machines that run them may have no speakers, and then the app has to say so.</summary>
     [TestMethod]
     [DataRow(Native)]
@@ -234,14 +253,14 @@ public class PracticeTests
         app.Click("sidebar-listening");
         app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());
         app.Find("questions");
-        // Without speakers the player fails as soon as it has loaded the sound.
-        Thread.Sleep(1000);
+        // Without speakers the player fails as soon as it has loaded the sound, and the buttons for playing go away.
+        SpinWait.SpinUntil(() => app.Has("retry-audio"), TimeSpan.FromSeconds(3));
         app.Click(appearance == Computer ? "start-audio" : app.Has("retry-audio") ? "retry-audio" : "play-pause");
-        var failure = "";
-        app.WaitUntil(() => (failure = app.Has("audio-failure") ? app.Text("audio-failure") : "").Length > 0 || app.Has("audio-time") && app.Text("audio-time") is not ("0:00" or ""));
+        string? failure = null;
+        app.WaitUntil(() => (failure = app.TextNow("audio-failure")) is { Length: > 0 } || app.TextNow("audio-time") is not (null or "" or "0:00"));
         app.Screenshot("sound");
         TestContext.WriteLine($"Failure: “{failure}”");
-        Assert.IsTrue(failure is "" or "Can’t play the audio: no speakers or headphones were found", failure);
+        Assert.IsTrue(failure is null or "" or "Can’t play the audio: no speakers or headphones were found", failure);
     }
 
     [TestMethod]

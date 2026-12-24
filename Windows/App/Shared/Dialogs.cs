@@ -47,6 +47,8 @@ internal static class Dialogs
     {
         Title = L.T("Leave the mock exam?"),
         Content = Message(message),
+        // No button may be wider than a third of this, which is too little for the second one in a standard dialog.
+        Resources = { ["ContentDialogMaxWidth"] = 640.0 },
         PrimaryButtonText = leave,
         SecondaryButtonText = L.T("Discard This Mock Exam"),
         CloseButtonText = L.T("Continue Exam"),
