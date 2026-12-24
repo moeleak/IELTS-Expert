@@ -55,12 +55,14 @@ struct ExamScreen: View {
 private struct NativeExamView: View {
     @Environment(Navigator.self) private var navigator
     @AppStorage(TextSize.key) private var textSize = TextSize.standard
-    @State private var showsInspector = false
+    /// Nil until the user has clicked the button. Then it comes together with the review: a moment later, the panes would already have their widths.
+    @State private var inspectorChoice: Bool?
     @State private var isConfirmingSubmit = false
     let run: ExamRun
     let onExit: () -> Void
 
     private var session: ExamSession { run.session }
+    private var showsInspector: Bool { inspectorChoice ?? session.isReview }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -78,7 +80,6 @@ private struct NativeExamView: View {
         .sidePanel(isPresented: showsInspector) { ExplanationPanel(run: run) }
         .navigationSubtitle(run.summary)
         .toolbar { toolbar }
-        .onChange(of: session.isReview, initial: true) { showsInspector = session.isReview }
         .sheet(isPresented: $isConfirmingSubmit) { SubmitSheet(session: session) { run.submit() } }
     }
 
@@ -122,7 +123,7 @@ private struct NativeExamView: View {
                     .accessibilityIdentifier("retake")
                 }
             }
-            ToolbarItem { Button("Explanation", systemImage: "sidebar.trailing") { showsInspector.toggle() }.help("Show or hide explanations") }
+            ToolbarItem { Button("Explanation", systemImage: "sidebar.trailing") { inspectorChoice = !showsInspector }.help("Show or hide explanations") }
         } else {
             ToolbarItem(placement: .primaryAction) {
                 SubmitButton(title: String(localized: "Submit"), progress: Double(session.answeredCount) / Double(max(1, session.numbers.count))) { isConfirmingSubmit = true }
