@@ -41,6 +41,16 @@ struct HistoryView: View {
         } message: { _ in
             Text("This can’t be undone. Your mistakes are not affected.")
         }
+        // Without a button in it, the title bar would be lower than that of the other sections.
+        .navigationSubtitle("\(rows.count) records")
+        .toolbar {
+            ToolbarItem {
+                Button("Open", systemImage: "arrow.forward") { if let row = rows.first(where: { $0.id == selection }) { open(row) } }
+                    .disabled(!rows.contains { $0.id == selection })
+                    .help("Open the selected record")
+                    .accessibilityIdentifier("open-record")
+            }
+        }
     }
 
     private func open(_ row: HistoryRow) {

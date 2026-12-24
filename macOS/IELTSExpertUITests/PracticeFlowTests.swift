@@ -332,8 +332,10 @@ final class PracticeFlowTests: XCTestCase {
             app.terminate()
             launch(dark: dark, language: language)
             XCTAssert(window.staticTexts[language == "en" ? "Listening" : "听力"].firstMatch.waitForExistence(timeout: 5), language)
+            let place = element("sidebar-listening").frame.minY
             for section in ["listening", "reading", "writing", "intensive", "spelling", "recall", "mock", "history", "mistakes"] {
                 element("sidebar-\(section)").click()
+                XCTAssertEqual(element("sidebar-listening").frame.minY, place, accuracy: 1, "The title bar of \(section) has another height")
                 capture("\(dark ? "dark" : "light")-\(language)-\(section)")
             }
         }

@@ -18,6 +18,14 @@ struct MockExamView: View {
             .frame(maxWidth: .infinity)
         }
         .onAppear { for subject in Subject.allCases where papers[subject] == nil { papers[subject] = practice.drawPaper(subject) } }
+        // Without a button in it, the title bar would be lower than that of the other sections.
+        .toolbar {
+            ToolbarItem {
+                Button("Shuffle All", systemImage: "shuffle") { for subject in Subject.allCases { papers[subject] = practice.drawPaper(subject) } }
+                    .help("Choose other parts for all three papers")
+                    .accessibilityIdentifier("shuffle-all")
+            }
+        }
     }
 
     private func card(_ subject: Subject, _ summary: LocalizedStringKey) -> some View {

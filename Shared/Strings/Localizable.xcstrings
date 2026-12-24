@@ -177,6 +177,34 @@
         }
       }
     },
+    "%lld records" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld record"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld records"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %lld 条"
+          }
+        }
+      }
+    },
     "%lld sets" : {
       "localizations" : {
         "en" : {
@@ -659,6 +687,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择一个 .ieltspack 文件，或把它拖到这个窗口。"
+          }
+        }
+      }
+    },
+    "Choose other parts for all three papers" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为三科都重新抽题"
           }
         }
       }
@@ -1953,6 +1991,16 @@
         }
       }
     },
+    "Open the selected record" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开选中的记录"
+          }
+        }
+      }
+    },
     "Opening question pack…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2629,6 +2677,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新抽取"
+          }
+        }
+      }
+    },
+    "Shuffle All" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部重新抽取"
           }
         }
       }
