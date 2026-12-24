@@ -36,7 +36,8 @@ struct MainView: View {
     @ViewBuilder
     private var detail: some View {
         switch navigator.section ?? .listening {
-        case .mock: MockExamView(practice: practice)
+        // Another question pack has other papers.
+        case .mock: MockExamView(practice: practice).id(ObjectIdentifier(practice))
         case .history: HistoryView(content: practice.content, store: practice.store)
         case .mistakes: MistakesView(content: practice.content, store: practice.store)
         case let section: LibraryView(section: section, content: practice.content, store: practice.store).id(section)
