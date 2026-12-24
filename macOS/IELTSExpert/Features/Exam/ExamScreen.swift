@@ -6,18 +6,20 @@ struct ExamScreen: View {
     @Environment(Navigator.self) private var navigator
     @AppStorage(ExamAppearance.key) private var appearance = ExamAppearance.computer
     @State private var isConfirmingLeave = false
+    /// Play was clicked. The notice goes away before the sound starts, which takes a moment.
+    @State private var isStarting = false
     @State private var optionDrag = OptionDragContext()
     let run: ExamRun
 
     private var session: ExamSession { run.session }
     private var usesComputerStyle: Bool { appearance == .computer && !session.isReview }
     /// Listening in the exam style starts with a click on Play.
-    private var isWaiting: Bool { run.isWaiting(in: appearance.core) }
+    private var isWaiting: Bool { !isStarting && run.isWaiting(in: appearance.core) }
 
     var body: some View {
         Group {
             if usesComputerStyle {
-                ComputerExamView(run: run, isWaiting: isWaiting, onExit: leave)
+                ComputerExamView(run: run, isWaiting: isWaiting, onStart: { isStarting = true }, onExit: leave)
             } else {
                 NativeExamView(run: run, onExit: leave)
             }
@@ -29,7 +31,11 @@ struct ExamScreen: View {
         // The menu commands must not work behind the notice that waits for Play.
         .focusedSceneValue(\.examRun, isWaiting ? nil : run)
         .focusedSceneValue(\.audioPlayer, run.canControlAudio(in: appearance.core) ? run.audio : nil)
-        .task(id: isWaiting) { if !isWaiting { run.start() } }
+        .task(id: isWaiting) {
+            guard !isWaiting else { return }
+            if isStarting { run.play() } else { run.start() }
+            isStarting = false
+        }
         .task { await run.runClock() }
         .ending(run)
         .sheet(isPresented: $isConfirmingLeave) {
