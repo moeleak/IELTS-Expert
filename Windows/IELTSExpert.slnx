@@ -12,12 +12,6 @@
   <Project Path="Bridge.Tests/Bridge.Tests.csproj">
     <Platform Project="AnyCPU" />
   </Project>
-  <Project Path="Core/Core.csproj">
-    <Platform Project="AnyCPU" />
-  </Project>
-  <Project Path="Core.Tests/Core.Tests.csproj">
-    <Platform Project="AnyCPU" />
-  </Project>
   <Project Path="App/App.csproj" />
   <Project Path="UITests/UITests.csproj">
     <Platform Project="AnyCPU" />

@@ -749,7 +749,7 @@ fn several_threads_can_write() {
     assert_eq!(fixture.store.revisions().spelling, 200);
 }
 
-/// Times are rounded down to milliseconds, on both sides of 1970.
+/// Times are rounded down to milliseconds, on both sides of 1970. Windows counts in steps of 100 nanoseconds.
 #[test]
 fn times_are_stored_in_milliseconds() {
     let store = Fixture::default();
@@ -760,7 +760,7 @@ fn times_are_stored_in_milliseconds() {
             epoch + Duration::from_millis(1),
         ),
         (
-            epoch - Duration::from_nanos(1),
+            epoch - Duration::from_micros(1),
             epoch - Duration::from_millis(1),
         ),
         (

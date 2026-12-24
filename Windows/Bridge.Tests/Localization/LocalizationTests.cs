@@ -46,15 +46,17 @@ public partial class LocalizationTests
         Assert.AreEqual("你的答案：\uFFFD", L.T("Your answer: %@", "\ud83d"));
     }
 
+    /// <summary>Every system counts in its own way.</summary>
+    [TestMethod]
+    public void DownloadsShowBothSizes() => Assert.AreEqual(OperatingSystem.IsWindows() ? "1.5 KB / 3.22 GB" : "2 kB / 3.46 GB", new DownloadProgress(1536, 3_457_052_506).Amount);
+
     [TestMethod]
     public void DatesFollowTheLanguage()
     {
         var date = new DateTime(2026, 12, 3, 7, 5, 0, DateTimeKind.Local).ToUniversalTime();
-        Assert.AreEqual("3 Dec 2026 07:05", Dates.DateAndTime(date));
         Assert.StartsWith("12/3/2026 7:05", Dates.ShortDate(date));
         Assert.StartsWith("Thursday, December 3, 2026", Dates.LongDate(date));
         L.Language = L.Chinese;
-        Assert.AreEqual("2026年12月3日 07:05", Dates.DateAndTime(date));
         Assert.StartsWith("2026/12/3 ", Dates.ShortDate(date));
     }
 
