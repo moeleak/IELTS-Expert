@@ -151,6 +151,8 @@ public class OtherRunTests
     {
         using var sample = await Sample.OpenAsync();
         Assert.HasCount(2, (await sample.Context.RecallAsync("sample-m1")).Sections[0].Entries);
+        string?[] images = [.. (await sample.Context.Content.Exam("sample-l2")).Groups.Select(group => group.Image)];
+        Assert.AreSequenceEqual(["media/sample/map.png"], images.OfType<string>());
         Assert.AreSequenceEqual("PNG"u8.ToArray(), (await sample.Context.Content.DataAsync("media/sample/map.png"))[1..4]);
         await Assert.ThrowsAsync<PackException.EntryNotFound>(() => sample.Context.Content.DataAsync("media/missing.png"));
         Assert.HasCount(1, sample.Context.PaperChoices(Subject.Reading, 1));
