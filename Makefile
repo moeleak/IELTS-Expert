@@ -28,12 +28,12 @@ APP ?= $(BUILT_APP)
 WINDOWS_RELEASE := build/release-windows
 SETUP := IELTS-Expert-$(VERSION)-Setup.exe
 
-.PHONY: help pack sample test test-core test-pack test-windows-core core core-release test-mac-core build-tests test-app test-ui app offline standard release release-files release-windows release-files-windows version require-mac require-pack
+.PHONY: help pack sample test test-core test-windows-core core core-release test-mac-core build-tests test-app test-ui app offline standard release release-files release-windows release-files-windows version require-mac require-pack
 
 help:
 	@echo "make pack      build the question pack and latest.json from data/ (PACK_VERSION=$(PACK_VERSION))"
 	@echo "make sample    build a small sample pack with original content, for development and tests without data/"
-	@echo "make test      run all tests; test-core, test-pack, test-mac-core, test-app and test-ui run them separately"
+	@echo "make test      run all tests; test-core, test-mac-core, test-app and test-ui run them separately"
 	@echo "make core      build the core library for the Mac app; needed once before the project is opened in Xcode, and after each change in Core/"
 	@echo "make test-mac-core  test the classes between the core library and the Mac app (Linux or Mac)"
 	@echo "make test-windows-core  test the classes between the core library and the Windows app (needs .NET 10)"
@@ -55,13 +55,10 @@ sample:
 	@mkdir -p $(dir $(SAMPLE))
 	$(PACK_TOOL) sample "$(abspath $(SAMPLE))"
 
-test: test-core test-pack test-mac-core $(if $(filter Darwin,$(shell uname)),test-app test-ui)
+test: test-core test-mac-core $(if $(filter Darwin,$(shell uname)),test-app test-ui)
 
 test-core:
 	cd Core && $(CARGO) test --workspace
-
-test-pack:
-	"$(SWIFT)" test --package-path Pack
 
 # The folder matters: global.json there chooses the SDK and the test runner. The build of the bridge also calls Cargo.
 test-windows-core:

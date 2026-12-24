@@ -24,14 +24,9 @@ jobs:
   linux:
     name: Core library (Linux)
     runs-on: ubuntu-latest
-    container: swift:6.4
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: apt-get update -q && apt-get install -yq build-essential curl make python3
-      - run: |
-          curl --proto =https -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       # The crates that the library uses. Its own code is always built, because every file looks new after a checkout.
       - uses: actions/cache@v6
         with:
@@ -46,8 +41,26 @@ jobs:
           path: build/sample
       - run: cd Core && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
       - run: make test-core
+
+  # Swift runs on Linux too, where there are always enough machines. The container has its own key, because its system is another one.
+  swift:
+    name: Swift classes for the Mac app (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update -q && apt-get install -yq build-essential curl make
+      - run: |
+          curl --proto =https -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/cargo
+            ~/.cargo/registry
+          key: cargo-swift-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
       - run: make test-mac-core
-      - run: make test-pack
 
   build-tests:
     name: Build and unit tests (macOS, Intel)
@@ -60,7 +73,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: build/DerivedData/CompilationCache.noindex
-          key: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Core/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
+          key: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Core/**') }}
           restore-keys: compile-debug-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
       - uses: actions/cache@v6
         with:
@@ -173,7 +186,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: build/DerivedData/CompilationCache.noindex
-          key: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Core/**', 'Pack/Package.swift', 'Pack/Sources/**') }}
+          key: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('macOS/**', 'Shared/**', 'Core/**') }}
           restore-keys: compile-release-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
       - uses: actions/cache@v6
         with:
@@ -182,11 +195,11 @@ jobs:
             ~/.cargo/registry
           key: cargo-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
       - run: make app
-      - run: lipo -archs "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"
+      - run: lipo "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert" -verify_arch arm64 x86_64
       - name: Package the app
         run: ditto -c -k --keepParent "build/DerivedData/Build/Products/Release/IELTS Expert.app" build/IELTS-Expert.zip
       - uses: actions/upload-artifact@v7
         with:
           name: IELTS-Expert-app
           path: build/IELTS-Expert.zip
-      - run: make test-pack
+      - run: make test-core
