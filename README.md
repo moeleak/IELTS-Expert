@@ -129,7 +129,7 @@
 
 ## 开发
 
-macOS 版用 Swift 6 和 SwiftUI 编写，没有第三方依赖。Windows 版用 C# 和 WinUI 3 编写，与 macOS 版共用题库格式、翻译和测试数据。题库使用自定义的单文件格式 [`.ieltspack`](Pack/FORMAT.md)，解析器和打包工具可以在 Linux 和 macOS 上运行。
+题库解析、判分、做题流程、做题记录、下载和更新都在 [`Core/`](Core) 里，用 Rust 编写，两个平台共用。界面各用系统原生的框架：macOS 版是 Swift 6 和 SwiftUI，Windows 版是 C# 和 WinUI 3。题库使用自定义的单文件格式 [`.ieltspack`](Core/FORMAT.md)，打包工具可以在 Linux 和 macOS 上运行。
 
 构建、测试和发布的方法见[开发文档](docs/DEVELOPMENT.md)，提交代码前请先看 [AGENTS.md](AGENTS.md)。
 

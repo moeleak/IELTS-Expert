@@ -531,7 +531,7 @@ impl LibraryModel {
             return;
         };
         release(content);
-        if let Some(phase) = request.run_until_cancelled(read(source)).await {
+        if let Some(phase) = ffi::unless_cancelled(request, read(source)).await {
             let phase = phase.unwrap_or_else(|error| Phase::Failed(error.to_string()));
             self.show(request, phase);
         }
@@ -613,7 +613,7 @@ impl LibraryModel {
             let reader = online.install(release).await?;
             LibraryContent::open(reader).await
         };
-        let content = match request.run_until_cancelled(work).await {
+        let content = match ffi::unless_cancelled(&request, work).await {
             None => return Ok(false),
             Some(content) => content?,
         };

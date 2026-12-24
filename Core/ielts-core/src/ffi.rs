@@ -56,11 +56,20 @@ impl Cancellation {
         &self,
         work: impl Future<Output = Result<T, PackError>>,
     ) -> Result<T, PackError> {
-        tokio::select! {
-            biased;
-            () = self.0.cancelled() => Err(PackError::Cancelled),
-            result = work => result,
-        }
+        let result = unless_cancelled(&self.0, work).await;
+        result.unwrap_or(Err(PackError::Cancelled))
+    }
+}
+
+/// Drops the work as soon as somebody cancels. Unlike [`CancellationToken::run_until_cancelled`] it looks at the token first: work whose steps are all ready goes on for long without a pause.
+pub(crate) async fn unless_cancelled<T>(
+    token: &CancellationToken,
+    work: impl Future<Output = T>,
+) -> Option<T> {
+    tokio::select! {
+        biased;
+        () = token.cancelled() => None,
+        result = work => Some(result),
     }
 }
 
