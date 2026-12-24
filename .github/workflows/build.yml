@@ -193,9 +193,14 @@ jobs:
           path: |
             build/cargo
             ~/.cargo/registry
-          key: cargo-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml') }}
+          key: cargo-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Core/Cargo.lock', 'Core/**/*.toml', 'macOS/Core/build.sh') }}
       - run: make app
-      - run: lipo "build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert" -verify_arch arm64 x86_64
+      - name: Check the program
+        run: |
+          program="build/DerivedData/Build/Products/Release/IELTS Expert.app/Contents/MacOS/IELTS Expert"
+          lipo "$program" -verify_arch arm64 x86_64
+          # A release is built at home, so the app mustn't contain the name of the user.
+          if grep -q "$HOME" "$program"; then echo "The program contains $HOME"; exit 1; fi
       - name: Package the app
         run: ditto -c -k --keepParent "build/DerivedData/Build/Products/Release/IELTS Expert.app" build/IELTS-Expert.zip
       - uses: actions/upload-artifact@v7

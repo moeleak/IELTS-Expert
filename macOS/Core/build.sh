@@ -42,10 +42,12 @@ else
     build staticlib --profile app
     replace "$root/build/cargo/app/libielts_core.a" "$library"
   else
+    # The messages of a crash name the files of the crates. Without this they would also name the user who has built the app.
+    crates=${CARGO_HOME:-$HOME/.cargo}/registry/src
     parts=()
     for target in aarch64-apple-darwin x86_64-apple-darwin; do
       if command -v rustup > /dev/null; then rustup --quiet target add "$target"; fi
-      build staticlib --release --target "$target"
+      CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$crates=crates" build staticlib --release --target "$target"
       parts+=("$root/build/cargo/$target/release/libielts_core.a")
     done
     universal=$products/universal/libielts_core.a
