@@ -5,6 +5,7 @@ use std::future::ready;
 use std::pin::pin;
 use std::sync::OnceLock;
 
+use futures_util::poll;
 use tempfile::TempDir;
 
 use super::*;
@@ -477,6 +478,29 @@ async fn choosing_a_file_cancels_an_update() {
     online.model().open_online_pack().await;
     let state = online.model.state();
     assert_eq!(state.online_pack_version.as_deref(), Some("1"), "{state:?}");
+}
+
+/// When all steps are quick, the update could go on to its end although nobody wants it any more.
+#[tokio::test]
+async fn a_cancelled_update_changes_nothing_afterwards() {
+    for steps in 0.. {
+        let online = Online::new();
+        online.model().open_online_pack().await;
+        let release = online.publish("2").await;
+        let packs = online.model.online().unwrap();
+        let mut installing = pin!(online.model.install_release(&release));
+        for _ in 0..steps {
+            if poll!(&mut installing).is_ready() {
+                return;
+            }
+            // The next step is ready then.
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let active = packs.active_release().await;
+        online.model.begin();
+        let _ = poll!(&mut installing);
+        assert_eq!(packs.active_release().await, active, "after {steps} steps");
+    }
 }
 
 #[tokio::test]
