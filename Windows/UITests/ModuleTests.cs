@@ -101,6 +101,27 @@ public class ModuleTests
         app.Screenshot("history");
     }
 
+    /// <summary>Windows doesn't close the windows at the end of a session. What was typed in the last second must not be lost.</summary>
+    [TestMethod]
+    public void EndOfTheSessionSavesTheEssay()
+    {
+        using (var app = Start())
+        {
+            Open(app, "writing", "sample-w1");
+            app.ClickInto("essay");
+            Keyboard.Type(Sentence);
+            app.WaitForText("word-count", "8 / 150 words");
+            Thread.Sleep(3000);
+            Keyboard.Type(" Then");
+            app.WaitForText("word-count", "9 / 150 words");
+            app.EndSession();
+        }
+        using var next = Start();
+        Open(next, "writing", "sample-w1");
+        next.WaitForText("word-count", "9 / 150 words");
+        Assert.AreEqual($"{Sentence} Then", next.Value("essay"));
+    }
+
     private static string Clipboard()
     {
         // Only a thread of its own may use the clipboard in this way.

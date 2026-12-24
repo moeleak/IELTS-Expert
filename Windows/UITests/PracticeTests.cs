@@ -30,9 +30,9 @@ public class PracticeTests
     [TestCleanup]
     public void RemoveFiles() => Directory.Delete(support, recursive: true);
 
-    private AppDriver Start(string appearance, string theme = "Light", string language = "en")
+    private AppDriver Start(string appearance, string theme = "Light", string language = "en", bool isSilent = true)
     {
-        var app = new AppDriver(TestContext, "-SupportDirectory", support, "-UpdateChecks", "NO", "-SilentAudio", "1", "-PackPath", Pack, "-Language", language, "-Theme", theme, "-ExamAppearance", appearance);
+        var app = new AppDriver(TestContext, "-SupportDirectory", support, "-UpdateChecks", "NO", "-SilentAudio", isSilent ? "1" : "0", "-PackPath", Pack, "-Language", language, "-Theme", theme, "-ExamAppearance", appearance);
         app.Find("sidebar-listening");
         return app;
     }
@@ -199,6 +199,24 @@ public class PracticeTests
             app.Screenshot($"{appearance}-{language}-{kind}");
             Close(app);
         }
+    }
+
+    /// <summary>All other tests use an output that is silent. The machines that run them may have no speakers, and then the app has to say so.</summary>
+    [TestMethod]
+    [DataRow(Native)]
+    [DataRow(Computer)]
+    public void MediaPlayerOfWindowsPlaysOrTellsWhyNot(string appearance)
+    {
+        using var app = Start(appearance, isSilent: false);
+        app.Click("sidebar-listening");
+        app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());
+        app.Find("questions");
+        app.Click(appearance == Computer ? "start-audio" : "play-pause");
+        var failure = "";
+        app.WaitUntil(() => (failure = app.Has("audio-failure") ? app.Text("audio-failure") : "").Length > 0 || app.Has("audio-time") && app.Text("audio-time") is not ("0:00" or ""));
+        app.Screenshot("sound");
+        TestContext.WriteLine($"Failure: “{failure}”");
+        Assert.IsTrue(failure is "" or "Can’t play the audio: no speakers or headphones were found", failure);
     }
 
     [TestMethod]

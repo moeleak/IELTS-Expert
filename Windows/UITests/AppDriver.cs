@@ -66,6 +66,17 @@ public sealed class AppDriver : IDisposable
         Assert.AreEqual(0, process.ExitCode);
     }
 
+    /// <summary>Does what Windows does when the user signs out: it tells the window, and doesn't wait for the app any longer than that.</summary>
+    public void EndSession()
+    {
+        const uint query = 0x11, end = 0x16;
+        var window = Window.Properties.NativeWindowHandle.Value;
+        Assert.AreEqual(1, SendMessage(window, query, 0, 0), "Nothing may keep Windows from ending the session");
+        SendMessage(window, end, 1, 0);
+        if (!app.HasExited) app.Kill();
+        Wait(() => app.HasExited ? "ended" : null, () => "The app didn't end", mayEnd: true);
+    }
+
     /// <summary>Waits until the app has started itself again.</summary>
     public AppDriver Relaunched()
     {
@@ -319,6 +330,10 @@ public sealed class AppDriver : IDisposable
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint SendMessage(nint window, uint message, nuint wParam, nint lParam);
 
     private static readonly (string Name, int Id)[] StandardCursors =
         [("Arrow", 32512), ("IBeam", 32513), ("Wait", 32514), ("Cross", 32515), ("SizeNWSE", 32642), ("SizeNESW", 32643), ("SizeWE", 32644), ("SizeNS", 32645), ("SizeAll", 32646), ("No", 32648), ("Hand", 32649), ("AppStarting", 32650)];
