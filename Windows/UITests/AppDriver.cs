@@ -211,13 +211,15 @@ public sealed class AppDriver : IDisposable
         Assert.AreEqual(left.Left - window.Left, window.Right - right.Right, 16, $"{first} {left} and {last} {right} in the window {window}");
     }
 
-    /// <summary>Checks that the words on a button are completely visible. When they are cut off, they fill all the room between its margins.</summary>
-    public void AssertNotCut(string id)
+    /// <summary>Checks that some buttons show all of their words. Those of a button without its last letter are too narrow in comparison with the others.</summary>
+    public void AssertNotCut(params string[] ids)
     {
-        const double Margin = 15;
-        var (button, words) = (Place(id), Ink(id));
-        var room = Math.Min(words.Left - button.Left, button.Right - words.Right) * 100.0 / DisplayScale.Current();
-        Assert.IsGreaterThanOrEqualTo(Margin, room, $"{id} {button} has the words {words}");
+        using var image = new Bitmap(1, 1);
+        using var graphics = Graphics.FromImage(image);
+        // Only the proportions matter, so it needn't be the same font.
+        using var font = new Font("Segoe UI", 100, GraphicsUnit.Pixel);
+        var widths = ids.Select(id => (Id: id, Share: Ink(id).Width / graphics.MeasureString(Find(id).Name, font, PointF.Empty, StringFormat.GenericTypographic).Width)).ToList();
+        Assert.IsLessThan(1.05, widths.Max(width => width.Share) / widths.Min(width => width.Share), string.Join(", ", widths));
     }
 
     /// <summary>The place of everything that is drawn on a button or in a field, inside of its border.</summary>
