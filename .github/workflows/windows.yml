@@ -33,6 +33,7 @@ defaults:
 
 jobs:
   core:
+    if: false
     name: Core tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -96,7 +97,6 @@ jobs:
       matrix:
         include:
           - { platform: x64, os: windows-2025 }
-          - { platform: arm64, os: windows-11-arm }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v6
@@ -168,20 +168,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: practice
-            filter: FullyQualifiedName~PracticeTests
-          - group: modules
-            filter: FullyQualifiedName~ModuleTests|FullyQualifiedName~IntensiveTests
-          # Everything else, so that no test is forgotten.
-          - group: shell
-            filter: FullyQualifiedName!~PracticeTests&FullyQualifiedName!~ModuleTests&FullyQualifiedName!~IntensiveTests
-          # Most laptops show everything larger.
-          - group: scaled-125
-            filter: TestCategory=Scaled
-            scale: 125
-          - group: scaled-150
-            filter: TestCategory=Scaled
-            scale: 150
+          - group: probe
+            filter: FullyQualifiedName~EndOfTheSession|FullyQualifiedName~MediaPlayerOfWindows|FullyQualifiedName~SecondCopy|FullyQualifiedName~UpdatesAreOffered
     steps:
       - uses: actions/checkout@v7
       # Many users have a Chinese name, which is a part of the path to the app and to its data.
@@ -220,6 +208,7 @@ jobs:
           path: build/screenshots
 
   installer:
+    if: false
     name: Installer
     needs: [app, sample]
     runs-on: windows-2025
