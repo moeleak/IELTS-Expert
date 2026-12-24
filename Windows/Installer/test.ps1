@@ -68,8 +68,13 @@ Copy-Item $installed (Join-Path $folder 'IELTS-Expert-old.ieltspack')
 Invoke-Setup 'offline-upgrade' $offline
 Assert ((Get-ChildItem $folder -Filter *.ieltspack).Name -eq $name) 'a new pack replaces the old one'
 
+$running = Start-Process $exe -PassThru
+$null = $running.WaitForInputIdle(30000)
+Start-Sleep 3
 Invoke-Setup 'standard-upgrade'
 Assert (Test-Path $installed) 'updating the app alone keeps the pack'
+Assert $running.HasExited 'Setup closes the running app'
+Assert ($running.ExitCode -eq 0) 'the app has saved everything before'
 
 Invoke-Setup 'switch-to-online' -Options '/TASKS=removepack'
 Assert (-not (Test-Path $installed)) 'the pack can be removed'

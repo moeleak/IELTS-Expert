@@ -57,6 +57,46 @@ public class RecordStoreTests
         Assert.IsEmpty(context.HistoryRows());
     }
 
+    /// <summary>A new version of the pack is opened while an exercise goes on with the old one. The lists for the new one show what it saves.</summary>
+    [OneThreadTest]
+    public async Task ListsOfANewVersionHearAboutAnOpenExercise()
+    {
+        using var sample = await Sample.OpenAsync();
+        using var run = await sample.Context.ExerciseAsync("sample-r1");
+        run.Start();
+        var store = sample.CreateStore();
+        var (kinds, count) = (RecordKinds.None, 0);
+        store.Changed += changed =>
+        {
+            kinds |= changed;
+            count = store.OpenMistakeCount();
+        };
+        run.Session.Respond(1, "TRUE");
+        run.Submit();
+        Assert.AreEqual((RecordKinds.Attempts | RecordKinds.Mistakes, 5), (kinds, count));
+    }
+
+    /// <summary>The lists would only look empty.</summary>
+    [OneThreadTest]
+    [DataRow("history")]
+    [DataRow("mistakes")]
+    [DataRow("library")]
+    [DataRow("exercise")]
+    public async Task DamagedRecordsAreReportedByWhatReadsThem(string list)
+    {
+        using var sample = await Sample.OpenAsync();
+        sample.DamageRecords();
+        using IDisposable? opened = list switch
+        {
+            "library" => sample.Library.List(SidebarSection.Reading, sample.Context),
+            "exercise" => await sample.Context.ExerciseAsync("sample-r1"),
+            _ => null,
+        };
+        if (list == "history") Assert.IsEmpty(sample.Context.HistoryRows());
+        if (list == "mistakes") Assert.IsEmpty(sample.Context.MistakeGroups(null, includesMastered: true));
+        Assert.HasCount(1, sample.Failures);
+    }
+
     [TestMethod]
     public void UnreadableRecordsAreNotReplaced()
     {

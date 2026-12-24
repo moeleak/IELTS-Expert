@@ -73,6 +73,7 @@ public sealed partial class MainWindow : Window
             if (AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen) settings.WindowPlacement = WindowPlacement.Read(this);
             activity?.Dispose();
         };
+        this.WhenSessionEnds(Close);
     }
 
     private async void StartAsync(object sender, RoutedEventArgs args)

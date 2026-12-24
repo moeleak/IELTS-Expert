@@ -15,7 +15,7 @@ public class PracticeTests
     private static readonly List<ExamUnit> Units = [];
     private static readonly Dictionary<string, List<TranscriptSentence>> Sentences = [];
 
-    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert-").FullName;
+    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert 记录-").FullName;
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -30,9 +30,9 @@ public class PracticeTests
     [TestCleanup]
     public void RemoveFiles() => Directory.Delete(support, recursive: true);
 
-    private AppDriver Start(string appearance, string theme = "Light", string language = "en")
+    private AppDriver Start(string appearance, string theme = "Light", string language = "en", bool isSilent = true)
     {
-        var app = new AppDriver(TestContext, "-SupportDirectory", support, "-UpdateChecks", "NO", "-SilentAudio", "1", "-PackPath", Pack, "-Language", language, "-Theme", theme, "-ExamAppearance", appearance);
+        var app = new AppDriver(TestContext, "-SupportDirectory", support, "-UpdateChecks", "NO", "-SilentAudio", isSilent ? "1" : "0", "-PackPath", Pack, "-Language", language, "-Theme", theme, "-ExamAppearance", appearance);
         app.Find("sidebar-listening");
         return app;
     }
@@ -199,6 +199,49 @@ public class PracticeTests
             app.Screenshot($"{appearance}-{language}-{kind}");
             Close(app);
         }
+    }
+
+    [TestMethod]
+    [DataRow(Native)]
+    [DataRow(Computer)]
+    public void AnswersLookTheSameWhenAPracticeIsOpenedAgain(string appearance)
+    {
+        var (unit, group) = Example(QuestionKind.Completion);
+        var (first, second) = ($"blank-{group.Questions[0].Number}", $"blank-{group.Questions[1].Number}");
+        using var app = Start(appearance);
+        Open(app, unit);
+        app.ClickInto(first);
+        Keyboard.Type("one");
+        app.ClickInto(second);
+        app.WaitForFocus(second);
+        app.Screenshot($"{appearance}-typed");
+        var typed = app.Ink(first);
+        Close(app);
+        Open(app, unit);
+        app.WaitUntil(() => app.Value(first) == "one");
+        app.Screenshot($"{appearance}-again");
+        // The number of the question belongs to an empty blank.
+        Assert.AreEqual(typed.Width, app.Ink(first).Width, 3);
+    }
+
+    /// <summary>All other tests use an output that is silent. The machines that run them may have no speakers, and then the app has to say so.</summary>
+    [TestMethod]
+    [DataRow(Native)]
+    [DataRow(Computer)]
+    public void MediaPlayerOfWindowsPlaysOrTellsWhyNot(string appearance)
+    {
+        using var app = Start(appearance, isSilent: false);
+        app.Click("sidebar-listening");
+        app.DoubleClick(app.Find("unit-sample-l1").BoundingRectangle.Center());
+        app.Find("questions");
+        // Without speakers the player fails as soon as it has loaded the sound.
+        Thread.Sleep(1000);
+        app.Click(appearance == Computer ? "start-audio" : app.Has("retry-audio") ? "retry-audio" : "play-pause");
+        var failure = "";
+        app.WaitUntil(() => (failure = app.Has("audio-failure") ? app.Text("audio-failure") : "").Length > 0 || app.Has("audio-time") && app.Text("audio-time") is not ("0:00" or ""));
+        app.Screenshot("sound");
+        TestContext.WriteLine($"Failure: “{failure}”");
+        Assert.IsTrue(failure is "" or "Can’t play the audio: no speakers or headphones were found", failure);
     }
 
     [TestMethod]

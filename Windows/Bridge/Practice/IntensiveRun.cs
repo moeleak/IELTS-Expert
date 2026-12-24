@@ -20,7 +20,6 @@ public sealed class IntensiveRun : CoreMirror<CoreIntensiveRun, IntensiveRunStat
 
     /// <summary>The index of the current sentence. Recordings start with a few seconds of silence, which count towards the first sentence.</summary>
     public int? Current => State.Current;
-    public TranscriptSentence? CurrentSentence => Sentences.FirstOrDefault(sentence => sentence.Index == Current);
     public bool IsLooping { get => State.IsLooping; set => Call(core => core.SetLooping(value)); }
 
     /// <summary>Dictation hides the text and plays one sentence at a time.</summary>

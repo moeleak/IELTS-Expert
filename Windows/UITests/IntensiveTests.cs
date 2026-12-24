@@ -12,7 +12,7 @@ public class IntensiveTests
     private static readonly string Pack = Environment.GetEnvironmentVariable("PACK_PATH") ?? throw new InvalidOperationException("Set PACK_PATH to the sample pack");
     private static IReadOnlyList<TranscriptSentence> sentences = [];
 
-    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert-").FullName;
+    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert 记录-").FullName;
 
     public TestContext TestContext { get; set; } = null!;
 

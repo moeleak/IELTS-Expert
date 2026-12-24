@@ -24,24 +24,24 @@ public sealed class PracticeContext
 
     // MARK: Lists
 
-    public IReadOnlyList<HistoryRow> HistoryRows() => CoreMethods.HistoryRows(Content, Store.Core);
+    public IReadOnlyList<HistoryRow> HistoryRows() => Store.Call(records => CoreMethods.HistoryRows(Content, records));
 
     /// <param name="subject">Null for all.</param>
-    public IReadOnlyList<MistakeGroup> MistakeGroups(Subject? subject, bool includesMastered) => CoreMethods.MistakeGroups(Content, Store.Core, subject, includesMastered);
+    public IReadOnlyList<MistakeGroup> MistakeGroups(Subject? subject, bool includesMastered) => Store.Call(records => CoreMethods.MistakeGroups(Content, records, subject, includesMastered));
 
     // MARK: Mock exams
 
     /// <summary>The units of the pack that fit a part of the paper of a mock exam.</summary>
     /// <param name="part">Counts from 1.</param>
-    public IReadOnlyList<PaperChoice> PaperChoices(Subject subject, int part) => core.PaperChoices(subject, part);
+    public IReadOnlyList<PaperChoice> PaperChoices(Subject subject, int part) => Store.Call(_ => core.PaperChoices(subject, part));
 
     /// <summary>Draws one unit at random for each part of a mock exam, preferring ones that haven't been done. Null when the pack has no unit for a part.</summary>
-    public IReadOnlyList<string>? DrawPaper(Subject subject) => core.DrawPaper(subject);
+    public IReadOnlyList<string>? DrawPaper(Subject subject) => Store.Call(_ => core.DrawPaper(subject));
 
     // MARK: Opening
 
     /// <summary>What has to be downloaded before an activity can begin. Null when its attempt no longer exists.</summary>
-    public IReadOnlyList<string>? Paths(Activity activity) => core.ActivityPaths(activity);
+    public IReadOnlyList<string>? Paths(Activity activity) => Store.Call(_ => core.ActivityPaths(activity));
 
     /// <summary>Continues the unfinished attempt of a unit. Without one, reviews the last submitted attempt, or starts the first one.</summary>
     public Task<ExamRun> ExerciseAsync(string unitId, CancellationToken cancellation = default) => OpenAsync(stop => core.Exercise(unitId, outputs, stop), Run, cancellation);
@@ -73,9 +73,11 @@ public sealed class PracticeContext
 
     private ExamRun Run(CoreExamRun run) => new(run, Store, time);
 
-    private static async Task<T> OpenAsync<TCore, T>(Func<Cancellation, Task<TCore>> open, Func<TCore, T> wrap, CancellationToken cancellation) where T : IDisposable
+    private async Task<T> OpenAsync<TCore, T>(Func<Cancellation, Task<TCore>> open, Func<TCore, T> wrap, CancellationToken cancellation) where T : IDisposable
     {
         var run = wrap(await Cancelling.RunAsync(open, cancellation));
+        // It has read the records.
+        Store.Group.Sync();
         if (!cancellation.IsCancellationRequested) return run;
         // Nobody waits for it any more.
         run.Dispose();

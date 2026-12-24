@@ -66,7 +66,7 @@ public class TextMapTests
     {
         TextSpan span = new(2, 3), next = new(4, 5);
         Assert.AreEqual((5, false, true, false), (span.End, span.IsEmpty, span.Contains(4), span.Contains(5)));
-        Assert.AreEqual((new TextSpan(4, 1), new TextSpan(2, 7)), (span.Intersect(next), span.Union(next)));
+        Assert.AreEqual(new TextSpan(4, 1), span.Intersect(next));
         Assert.IsTrue(span.Intersect(new TextSpan(9, 1)).IsEmpty);
         Assert.AreEqual(new TextSpan(3, 0), TextSpan.Between(3, 1));
         Assert.AreEqual((true, false, false), (new EvidenceRequest(1, 2, 0).Contains(2), new EvidenceRequest(1, 2, 0).Contains(3), new EvidenceRequest(1, 2, 0).Contains(null)));

@@ -11,7 +11,7 @@ public class ModuleTests
     private const string Computer = "computer", Native = "native", Sentence = "The diagrams show how a solar panel works.";
     private static readonly string Pack = Environment.GetEnvironmentVariable("PACK_PATH") ?? throw new InvalidOperationException("Set PACK_PATH to the sample pack");
 
-    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert-").FullName;
+    private readonly string support = Directory.CreateTempSubdirectory("ieltsexpert 记录-").FullName;
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -99,6 +99,27 @@ public class ModuleTests
         app.Click("sidebar-history");
         WaitForRows(app, "history", 2);
         app.Screenshot("history");
+    }
+
+    /// <summary>Windows doesn't close the windows at the end of a session. What was typed in the last second must not be lost.</summary>
+    [TestMethod]
+    public void EndOfTheSessionSavesTheEssay()
+    {
+        using (var app = Start())
+        {
+            Open(app, "writing", "sample-w1");
+            app.ClickInto("essay");
+            Keyboard.Type(Sentence);
+            app.WaitForText("word-count", "8 / 150 words");
+            Thread.Sleep(3000);
+            Keyboard.Type(" Then");
+            app.WaitForText("word-count", "9 / 150 words");
+            app.EndSession();
+        }
+        using var next = Start();
+        Open(next, "writing", "sample-w1");
+        next.WaitForText("word-count", "9 / 150 words");
+        Assert.AreEqual($"{Sentence} Then", next.Value("essay"));
     }
 
     private static string Clipboard()
@@ -250,6 +271,7 @@ public class ModuleTests
         app.Screenshot("listening");
         Leave(app, appearance);
         app.Screenshot("leave");
+        foreach (var button in new[] { "PrimaryButton", "SecondaryButton", "CloseButton" }) app.AssertNotCut(button);
         app.Click("CloseButton");
         app.WaitUntilGone("PrimaryButton");
         Leave(app, appearance);
@@ -300,6 +322,7 @@ public class ModuleTests
         // The only ways out are submitting and throwing away.
         Leave(app, appearance);
         app.Screenshot("leave");
+        foreach (var button in new[] { "PrimaryButton", "SecondaryButton", "CloseButton" }) app.AssertNotCut(button);
         app.Click("PrimaryButton");
         app.Click("sidebar-history");
         WaitForRows(app, "history", 2);

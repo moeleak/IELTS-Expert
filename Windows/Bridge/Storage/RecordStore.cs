@@ -1,44 +1,30 @@
 namespace IELTSExpert.Core;
 
-/// <summary>What has changed, so that a screen reads only what it shows.</summary>
-[Flags]
-public enum RecordKinds
-{
-    None = 0,
-    Attempts = 1,
-    Mistakes = 2,
-    Annotations = 4,
-    Essays = 8,
-    Spelling = 16,
-}
-
 /// <summary>The records of one question pack: attempts, mistakes, annotations, essays and spelling.</summary>
 /// <remarks>Failures don't throw. They are reported by the database, and the functions that change something return false.</remarks>
-public sealed class RecordStore : IMirror
+public sealed class RecordStore
 {
     private readonly RecordDatabase database;
-    private RecordRevisions revisions;
-    private RecordKinds changes;
 
     public RecordStore(RecordDatabase database, string packId)
     {
         this.database = database;
         Core = new CoreRecordStore(database.Core, packId);
         PackId = packId;
-        revisions = Core.Revisions();
-        Group = new SyncGroup(InterfaceThread.Current);
-        Group.Add(this);
     }
 
-    /// <summary>Something else is stored now, here or by an exercise.</summary>
-    public event Action<RecordKinds>? Changed;
+    /// <summary>See <see cref="RecordDatabase.Changed"/>.</summary>
+    public event Action<RecordKinds>? Changed
+    {
+        add => database.Changed += value;
+        remove => database.Changed -= value;
+    }
 
     public string PackId { get; }
 
     internal CoreRecordStore Core { get; }
 
-    /// <summary>The records and every open exercise that uses them.</summary>
-    internal SyncGroup Group { get; }
+    internal SyncGroup Group => database.Group;
 
     // MARK: Attempts and mistakes
 
@@ -83,29 +69,8 @@ public sealed class RecordStore : IMirror
 
     public IReadOnlyList<SpellingRecord> Spelling() => Call(core => core.Spelling());
 
-    void IMirror.Read()
-    {
-        var latest = Core.Revisions();
-        if (latest == revisions) return;
-        changes |= (latest.Attempts != revisions.Attempts ? RecordKinds.Attempts : 0)
-            | (latest.Mistakes != revisions.Mistakes ? RecordKinds.Mistakes : 0)
-            | (latest.Annotations != revisions.Annotations ? RecordKinds.Annotations : 0)
-            | (latest.Essays != revisions.Essays ? RecordKinds.Essays : 0)
-            | (latest.Spelling != revisions.Spelling ? RecordKinds.Spelling : 0);
-        revisions = latest;
-    }
-
-    void IMirror.Announce()
-    {
-        database.ReportFailures(revisions.Failures);
-        if (changes == RecordKinds.None) return;
-        var kinds = changes;
-        changes = RecordKinds.None;
-        Changed?.Invoke(kinds);
-    }
-
-    /// <summary>Reading can fail as well, so every call is followed by a look at what is different.</summary>
-    private T Call<T>(Func<CoreRecordStore, T> call)
+    /// <summary>Reading can fail as well, so every use of the records is followed by a look at what is different.</summary>
+    internal T Call<T>(Func<CoreRecordStore, T> call)
     {
         Group.Thread.Verify();
         var result = call(Core);

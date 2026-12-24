@@ -4,7 +4,8 @@ namespace IELTSExpert.Core.Tests;
 
 public sealed class TemporaryDirectory : IDisposable
 {
-    public string Path { get; } = Directory.CreateTempSubdirectory("ieltspack-").FullName;
+    /// <summary>Everything also has to work in the folder of a user whose name is not an English one.</summary>
+    public string Path { get; } = Directory.CreateTempSubdirectory("ieltspack 题库-").FullName;
 
     public string this[string name] => System.IO.Path.Combine(Path, name);
 
