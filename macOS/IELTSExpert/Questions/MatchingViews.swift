@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// The gap of a matching question: choose from its menu or drag an option in.
@@ -7,7 +7,7 @@ struct OptionSlot: View {
     @Environment(\.examTheme) private var theme
     let number: Int
     let group: QuestionGroup
-    let matching: QuestionGroup.Matching
+    let matching: MatchingContent
 
     var body: some View {
         if session.isReview {
@@ -17,7 +17,7 @@ struct OptionSlot: View {
                 if theme != nil { ExamSlot(number: number, group: group, matching: matching) } else { slot }
             }
             .overlay {
-                SlotBorder(number: number, group: group, matching: matching).allowsHitTesting(false)
+                SlotBorder(number: number, group: group).allowsHitTesting(false)
             }
         }
     }
@@ -26,8 +26,8 @@ struct OptionSlot: View {
         let chosen = session.responses[number]
         return Menu {
             ForEach(matching.options, id: \.label) { option in
-                Button { session.place(option.label, at: number, in: group, reusable: matching.reusable) } label: {
-                    Text(option.menuTitle)
+                Button { session.place(option.label, at: number) } label: {
+                    Text(optionTitle(option: option, showsLetter: true))
                     if option.label == chosen { Image(systemName: "checkmark") }
                 }
             }
@@ -37,7 +37,7 @@ struct OptionSlot: View {
             }
         } label: {
             if let chosen, let option = matching.options.first(where: { $0.label == chosen }) {
-                Text(option.menuTitle).lineLimit(1).truncationMode(.tail)
+                Text(optionTitle(option: option, showsLetter: true)).lineLimit(1).truncationMode(.tail)
             } else {
                 Text("\(number)").foregroundStyle(.secondary)
             }
@@ -58,7 +58,6 @@ private struct SlotBorder: View {
     @State private var isTargeted = false
     let number: Int
     let group: QuestionGroup
-    let matching: QuestionGroup.Matching
 
     var body: some View {
         let isCurrent = session.current == number || isTargeted
@@ -71,21 +70,16 @@ private struct SlotBorder: View {
             RoundedRectangle(cornerRadius: 6).strokeBorder(.tint, lineWidth: 1.5)
         }
         OptionDropTarget(groupID: group.id, isTargeted: $isTargeted) { payload in
-            _ = session.place(payload, at: number, in: group, reusable: matching.reusable)
+            session.place(payload, at: number)
         }
     }
-}
-
-extension Option {
-    /// Shown once when the text of an option equals its label.
-    var menuTitle: String { text.isEmpty || text == label ? label : "\(label)  \(text)" }
 }
 
 /// The list of draggable options. Options that can be used only once fade after use.
 struct OptionBank: View {
     @Environment(ExamSession.self) private var session
     let group: QuestionGroup
-    let matching: QuestionGroup.Matching
+    let matching: MatchingContent
 
     var body: some View {
         let used = matching.reusable ? [] : session.chosenLabels(in: group)
@@ -102,7 +96,7 @@ struct OptionBank: View {
                 .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 8))
                 .opacity(used.contains(option.label) ? 0.4 : 1)
                 .contentShape(.rect)
-                .draggableOption(OptionPayload(groupID: group.id, label: option.label))
+                .draggableOption(OptionPayload(groupId: group.id, label: option.label, source: nil))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("chip-\(group.questions[0].number)-\(option.label)")
             }

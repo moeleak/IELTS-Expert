@@ -1,49 +1,43 @@
-import IELTSPackKit
-import SwiftData
+import IELTSCore
 import SwiftUI
 
 struct MistakesView: View {
     @Environment(Navigator.self) private var navigator
-    @Query(sort: \Mistake.lastWrongAt, order: .reverse) private var mistakes: [Mistake]
     @State private var subject: Subject?
     @State private var showsMastered = false
-    @State private var selection: PersistentIdentifier?
+    @State private var selection: Int64?
     let content: LibraryContent
+    let store: RecordStore
 
     var body: some View {
-        let shown = mistakes.filter { mistake in
-            mistake.packID == content.packID && content.exams[mistake.unitID] != nil && (showsMastered || mistake.masteredAt == nil)
-                && (subject.map { $0.rawValue == mistake.subjectRaw } ?? true)
-        }
-        // Groups mistakes by unit, the most recent first.
-        let order = shown.reduce(into: [String]()) { if !$0.contains($1.unitID) { $0.append($1.unitID) } }
-        let groups = Dictionary(grouping: shown, by: \.unitID)
+        let groups = store.mistakeGroups(in: content, subject: subject, includesMastered: showsMastered)
+        let mistakes = groups.flatMap(\.mistakes)
         List(selection: $selection) {
-            ForEach(order, id: \.self) { unitID in
+            ForEach(groups) { group in
                 Section {
-                    ForEach((groups[unitID] ?? []).sorted { $0.number < $1.number }) { row($0).tag($0.persistentModelID) }
+                    ForEach(group.mistakes) { row($0).tag($0.id) }
                 } header: {
                     HStack {
-                        Text(content.exams[unitID]?.title ?? "")
-                        Text(content.exams[unitID]?.titleZh ?? "").foregroundStyle(.secondary)
+                        Text(group.unit.title)
+                        Text(group.unit.titleZh ?? "").foregroundStyle(.secondary)
                         Spacer()
-                        Button("Practise Again") { navigator.open(.practice(unitID: unitID)) }.buttonStyle(.link)
+                        Button("Practise Again") { navigator.open(.practice(unitId: group.unit.id)) }.buttonStyle(.link)
                     }
                 }
             }
         }
-        .contextMenu(forSelectionType: PersistentIdentifier.self) { ids in
-            if let mistake = mistakes.first(where: { ids.contains($0.persistentModelID) }) {
+        .contextMenu(forSelectionType: Int64.self) { ids in
+            if let mistake = mistakes.first(where: { ids.contains($0.id) }) {
                 Button("Explanations") { open(mistake) }
-                Button(mistake.masteredAt == nil ? "Mark as Mastered" : "Mark as Not Mastered") { mistake.masteredAt = mistake.masteredAt == nil ? .now : nil }
+                Button(mistake.isMastered() ? "Mark as Not Mastered" : "Mark as Mastered") { store.setMastered(mistake, !mistake.isMastered()) }
             }
         } primaryAction: { ids in
-            if let mistake = mistakes.first(where: { ids.contains($0.persistentModelID) }) { open(mistake) }
+            if let mistake = mistakes.first(where: { ids.contains($0.id) }) { open(mistake) }
         }
         .overlay {
-            if shown.isEmpty { ContentUnavailableView("No Mistakes", systemImage: "checkmark.circle", description: Text("Questions you get wrong are collected here when you submit. Answer one correctly later and it is marked as mastered.")) }
+            if mistakes.isEmpty { ContentUnavailableView("No Mistakes", systemImage: "checkmark.circle", description: Text("Questions you get wrong are collected here when you submit. Answer one correctly later and it is marked as mastered.")) }
         }
-        .navigationSubtitle("\(shown.count) questions")
+        .navigationSubtitle("\(mistakes.count) questions")
         .toolbar {
             ToolbarItemGroup {
                 Picker("Subject", selection: $subject) {
@@ -62,13 +56,13 @@ struct MistakesView: View {
             Text("Question \(mistake.number)").monospacedDigit().frame(width: 64, alignment: .leading)
             Text(mistake.lastResponse.isEmpty ? "Not answered" : "Your answer: \(mistake.lastResponse)").foregroundStyle(.secondary).lineLimit(1)
             Spacer()
-            if mistake.masteredAt != nil { Label("Mastered", systemImage: "checkmark").foregroundStyle(.green).font(.caption) }
+            if mistake.isMastered() { Label("Mastered", systemImage: "checkmark").foregroundStyle(.green).font(.caption) }
             if mistake.wrongCount > 1 { Text("Wrong \(mistake.wrongCount) times").font(.caption).foregroundStyle(.orange) }
             Button("Explanations", systemImage: "chevron.right") { open(mistake) }.labelStyle(.iconOnly).buttonStyle(.borderless)
         }
     }
 
     private func open(_ mistake: Mistake) {
-        navigator.open(.mistake(unitID: mistake.unitID, number: mistake.number, response: mistake.lastResponse))
+        navigator.open(.mistake(unitId: mistake.unitId, number: mistake.number, response: mistake.lastResponse))
     }
 }

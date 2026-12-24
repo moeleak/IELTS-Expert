@@ -1,4 +1,4 @@
-import IELTSPackKit
+import IELTSCore
 import SwiftUI
 
 /// Text that can be selected, highlighted and annotated, optionally with blanks. Used by both passages and questions.
@@ -52,13 +52,12 @@ struct TextStyle {
 }
 
 extension AnnotatedText where Blank == EmptyView {
-    init(_ content: TextContent, anchor: String, style: TextStyle = TextStyle(), evidence: NSRange? = nil, onClick: (() -> Void)? = nil) {
-        self.init(content: content, anchor: anchor, style: style, evidence: evidence, onClick: onClick) { _ in EmptyView() }
+    init(_ inlines: [Inline], anchor: String, style: TextStyle = TextStyle()) {
+        self.init(content: textContent(inlines: inlines), anchor: anchor, style: style) { _ in EmptyView() }
     }
 
-    init(_ inlines: [Inline], anchor: String, style: TextStyle = TextStyle()) { self.init(TextContent(inlines), anchor: anchor, style: style) }
-
-    init(_ text: String, anchor: String, style: TextStyle = TextStyle(), onClick: (() -> Void)? = nil) {
-        self.init(TextContent(text), anchor: anchor, style: style, onClick: onClick)
+    init(_ text: String, anchor: String, style: TextStyle = TextStyle(), evidence: NSRange? = nil, onClick: (() -> Void)? = nil) {
+        // Only blanks and text with a style of its own need parts.
+        self.init(content: TextContent(text: text, parts: []), anchor: anchor, style: style, evidence: evidence, onClick: onClick) { _ in EmptyView() }
     }
 }

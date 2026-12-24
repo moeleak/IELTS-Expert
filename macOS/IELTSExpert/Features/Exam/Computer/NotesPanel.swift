@@ -1,36 +1,12 @@
-import IELTSPackKit
-import SwiftData
+import IELTSCore
 import SwiftUI
 
 /// The notes panel on the right: lists every note in the passage and questions, to edit or delete in place.
 struct NotesPanel: View {
-    struct Source {
-        let unitID: String
-        let part: Int
-        /// Nil for writing tasks.
-        var unit: ExamUnit?
-    }
-
-    private struct Note: Identifiable {
-        let annotation: Annotation
-        var id: ObjectIdentifier { ObjectIdentifier(annotation) }
-    }
-
     static let width: CGFloat = 300
 
     @Environment(\.examTheme) private var theme
-    @Environment(\.modelContext) private var context
-    @Environment(ExamNotes.self) private var notes
-    @Query private var annotations: [Annotation]
-    private let sources: [Source]
-    private let packID: String
-
-    init(sources: [Source], packID: String) {
-        self.sources = sources
-        self.packID = packID
-        let ids = sources.map(\.unitID)
-        _annotations = Query(filter: #Predicate<Annotation> { $0.packID == packID && $0.note != nil && ids.contains($0.unitID) }, sort: \.createdAt)
-    }
+    let notes: ExamNotes
 
     var body: some View {
         if let theme {
@@ -49,61 +25,40 @@ struct NotesPanel: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(spacing: 3) {
-                            // Identified by the object, so that a row and its focus survive when SwiftData replaces the identifier of a new note.
-                            ForEach(sorted.map(Note.init)) { note in
-                                let annotation = note.annotation
-                                NoteRow(annotation: annotation, title: title(annotation), store: RecordStore(context: context, packID: packID)) { proxy.scrollTo(note.id) }
-                            }
+                            ForEach(notes.items) { item in NoteRow(notes: notes, item: item) { proxy.scrollTo(item.id) } }
                         }
                         .padding(.top, 3)
                         .padding(.leading, 3)
                     }
                 }
-                .overlay { if annotations.isEmpty { Text("Select any text, then choose Note.").foregroundStyle(theme[\.faint]).multilineTextAlignment(.center).padding(24) } }
+                .overlay { if notes.items.isEmpty { Text("Select any text, then choose Note.").foregroundStyle(theme[\.faint]).multilineTextAlignment(.center).padding(24) } }
                 .background(theme[\.sidebar])
             }
             .frame(width: Self.width)
             .overlay(alignment: .leading) { theme[\.hairline].frame(width: 1) }
-            // Deleting the last note closes the panel. It can still be opened without notes.
-            .onChange(of: annotations.isEmpty) { if annotations.isEmpty { notes.isPresented = false } }
         }
-    }
-
-    /// In the order of the text, not of writing, as in the exam.
-    private var sorted: [Annotation] {
-        sources.flatMap { source in
-            let order = ReadingOrder(source.unit)
-            return annotations.filter { $0.unitID == source.unitID }.sorted { order.precedes(($0.key, $0.location), ($1.key, $1.location)) }
-        }
-    }
-
-    private func title(_ annotation: Annotation) -> Text {
-        guard let source = sources.first(where: { $0.unitID == annotation.unitID }) else { return Text("") }
-        var excerpt = annotation.quote ?? ""
-        // Version 1.0 didn't store the quoted text, so take it from the passage.
-        if annotation.quote == nil, let paragraphs = source.unit?.passage?.paragraphs, paragraphs.indices.contains(annotation.paragraph) {
-            excerpt = TextContent(ParagraphContent(paragraphs[annotation.paragraph]).text).quote(annotation.range)
-        }
-        return Text("\(Text("Part \(source.part)").bold())  \(Text(excerpt).italic())")
     }
 }
 
 /// Each row keeps track of its own focus. A focus shared by the whole panel can't move to a new note, because its row doesn't exist yet when the note is requested.
 private struct NoteRow: View {
     @Environment(\.examTheme) private var theme
-    @Environment(ExamNotes.self) private var notes
     @FocusState private var isFocused: Bool
-    @Bindable var annotation: Annotation
-    let title: Text
-    let store: RecordStore
+    let notes: ExamNotes
+    let item: NoteItem
     let scrollToRow: () -> Void
+
+    /// Read the note from the panel, not from the last update of this view: the field asks for it again while someone types.
+    private var text: Binding<String> {
+        Binding { notes.items.first { $0.id == item.id }?.annotation.note ?? "" } set: { notes.write($0, to: item.id) }
+    }
 
     var body: some View {
         if let theme {
-            let isRequested = notes.requested === annotation
+            let isRequested = notes.requested == item.id
             VStack(alignment: .leading, spacing: 16) {
-                title.lineLimit(3)
-                TextField("Start typing your note", text: Binding(get: { annotation.note ?? "" }, set: { annotation.note = $0 }), axis: .vertical)
+                Text("\(Text("Part \(item.part)").bold())  \(Text(item.annotation.quote).italic())").lineLimit(3)
+                TextField("Start typing your note", text: text, axis: .vertical)
                     .textFieldStyle(.plain)
                     .foregroundStyle(theme[isFocused && theme.contrast != .blackOnWhite ? \.annotatedText : \.text])
                     .focused($isFocused)
@@ -115,7 +70,7 @@ private struct NoteRow: View {
                     .contentShape(.rect)
                     .onTapGesture { isFocused = true }
                     .accessibilityIdentifier("note-field")
-                Button { store.delete(annotation) } label: { Text(verbatim: "Delete") }
+                Button { notes.delete(item.id) } label: { Text(verbatim: "Delete") }
                     .buttonStyle(.plain)
                     .foregroundStyle(theme[isFocused ? \.annotatedText : \.link])
                     .frame(maxWidth: .infinity, alignment: .trailing)
@@ -128,10 +83,8 @@ private struct NoteRow: View {
                 guard isRequested else { return }
                 isFocused = true
                 scrollToRow()
-                notes.requested = nil
+                notes.focused()
             }
-            .onChange(of: isFocused) { store.save() }
-            .onDisappear { store.save() }
         }
     }
 }

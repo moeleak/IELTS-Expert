@@ -1,3 +1,4 @@
+import IELTSCore
 import SwiftUI
 
 extension FocusedValues {
@@ -18,7 +19,7 @@ struct AppCommands: Commands {
     var body: some Commands {
         SidebarCommands()
         CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") { Task { await UpdateAlert.check(updates, installedPack: library.onlinePackVersion) } }
+            Button("Check for Updates…") { Task { await UpdateAlert.check(updates) } }
                 .disabled(updates.isChecking || navigator.activity != nil)
         }
         CommandGroup(replacing: .newItem) {

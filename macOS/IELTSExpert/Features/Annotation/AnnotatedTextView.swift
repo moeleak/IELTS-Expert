@@ -1,5 +1,5 @@
 import AppKit
-import SwiftData
+import IELTSCore
 import SwiftUI
 
 /// The part of `AnnotatedText` that displays and selects text.
@@ -185,12 +185,12 @@ final class AnnotatedTextView: NSTextView {
     }
 
     @objc private func deleteMark(_ item: NSMenuItem) {
-        if let id = item.representedObject as? PersistentIdentifier { annotations?.delete(id) }
+        if let id = item.representedObject as? Int64 { annotations?.delete(id) }
     }
 
     private func add(_ range: NSRange, note: String?) {
         guard let display else { return }
-        annotations?.add(anchor, range, display.content, note)
+        annotations?.add(anchor, range, display.content.text, note)
     }
 
     private func deleteTitle(for marks: [AnnotationMark]) -> String {

@@ -31,6 +31,7 @@ public final class ExamSession: Synced {
     @ObservationIgnored private let questions: [Int: Question]
     @ObservationIgnored private let markerLists: [String: [QuestionMarker]]
     @ObservationIgnored private let gaps: [String: [HeadingGap]]
+    @ObservationIgnored private let paragraphLists: [String: [ParagraphContent]]
     @ObservationIgnored private let groupsInPassage: Set<String>
     @ObservationIgnored private let groupsWithLetters: Set<String>
 
@@ -45,6 +46,7 @@ public final class ExamSession: Synced {
         questions = Dictionary(groups.flatMap(\.questions).map { ($0.number, $0) }) { first, _ in first }
         markerLists = Dictionary(units.enumerated().map { ($1.id, core.markers(unitIndex: $0)) }) { first, _ in first }
         gaps = Dictionary(units.enumerated().map { ($1.id, core.headingGaps(unitIndex: $0)) }) { first, _ in first }
+        paragraphLists = Dictionary(units.map { ($0.id, ($0.passage?.paragraphs ?? []).map(paragraphContent)) }) { first, _ in first }
         groupsInPassage = Set(groups.map(\.id).filter(core.isInPassage))
         groupsWithLetters = Set(groups.map(\.id).filter(core.showsOptionLetters))
         sync()
@@ -59,6 +61,9 @@ public final class ExamSession: Synced {
     public func question(_ number: Int) -> Question? { questions[number] }
     /// The cells of the navigation in the exam style.
     public func markers(in unit: ExamUnit) -> [QuestionMarker] { markerLists[unit.id] ?? [] }
+    public func marker(of number: Int) -> QuestionMarker? { markerLists.values.joined().first { $0.numbers.contains(number) } }
+    /// The text of each paragraph of the passage, and where its sentences are.
+    public func paragraphs(in unit: ExamUnit) -> [ParagraphContent] { paragraphLists[unit.id] ?? [] }
     /// The gap of a heading question sits right above its paragraph.
     public func headingGap(above paragraph: Int, in unit: ExamUnit) -> HeadingGap? { gaps[unit.id]?.first { $0.paragraph == paragraph } }
     /// Whether all gaps of a group are in the passage, so that it has none below its instructions.

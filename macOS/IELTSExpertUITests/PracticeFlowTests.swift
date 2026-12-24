@@ -1,6 +1,6 @@
 import AppKit
 import CoreAudio
-import IELTSPackKit
+import IELTSCore
 import XCTest
 
 /// Walks through the main flows, reading the answers straight from the pack. `make test-ui` passes its path in PACK_PATH; tests are skipped without it.
@@ -19,11 +19,11 @@ final class PracticeFlowTests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         guard let path = ProcessInfo.processInfo.environment["PACK_PATH"], !path.isEmpty else { throw XCTSkip("PACK_PATH is not set") }
-        let reader = try await PackReader(contentsOf: URL(fileURLWithPath: path))
-        catalog = try await reader.catalog()
+        let content = try await LibraryContent(contentsOf: URL(fileURLWithPath: path))
+        catalog = content.catalog
         units = []
-        for summary in catalog.exams { units.append(try await reader.exam(summary.id)) }
-        spelling = try await reader.spelling(catalog.spelling[0].id)
+        for summary in catalog.exams { units.append(try await content.exam(summary.id)) }
+        spelling = try await content.spelling(catalog.spelling[0].id)
         support = FileManager.default.temporaryDirectory.appendingPathComponent("IELTSExpertUITests-\(UUID().uuidString)", isDirectory: true)
         launch()
     }
@@ -84,7 +84,7 @@ final class PracticeFlowTests: XCTestCase {
         let total = unit.questions.count
         XCTAssertEqual(element("score").value as? String ?? element("score").label, "\(total - 1) / \(total)")
         assertInsideWindow(evidence, "number-\(unit.questions[0].number)", "questions", "explanations")
-        capture("review-\(subject.rawValue)")
+        capture("review-\(subject)")
         if subject == .listening {
             let sentence = window.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sentence-'")).firstMatch
             XCTAssertNotNil(sentence.label.range(of: #"^\d+:\d\d\b"#, options: .regularExpression), "The sentence doesn't show when it starts: \(sentence.label)")
@@ -93,7 +93,7 @@ final class PracticeFlowTests: XCTestCase {
         element("number-\(wrong)").click()
         element("locate").click()
         XCTAssert(element(evidence).exists)
-        capture("evidence-\(subject.rawValue)")
+        capture("evidence-\(subject)")
         element("close-activity").click()
 
         app.terminate()
@@ -112,7 +112,7 @@ final class PracticeFlowTests: XCTestCase {
         reopen()
         XCTAssert(element("score").waitForExistence(timeout: 5))
         XCTAssertEqual(element("number-\(wrong)").value as? String, "Incorrect")
-        capture("reopened-\(subject.rawValue)")
+        capture("reopened-\(subject)")
         // Without an answer, a new attempt leaves nothing. With one it is continued.
         retake()
         element("close-activity").click()
@@ -292,12 +292,12 @@ final class PracticeFlowTests: XCTestCase {
             let subject: Subject = [.judgement, .headings, .paragraphLocating].contains(kind) ? .reading : .listening
             let unit = try unit(subject) { $0.groups.contains { $0.kind == kind } }
             let group = try XCTUnwrap(unit.groups.first { $0.kind == kind })
-            open(unit, in: "sidebar-\(subject.rawValue)")
+            open(unit, in: "sidebar-\(subject)")
             let question = group.questions[0]
             element("number-\(question.number)").click()
             try answer(question, in: group, wrongly: false)
             XCTAssertEqual(element("number-\(question.number)").value as? String, "Answered", "\(kind)")
-            capture("kind-\(kind.rawValue)")
+            capture("kind-\(kind)")
             element("close-activity").click()
             XCTAssert(element("sidebar-listening").waitForExistence(timeout: 5))
         }
@@ -423,7 +423,7 @@ final class PracticeFlowTests: XCTestCase {
             let subject: Subject = [.judgement, .headings, .paragraphLocating].contains(kind) ? .reading : .listening
             let unit = try unit(subject) { $0.groups.contains { $0.kind == kind } }
             let group = try XCTUnwrap(unit.groups.first { $0.kind == kind })
-            open(unit, in: "sidebar-\(subject.rawValue)")
+            open(unit, in: "sidebar-\(subject)")
             if subject == .listening { element("start-audio").click() }
             let first = group.questions[0].number
             element("number-\(first)").click()
@@ -431,7 +431,7 @@ final class PracticeFlowTests: XCTestCase {
             let isMultiple = if case .multiChoice = group.body { true } else { false }
             for question in isMultiple ? group.questions : [group.questions[0]] { try answer(question, in: group, wrongly: false) }
             XCTAssertEqual(element("number-\(first)").value as? String, "Answered", "\(kind)")
-            capture("exam-\(kind.rawValue)")
+            capture("exam-\(kind)")
             exitComputerStyle()
         }
     }

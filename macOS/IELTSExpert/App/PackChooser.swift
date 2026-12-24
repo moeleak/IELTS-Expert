@@ -1,3 +1,4 @@
+import IELTSCore
 import SwiftUI
 
 /// The first screen of the standard edition: where should the questions come from?
@@ -12,7 +13,7 @@ struct PackChooser: View {
                 Text("You can change this later in Settings.").foregroundStyle(.secondary)
             }
             HStack(spacing: 16) {
-                if library.online != nil {
+                if library.hasOnlinePack {
                     PackCard(title: "Online Pack", symbol: "icloud.and.arrow.down", detail: "Each exercise is downloaded when you open it. You can also download everything at once.") {
                         Task { await library.openOnlinePack() }
                     }

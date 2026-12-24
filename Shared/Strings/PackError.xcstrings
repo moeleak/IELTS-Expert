@@ -392,23 +392,6 @@
         }
       }
     },
-    "the response is invalid" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "the response is invalid"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无效的响应"
-          }
-        }
-      }
-    },
     "the server didn’t answer in time" : {
       "extractionState" : "manual",
       "localizations" : {

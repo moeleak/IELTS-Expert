@@ -1,11 +1,9 @@
-import IELTSPackKit
-import SwiftData
+import IELTSCore
 import SwiftUI
 
 struct MainView: View {
     @Environment(Navigator.self) private var navigator
-    @Query(filter: #Predicate<Mistake> { $0.masteredAt == nil }) private var openMistakes: [Mistake]
-    let content: LibraryContent
+    let practice: Practice
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -21,27 +19,27 @@ struct MainView: View {
             // Has to come last, because removing the button drops the widths that were set before it.
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 280)
         } detail: {
-            detail.navigationTitle((navigator.section ?? .listening).label)
+            detail.navigationTitle((navigator.section ?? .listening).label())
         }
         .background { SidebarButton(columns: $navigator.columns) }
     }
 
     private func rows(_ sections: [SidebarSection]) -> some View {
         ForEach(sections, id: \.self) { section in
-            Label(section.label, systemImage: section.symbol)
-                .badge(section == .mistakes ? openMistakes.count { $0.packID == content.packID } : 0)
+            Label(section.label(), systemImage: section.symbol)
+                .badge(section == .mistakes ? practice.store.openMistakeCount : 0)
                 .tag(section)
-                .accessibilityIdentifier("sidebar-\(section.rawValue)")
+                .accessibilityIdentifier(section.identifier())
         }
     }
 
     @ViewBuilder
     private var detail: some View {
         switch navigator.section ?? .listening {
-        case .mock: MockExamView(content: content)
-        case .history: HistoryView(content: content)
-        case .mistakes: MistakesView(content: content)
-        case let section: LibraryView(section: section, content: content).id(section)
+        case .mock: MockExamView(practice: practice)
+        case .history: HistoryView(content: practice.content, store: practice.store)
+        case .mistakes: MistakesView(content: practice.content, store: practice.store)
+        case let section: LibraryView(section: section, content: practice.content, store: practice.store).id(section)
         }
     }
 }

@@ -1,3 +1,4 @@
+import IELTSCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -9,6 +10,8 @@ struct RootView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(UpdateModel.self) private var updates
     @Environment(Navigator.self) private var navigator
+    @State private var practices = Practices()
+    let records: RecordDatabase
 
     var body: some View {
         @Bindable var library = library
@@ -20,10 +23,11 @@ struct RootView: View {
             case .choosing: PackChooser()
             case .failed(let message): failure(message)
             case .ready(let content):
+                let practice = practices.practice(with: content, in: records)
                 if let activity = navigator.activity {
-                    ActivityView(activity: activity, content: content).id(activity)
+                    ActivityView(activity: activity, practice: practice).id(activity)
                 } else {
-                    MainView(content: content)
+                    MainView(practice: practice)
                 }
             }
         }
@@ -31,9 +35,9 @@ struct RootView: View {
         .preferredColorScheme(UserDefaults.standard.bool(forKey: "ForceDarkMode") ? .dark : nil)
         #endif
         .task {
-            // Its version is only known once the pack is open.
-            await library.open()
-            await updates.runAutomaticChecks { library.onlinePackVersion }
+            // The pack is still open when the window comes back.
+            if library.content == nil { await library.open() }
+            updates.startAutomaticChecks()
         }
         .onOpenURL { open($0) }
         .dropDestination(for: URL.self) { urls, _ in
@@ -52,6 +56,22 @@ struct RootView: View {
         } message: {
             Text(library.alert ?? "")
         }
+        .overlay(alignment: .top) { if let message = records.failure { recordFailure(message) } }
+    }
+
+    /// An alert would interrupt an exam.
+    private func recordFailure(_ message: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+            Text(message).textSelection(.enabled)
+            Button("Close", systemImage: "xmark") { records.failure = nil }.labelStyle(.iconOnly).buttonStyle(.borderless)
+        }
+        .padding(12)
+        .floatingSurface()
+        .padding(12)
+        .frame(maxWidth: 640)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("record-failure")
     }
 
     private func open(_ url: URL) {
@@ -74,8 +94,20 @@ struct RootView: View {
         } actions: {
             Button("Try Again") { Task { await library.open() } }.buttonStyle(.borderedProminent)
             if library.canChoosePack { Button("Choose a File…") { library.isChoosingPack = true } }
-            if library.online != nil, !library.usesOnlinePack { Button("Use the Online Pack") { Task { await library.openOnlinePack() } } }
+            if library.hasOnlinePack, !library.usesOnlinePack { Button("Use the Online Pack") { Task { await library.openOnlinePack() } } }
             UpdateLink()
         }
+    }
+}
+
+/// Keeps the lists of records that were already read as long as the same pack is open.
+private final class Practices {
+    private var current: Practice?
+
+    func practice(with content: LibraryContent, in records: RecordDatabase) -> Practice {
+        if let current, current.content == content { return current }
+        let practice = Practice(content: content, store: RecordStore(database: records, packID: content.packID), outputs: SystemAudio())
+        current = practice
+        return practice
     }
 }
