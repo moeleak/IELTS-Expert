@@ -18,9 +18,6 @@ public static class TextRanges
             var start = Math.Max(span.Start, other.Start);
             return TextSpan.Between(start, Math.Min(span.End, other.End));
         }
-
-        /// <summary>The smallest range that covers both.</summary>
-        public TextSpan Union(TextSpan other) => TextSpan.Between(Math.Min(span.Start, other.Start), Math.Max(span.End, other.End));
     }
 
     extension(EvidenceRequest evidence)

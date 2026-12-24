@@ -1,4 +1,3 @@
-
 namespace IELTSExpert.Core;
 
 /// <summary>The three text sizes of the exam options; the value is the body size.</summary>

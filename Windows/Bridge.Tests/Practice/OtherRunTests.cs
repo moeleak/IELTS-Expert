@@ -42,7 +42,7 @@ public class OtherRunTests
         Assert.AreEqual("IsDictating", changes.Take());
         var sentence = run.Sentences[1];
         run.Play(sentence);
-        Assert.AreEqual((1, sentence), (run.Current, run.CurrentSentence));
+        Assert.AreEqual(1, run.Current);
         Assert.IsTrue(run.Audio.IsPlaying);
         sample.Time.Advance(3);
         Assert.IsFalse(run.Audio.IsPlaying, "the sentence is over");

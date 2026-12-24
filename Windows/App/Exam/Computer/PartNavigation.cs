@@ -19,6 +19,7 @@ internal sealed partial class PartNavigation : UserControl
     private readonly ExamTheme theme;
     private readonly ExamSession session;
     private readonly List<(QuestionMarker Marker, ExamCell Cell)> cells = [];
+
     /// <summary>The other parts with the number of their questions.</summary>
     private readonly List<(int Index, int Count, TextBlock Progress)> others = [];
     private readonly List<TextBlock> labels = [];
