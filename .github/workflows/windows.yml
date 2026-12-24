@@ -97,9 +97,10 @@ jobs:
               $open = $watch.ElapsedMilliseconds
               Start-Sleep 3
               if ($play.Current.Name -eq 'Pause') { Click (Find $element 'play-pause') 1; Start-Sleep 1 }
-              $parts = foreach ($part in 1..5) { Used $app 10 }; $paused = $parts[4]
-              Click (Find $element 'play-pause') 1; Start-Sleep 1
-              $playing = Used $app 5
+              $paused = 0
+              # The track has 8 seconds, so it has ended before the next click.
+              $parts = foreach ($part in 1..7) { Click (Find $element 'play-pause') 1; Start-Sleep 1; Used $app 5; Start-Sleep 4 }
+              $playing = $parts[6]
               $name = (Find $element 'play-pause').Current.Name
               [pscustomobject]@{ round = $round; version = $version; window = $window; list = $list; used = $used; idle = $idle; workingSet = $workingSet; private = $private; threads = $threads; mock = $mock; open = $open; paused = $paused; playing = $playing; parts = ($parts | ForEach-Object { [int] $_ }) -join '/'; state = $name; after = [int] ($app.PrivateMemorySize64 / 1MB) }
               Stop-Process $app; $app.WaitForExit()
