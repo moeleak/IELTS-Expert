@@ -197,10 +197,11 @@ mod tests {
         };
         // The passage may be shorter after an update of the pack.
         let annotations = vec![old(2, 5), old(3, 100), old(12, 5)];
-        assert!(database.import_records(&ImportedRecords {
+        let records = ImportedRecords {
             annotations,
             ..Default::default()
-        }));
+        };
+        assert!(database.import_records(&records, std::time::SystemTime::UNIX_EPOCH));
         let unit = exam_unit();
         let notes = read_notes([NoteSource::from(&unit)], &store);
         let quotes: Vec<_> = notes

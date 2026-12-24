@@ -1,5 +1,8 @@
 use super::*;
 
+/// When the old file was changed for the last time. The tests that read it once don't look at it.
+const CHANGED: SystemTime = SystemTime::UNIX_EPOCH;
+
 fn mistake(
     unit_id: &str,
     number: Num,
@@ -93,9 +96,9 @@ fn old_records_are_taken_over_once() {
         essays: vec![essay.clone()],
         spelling: vec![spelling("France", 5, 3, false, time)],
     };
-    assert!(!fixture.database.has_imported());
-    assert!(fixture.database.import_records(&records));
-    assert!(fixture.database.has_imported());
+    assert!(!fixture.database.has_imported(CHANGED));
+    assert!(fixture.database.import_records(&records, CHANGED));
+    assert!(fixture.database.has_imported(CHANGED));
 
     assert_eq!([attempt].as_slice(), store.attempts());
     let other_store = RecordStore::new(fixture.database.clone(), "other".into());
@@ -149,7 +152,7 @@ fn old_records_are_taken_over_once() {
     store.delete_annotation(annotations[0].id);
     fixture.record_spelling("s", "France", true);
     let before = dump(&fixture.database);
-    assert!(fixture.database.import_records(&records));
+    assert!(fixture.database.import_records(&records, CHANGED));
     assert_eq!(before, dump(&fixture.database));
     assert_eq!(
         (2, 2),
@@ -170,10 +173,13 @@ fn annotations_from_first_version_are_kept() {
         },
         ..highlight(0, Some("Old note"), fixture.now())
     };
-    assert!(fixture.database.import_records(&ImportedRecords {
-        annotations: vec![old],
-        ..Default::default()
-    }));
+    assert!(fixture.database.import_records(
+        &ImportedRecords {
+            annotations: vec![old],
+            ..Default::default()
+        },
+        CHANGED
+    ));
     let annotations = fixture.annotations();
     assert_eq!(1, annotations.len());
     let annotation = &annotations[0];
@@ -272,7 +278,7 @@ fn new_records_are_kept_beside_old_ones() {
             spelling("milk", 1, 1, false, old),
         ],
     };
-    assert!(fixture.database.import_records(&records));
+    assert!(fixture.database.import_records(&records, CHANGED));
 
     assert_eq!([known, old_attempt].as_slice(), store.attempts());
     assert_eq!([new_draft.clone(), old_draft].as_slice(), store.essays());
@@ -350,16 +356,16 @@ fn a_failed_import_leaves_nothing_behind() {
     fixture
         .database
         .execute("ALTER TABLE spelling RENAME TO away");
-    assert!(!fixture.database.import_records(&records));
+    assert!(!fixture.database.import_records(&records, CHANGED));
     fixture
         .database
         .execute("ALTER TABLE away RENAME TO spelling");
     assert_eq!(1, fixture.store.revisions().failures);
     assert_eq!(1, fixture.store.attempts().len());
-    assert!(!fixture.database.has_imported());
+    assert!(!fixture.database.has_imported(CHANGED));
     let schema = |dump: &[String]| dump.iter().filter(|row| row.contains("imports")).count();
     assert_eq!((0, 0), (schema(&before), schema(&dump(&fixture.database))));
-    assert!(fixture.database.import_records(&records));
+    assert!(fixture.database.import_records(&records, CHANGED));
     assert_eq!(2, fixture.store.attempts().len());
 }
 
@@ -368,17 +374,117 @@ fn an_import_is_remembered_after_a_restart() {
     let folder = tempfile::tempdir().unwrap();
     let path = path_in(&folder, "Records.sqlite");
     let first = Fixture::new(&path);
-    assert!(first.database.import_records(&ImportedRecords::default()));
+    assert!(
+        first
+            .database
+            .import_records(&ImportedRecords::default(), CHANGED)
+    );
     first.database.close();
     assert!(
-        !first.database.has_imported()
-            && !first.database.import_records(&ImportedRecords::default())
+        !first.database.has_imported(CHANGED)
+            && !first
+                .database
+                .import_records(&ImportedRecords::default(), CHANGED)
     );
     let second = Fixture::new(&path);
-    assert!(second.database.has_imported());
-    assert!(second.database.import_records(&ImportedRecords {
-        attempts: vec![second.attempt()],
-        ..Default::default()
-    }));
+    assert!(second.database.has_imported(CHANGED));
+    assert!(second.database.import_records(
+        &ImportedRecords {
+            attempts: vec![second.attempt()],
+            ..Default::default()
+        },
+        CHANGED
+    ));
     assert!(second.store.attempts().is_empty());
+}
+
+/// The user goes back to the old version for a while, which goes on with its own file.
+#[test]
+fn what_the_old_version_adds_later_is_taken_over_too() {
+    let fixture = Fixture::default();
+    let (database, store) = (&fixture.database, &fixture.store);
+    let old = fixture.now();
+    let [continued, deleted, finished] = [1.0, 2.0, 3.0].map(|elapsed| Attempt {
+        elapsed,
+        ..fixture.attempt()
+    });
+    let draft = fixture.essay();
+    let mut records = ImportedRecords {
+        attempts: vec![continued.clone(), deleted.clone(), finished.clone()],
+        mistakes: vec![mistake("u", 1, 2, old), mistake("u", 2, 1, old)],
+        annotations: vec![highlight(4, Some("deleted"), old)],
+        essays: vec![draft.clone()],
+        spelling: vec![
+            spelling("France", 5, 3, false, old),
+            spelling("tea", 1, 1, false, old),
+        ],
+    };
+    assert!(database.import_records(&records, old));
+
+    // First with the new version, then with the old one.
+    fixture.clock.advance(100.0);
+    store.delete_attempt(deleted.id);
+    store.delete_annotation(fixture.annotations()[0].id);
+    fixture.record_spelling("s", "tea", true);
+    let finished = Attempt {
+        submitted_at: Some(fixture.now()),
+        updated_at: fixture.now(),
+        ..finished
+    };
+    fixture.save(finished.clone());
+    fixture.clock.advance(100.0);
+    let later = fixture.now();
+    records.attempts[0].elapsed = 50.0;
+    records.attempts[0].updated_at = later;
+    let added = fixture.attempt();
+    records.attempts.push(added.clone());
+    records.mistakes[0].wrong_count = 3;
+    records.mistakes[0].last_wrong_at = later;
+    records.mistakes[1].mastered_at = Some(later);
+    records.annotations.push(highlight(20, None, later));
+    records.essays[0].text = "Longer".into();
+    records.essays[0].updated_at = later;
+    records.spelling[0] = spelling("France", 6, 3, true, later);
+    assert!(!database.has_imported(later));
+    assert!(database.import_records(&records, later));
+    assert!(database.has_imported(later) && database.has_imported(old));
+
+    let mut attempts = store.attempts();
+    attempts.sort_by(|a, b| a.elapsed.total_cmp(&b.elapsed));
+    let continued = Attempt {
+        elapsed: 50.0,
+        updated_at: later,
+        ..continued
+    };
+    assert_eq!([finished, continued, added].as_slice(), attempts);
+    assert_eq!("Longer", store.draft("w".into()).unwrap().text);
+    assert_eq!(1, store.essays().len());
+    let mut mistakes = store.mistakes();
+    mistakes.sort_by_key(|mistake| mistake.number);
+    let mistakes: Vec<_> = mistakes
+        .iter()
+        .map(|mistake| (mistake.wrong_count, mistake.mastered_at))
+        .collect();
+    assert_eq!([(3, None), (1, Some(later))].as_slice(), mistakes);
+    let notes: Vec<_> = fixture
+        .annotations()
+        .into_iter()
+        .map(|annotation| annotation.note)
+        .collect();
+    assert_eq!(vec![None], notes);
+    let words: Vec<_> = store
+        .spelling()
+        .into_iter()
+        .map(|word| (word.item_id, word.attempts, word.mistakes, word.is_mastered))
+        .collect();
+    let expected = [("France".into(), 6, 3, true), ("tea".into(), 2, 1, true)];
+    assert_eq!(expected.as_slice(), words);
+
+    let before = dump(database);
+    fixture.clock.advance(100.0);
+    assert!(database.import_records(&records, fixture.now()));
+    let changed = dump(database)
+        .into_iter()
+        .filter(|row| !before.contains(row));
+    assert_eq!(0, changed.count(), "it was only opened");
 }

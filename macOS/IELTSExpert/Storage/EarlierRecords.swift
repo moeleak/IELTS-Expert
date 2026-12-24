@@ -2,13 +2,13 @@ import Foundation
 import IELTSCore
 import SwiftData
 
-/// The records of the versions up to 1.0, which kept them with SwiftData. They are taken over once; their file stays where it is.
+/// The records of the versions up to 1.0, which kept them with SwiftData. Their file stays where it is, so that the user can go back to such a version. What was added there is taken over the next time.
 enum EarlierRecords {
     private static let file = "Records.store"
     /// How often taking over has begun without coming to an end.
     private static let interruptionsKey = "InterruptedRecordImports"
 
-    /// Takes over the records in a folder unless that was already done. Call this right after opening the database, before anything is shown.
+    /// Takes over the records in a folder unless there are no new ones. Call this right after opening the database, before anything is shown.
     ///
     /// Returns a message for the user when it failed. The app can be used anyway, and tries again the next time it starts; records that were added meanwhile are kept.
     static func takeOver(from folder: URL, into database: RecordDatabase, defaults: UserDefaults = .standard) -> String? {
@@ -19,7 +19,7 @@ enum EarlierRecords {
 
     private static func failure(from folder: URL, into database: RecordDatabase, defaults: UserDefaults) -> String? {
         let store = folder.appending(path: file)
-        guard !database.hasImported, FileManager.default.fileExists(atPath: store.path) else { return nil }
+        guard let changed = lastChange(of: store), !database.hasImported(changedAt: changed) else { return nil }
 
         // SwiftData ends the app when it doesn't understand a file, instead of throwing an error. The app has to start anyway, so leave the file alone for once after that.
         let interruptions = defaults.integer(forKey: interruptionsKey)
@@ -32,12 +32,18 @@ enum EarlierRecords {
 
         do {
             let records = try read(store)
-            guard !database.importRecords(records) else { return nil }
+            guard !database.importRecords(records, changedAt: changed) else { return nil }
             defer { database.failure = nil }
             return database.failure ?? ""
         } catch {
             return error.localizedDescription
         }
+    }
+
+    /// The latest changes may still be in the second file. Nil when there is no store.
+    private static func lastChange(of store: URL) -> Date? {
+        guard FileManager.default.fileExists(atPath: store.path) else { return nil }
+        return ["", "-wal"].compactMap { try? FileManager.default.attributesOfItem(atPath: store.path + $0)[.modificationDate] as? Date }.max()
     }
 
     /// Reads a copy, because SwiftData changes a file just by opening it.
@@ -46,7 +52,6 @@ enum EarlierRecords {
         let folder = files.temporaryDirectory.appending(path: "EarlierRecords-\(UUID().uuidString)", directoryHint: .isDirectory)
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: folder) }
-        // The latest changes may still be in the second file.
         for suffix in ["", "-wal", "-shm"] where files.fileExists(atPath: store.path + suffix) {
             try files.copyItem(atPath: store.path + suffix, toPath: folder.appending(path: file).path + suffix)
         }

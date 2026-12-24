@@ -24,13 +24,13 @@ public final class RecordDatabase: Synced {
         group.add(self)
     }
 
-    /// Whether the records of earlier versions of the app were already taken over.
-    public var hasImported: Bool { core.hasImported() }
+    /// Whether everything in the file of the earlier versions was already taken over. `changedAt` is when that file was last changed.
+    public func hasImported(changedAt: Date) -> Bool { core.hasImported(changedAt: changedAt) }
 
-    /// Takes over the records of earlier versions, all or none of them. Nothing happens the second time.
+    /// Takes over the records of earlier versions, all or none of them. Nothing happens the second time, unless the file was changed since then: that adds what is newer.
     ///
     /// Returns false when they can't be saved; the reason is in `failure`.
-    public func importRecords(_ records: ImportedRecords) -> Bool { group.change { core.importRecords(records: records) } }
+    public func importRecords(_ records: ImportedRecords, changedAt: Date) -> Bool { group.change { core.importRecords(records: records, changedAt: changedAt) } }
 
     /// Closes the file at the end of the app.
     public func close() { group.change { core.close() } }

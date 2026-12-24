@@ -122,6 +122,29 @@ import Testing
         reopened.close()
     }
 
+    /// The user goes back to the old version, which goes on with its own file, and later comes back.
+    @Test func whatTheOldVersionAddsLaterIsTakenOverToo() throws {
+        let records = records
+        try save(records)
+        let database = try openDatabase()
+        #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
+        let store = RecordStore(database: database, packID: "pack")
+        store.deleteAttempt(records.attempts[0].id)
+
+        let later = Date.now + 1
+        try save(.init(
+            attempts: [
+                .init(
+                    id: UUID(), packId: "pack", subject: .reading, isMock: false, title: "Later", unitIds: ["r2"], startedAt: later, updatedAt: later, submittedAt: later, elapsed: 5,
+                    responses: [1: "TRUE"], flagged: [], correct: 1, total: 1)
+            ], mistakes: [], annotations: [], essays: [], spelling: []))
+        #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
+        // What was deleted here stays deleted.
+        #expect(Set(store.attempts.map(\.title)) == ["Passage 1", "Later"])
+        #expect(store.spelling.map(\.attempts).sorted() == [1, 3] && store.annotations(unitID: "r1").count == 2)
+        database.close()
+    }
+
     /// The file was written by the models of version 1.0.0.
     @Test func aFileOfTheLastVersionIsTakenOver() throws {
         let file = try #require(Bundle(for: Self.self).url(forResource: "Records-1.0.0", withExtension: "store"))
@@ -165,7 +188,7 @@ import Testing
         try Data("This is not a store.".utf8).write(to: store)
         let database = try openDatabase()
         #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) != nil)
-        #expect(!database.hasImported)
+        #expect(!database.hasImported(changedAt: day))
         #expect(database.failure == nil)
 
         // The app works meanwhile, and what is added stays.
@@ -186,7 +209,7 @@ import Testing
         let database = try openDatabase()
         defaults.set(2, forKey: "InterruptedRecordImports")
         #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) != nil)
-        #expect(!database.hasImported)
+        #expect(!database.hasImported(changedAt: day))
         #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
         expect(records, in: database)
         database.close()
@@ -195,7 +218,7 @@ import Testing
     @Test func aNewUserHasNothingToTakeOver() throws {
         let database = try openDatabase()
         #expect(EarlierRecords.takeOver(from: folder, into: database, defaults: defaults) == nil)
-        #expect(!database.hasImported)
+        #expect(!database.hasImported(changedAt: day))
         #expect(!FileManager.default.fileExists(atPath: store.path))
         database.close()
     }
