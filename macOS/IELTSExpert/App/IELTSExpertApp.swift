@@ -7,6 +7,7 @@ struct IELTSExpertApp: App {
     @State private var library: LibraryModel
     @State private var updates: UpdateModel
     @State private var navigator: Navigator
+    @State private var installer: AppInstaller
     private let records: Result<RecordDatabase, any Error>
 
     init() {
@@ -24,6 +25,7 @@ struct IELTSExpertApp: App {
         _library = State(initialValue: library)
         _updates = State(initialValue: updates)
         _navigator = State(initialValue: navigator)
+        _installer = State(initialValue: AppInstaller(navigator: navigator, library: library, updates: updates))
         self.records = records
 
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: nil) { _ in
@@ -54,10 +56,11 @@ struct IELTSExpertApp: App {
             .frame(minWidth: 900, minHeight: 600)
             .environment(library)
             .environment(updates)
+            .environment(installer)
             .environment(navigator)
         }
         .defaultSize(width: 1280, height: 820)
-        .commands { AppCommands(library: library, updates: updates, navigator: navigator) }
+        .commands { AppCommands(library: library, updates: updates, installer: installer, navigator: navigator) }
 
         Settings {
             SettingsView()

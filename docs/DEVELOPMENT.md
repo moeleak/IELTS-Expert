@@ -22,9 +22,9 @@ build/    所有产物，可随时删除
 |---|---|---|
 | 安装包 | 内置完整题库，约 2.8 GB | 只含程序 |
 | 题库 | 固定使用内置题库，不能更换 | 可选择本地的 `.ieltspack` 文件，或使用在线题库：按需下载，也可一次下载全部 |
-| 题库更新 | 随 App 更新 | 在线题库在 App 内更新 |
+| 题库更新 | 安装完整离线版时更换，App 内更新只更新程序 | 在线题库在 App 内更新 |
 
-两个版本是同一份程序：App 内有题库包时按离线版运行，否则按普通版运行。Windows 上题库包放在程序目录里。在线题库的地址写在 App 里，用户不能修改；没有设置地址时，普通版只能打开本地题库包。两个版本共用做题记录，互相替换安装不会丢失。
+两个版本使用同一份程序。Mac 离线版首次安装时内置题库，应用内更新后通过 `IELTSOfflineUpdate` 标记继续使用已保留的题库。Windows 上题库包放在程序目录里。在线题库的地址写在 App 里，用户不能修改；没有设置地址时，普通版只能打开本地题库包。两个版本共用做题记录，互相替换安装不会丢失。
 
 ## 构建
 
@@ -39,7 +39,7 @@ build/    所有产物，可随时删除
 | `make test` | 运行 `test-core` 和 `test-mac-core`；在 Mac 上还有 App 单元测试和界面测试 | 同上；Mac 部分需要 Xcode 26 或更新版本和已登录的桌面 |
 | `make offline` | 生成离线版 DMG | Mac、Xcode、Rust、`build/` 中的题库包 |
 | `make standard` | 生成普通版 DMG | Mac、Xcode、Rust |
-| `make release-files` | 生成离线版 DMG，并分成 GitHub 能接受的大小，放在 `build/release/` | 同 `make offline` |
+| `make release-files` | 生成安装包、离线分卷、签名更新清单和校验文件，放在 `build/release/` | 同 `make offline`，另需 Python 3 和发布用钥匙串 |
 | `make release` | 同上，并创建 GitHub Release 草稿 | 另需登录 `gh` |
 | `make release-files-windows` | 从 GitHub Actions 下载 Windows 安装程序，并分割题库包，放在 `build/release-windows/` | Linux、已登录的 `gh`、`build/` 中的题库包 |
 | `make release-windows` | 同上，并加到 `make release` 创建的草稿里 | 同上 |
@@ -107,12 +107,21 @@ Windows/
 
 每次推送到 `main`，GitHub Actions 都会编译并测试 macOS 版；`Windows/`、`Core/` 或 `Shared/` 有改动时，也会编译并测试 Windows 版。题库不在仓库中，界面测试使用 `make sample` 生成的样例包。
 
+### macOS 应用内更新
+
+Mac 版的更新检查沿用核心库的 GitHub 检查结果，启动后和每隔 24 小时检查一次。用户也可以手动检查。App 内安装使用 [Sparkle](https://sparkle-project.org/) 的标准界面，后台下载和退出安装需要用户开启。调试版不允许替换为正式版。
+
+- `macOS/Info.plist` 的 `SUPublicEDKey` 是验签公钥。对应的 Ed25519 私钥只在发布用 Mac 的登录钥匙串里，账户名为 `com.ieltsexpert.IELTSExpert`。签名工具可能要求授权访问钥匙串。不要把私钥放进源代码、构建参数、CI 日志或 Release。换机前要按照 [Sparkle 的密钥管理说明](https://sparkle-project.org/documentation/#eddsa-ed25519-signatures) 安排安全迁移，不能用新密钥直接替换旧密钥。
+- Xcode 通过 Swift Package Manager 固定 Sparkle 版本。`macOS/Updates/sign.py` 优先用同一包里的工具。打包 GitHub Actions 编译的 App 时，如果本机没有这份依赖，脚本会下载并校验同版本工具。升级 Sparkle 时需要同步更新脚本里的版本和校验值。
+- 普通版使用 `appcast.xml` 和普通版 DMG。离线版使用 `appcast-offline.xml` 和只含程序的 `IELTS-Expert-Offline-Update-<版本>.zip`。首次应用内更新前，离线版将题库保存在当前用户的 `~/Library/Application Support/IELTSExpert/Offline/IELTS-Expert.ieltspack`，复制失败就取消更新。其他用户首次使用离线版时需要完整离线安装包。普通版始终忽略这份副本。
+- 两份清单都使用 GitHub 的 `releases/latest/download/` 固定地址，清单内的附件链接指向对应版本标签。更新清单和目标文件都要签名，签名后不要编辑或重打包。必须把它们与普通版及离线版的首次安装文件一起发布。用 `make release-files` 可在本地验证打包和签名，不会创建 GitHub Release。
+
 ## 发布
 
-1. 在 `Shared/Config.xcconfig` 中修改 `MARKETING_VERSION`，并在 `CHANGELOG.md` 中写好同名小节，提交并推送。
+1. 在 `Shared/Config.xcconfig` 中修改 `MARKETING_VERSION` 并递增 `CURRENT_PROJECT_VERSION`（Sparkle 用它比较版本），并在 `CHANGELOG.md` 中写好同名小节，提交并推送。
 2. 题库有变化时运行 `make pack`。
 3. 等 GitHub Actions 的两个工作流都通过。如果这次提交没有启动 Windows 的工作流，运行 `gh workflow run windows.yml` 手动启动。
-4. 在有题库包的 Mac 上运行 `make release`，它会生成离线版 DMG 并创建 Release 草稿。
+4. 在有题库包和签名私钥的 Mac 上运行 `make release`，它会打包、签名、验签并创建 Release 草稿。
 5. 在有同一个题库包的 Linux 上，切换到同一个提交，运行 `make release-windows`，把 Windows 的文件加到草稿里。
 6. 在 GitHub 检查草稿，然后正式发布。用户的 App 会在 24 小时内检测到新版本。
 

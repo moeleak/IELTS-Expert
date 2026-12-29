@@ -9,6 +9,7 @@ extension FocusedValues {
 struct AppCommands: Commands {
     let library: LibraryModel
     let updates: UpdateModel
+    let installer: AppInstaller
     let navigator: Navigator
     @FocusedValue(\.examRun) private var run
     @FocusedValue(\.audioPlayer) private var audio
@@ -19,8 +20,8 @@ struct AppCommands: Commands {
     var body: some Commands {
         SidebarCommands()
         CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") { Task { await UpdateAlert.check(updates) } }
-                .disabled(updates.isChecking || navigator.activity != nil)
+            Button("Check for Updates…") { Task { await UpdateAlert.check(updates, installer: installer) } }
+                .disabled(updates.isChecking || !installer.canInstall)
         }
         CommandGroup(replacing: .newItem) {
             if library.canChoosePack {

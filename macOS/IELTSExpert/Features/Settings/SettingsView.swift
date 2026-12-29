@@ -16,12 +16,16 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     @AppStorage(SavedPreferences.checksForUpdatesKey) private var checksForUpdates = true
+    @AppStorage(AppInstaller.automaticKey) private var installsUpdates = false
 
     var body: some View {
         Form {
             LanguagePicker()
             Toggle("Check for updates automatically", isOn: $checksForUpdates)
-            Text("Checks at launch and every 24 hours. Never interrupts a practice and never installs anything by itself.").font(.caption).foregroundStyle(.secondary)
+            Toggle("Install app updates on quit", isOn: Binding(get: { checksForUpdates && installsUpdates }, set: { installsUpdates = $0 }))
+                .disabled(!checksForUpdates)
+            Text("Checks at launch and every 24 hours. If installation on quit is enabled, app updates download in the background. Your practice is never interrupted.")
+                .font(.caption).foregroundStyle(.secondary)
             LabeledContent("Version", value: AppConfiguration.isOfflineEdition ? String(localized: "\(AppConfiguration.version) (Offline)") : AppConfiguration.version)
             LabeledContent("Practice Records") { Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([AppConfiguration.supportDirectory]) } }
         }

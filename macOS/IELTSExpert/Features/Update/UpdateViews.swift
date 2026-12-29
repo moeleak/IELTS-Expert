@@ -6,6 +6,7 @@ import SwiftUI
 struct SidebarStatus: View {
     @Environment(LibraryModel.self) private var library
     @Environment(UpdateModel.self) private var updates
+    @Environment(AppInstaller.self) private var installer
     @State private var isShowingUpdate = false
 
     var body: some View {
@@ -19,6 +20,11 @@ struct SidebarStatus: View {
                 .tint(.accentColor)
                 .accessibilityIdentifier("update-banner")
                 .popover(isPresented: $isShowingUpdate, arrowEdge: .trailing) { UpdateDetails(isPresented: $isShowingUpdate) }
+            }
+            if installer.isBusy {
+                ProgressView("Preparing the app update…").controlSize(.small)
+            } else if installer.isReady {
+                Text("The update will install when you quit.").font(.caption)
             }
             switch library.fullDownload {
             case .idle: EmptyView()
@@ -49,16 +55,22 @@ struct SidebarStatus: View {
 /// For the pages without a sidebar. A new pack may need a newer app before it can be opened.
 struct UpdateLink: View {
     @Environment(UpdateModel.self) private var updates
+    @Environment(AppInstaller.self) private var installer
 
     var body: some View {
-        if let update = updates.appUpdate, let installer = URL(string: update.installer) { Link("Download IELTS Expert \(update.version)", destination: installer) }
+        if installer.isReady {
+            Button("Restart to Update") { installer.restart() }.disabled(!installer.canInstall)
+        } else if let update = updates.appUpdate {
+            Button("Update to IELTS Expert \(update.version)") { installer.install() }.disabled(!installer.canInstall)
+            if let url = URL(string: update.installer) { Link("Download Manually", destination: url) }
+        }
     }
 }
 
 private struct UpdateDetails: View {
     @Environment(LibraryModel.self) private var library
     @Environment(UpdateModel.self) private var updates
-    @Environment(\.openURL) private var openURL
+    @Environment(AppInstaller.self) private var installer
     @Binding var isPresented: Bool
     @State private var error: String?
 
@@ -71,26 +83,31 @@ private struct UpdateDetails: View {
                         ScrollView { Text(notes(update.notes)).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
                             .frame(maxHeight: 220)
                     }
-                    Group {
-                        if AppConfiguration.isOfflineEdition {
-                            Text("The download page opens in your browser. Put all files of the offline edition into one folder and open the one that ends in .dmg. Then drag the new version into Applications to replace this one. Your records are kept.")
-                        } else {
-                            Text("The installer is downloaded in your browser. Drag the new version into Applications to replace this one. Your records are kept.")
-                        }
+                    if let failure = installer.failure {
+                        Text(failure).font(.caption).foregroundStyle(.red)
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    if installer.isReady {
+                        Text("The update will install when you quit.").foregroundStyle(.secondary)
+                    } else if installer.isBusy {
+                        ProgressView("Preparing the app update…").controlSize(.small)
+                    } else {
+                        Text("Update without leaving the app. Your question pack and records are kept.").font(.caption).foregroundStyle(.secondary)
+                        if let url = URL(string: update.installer) { Link("Download Manually", destination: url).font(.caption) }
+                    }
                     HStack {
-                        Button("Skip This Version") {
-                            updates.skip(update)
-                            isPresented = updates.packUpdate != nil
+                        if !installer.isReady && !installer.isBusy {
+                            Button("Skip This Version") {
+                                updates.skip(update)
+                                isPresented = updates.packUpdate != nil
+                            }
                         }
                         Spacer()
                         Button("Later") { isPresented = false }
-                        Button("Download") {
-                            if let installer = URL(string: update.installer) { openURL(installer) }
+                        Button(installer.isReady ? "Restart to Update" : "Update Now") {
                             isPresented = false
+                            if installer.isReady { installer.restart() } else { installer.install() }
                         }
+                        .disabled(!installer.canInstall)
                         .buttonStyle(.borderedProminent)
                     }
                 }
@@ -107,7 +124,7 @@ private struct UpdateDetails: View {
                         HStack {
                             Spacer()
                             if library.isInstalling { ProgressView().controlSize(.small) }
-                            Button("Update Pack") { install(update) }.disabled(library.isInstalling)
+                            Button("Update Pack") { install(update) }.disabled(library.isInstalling || installer.isBusy)
                         }
                     }
                 }
@@ -134,9 +151,15 @@ private struct UpdateDetails: View {
 
 /// The result of a manual check from the menu.
 enum UpdateAlert {
-    static func check(_ updates: UpdateModel) async {
+    static func check(_ updates: UpdateModel, installer: AppInstaller) async {
         let alert = NSAlert()
-        var installer: URL?
+        if installer.isReady {
+            alert.messageText = String(localized: "The update will install when you quit.")
+            alert.addButton(withTitle: String(localized: "Restart to Update"))
+            alert.addButton(withTitle: String(localized: "Later"))
+            if alert.runModal() == .alertFirstButtonReturn { installer.restart() }
+            return
+        }
         switch await updates.check() {
         case .upToDate:
             alert.messageText = String(localized: "You’re Up to Date")
@@ -144,18 +167,15 @@ enum UpdateAlert {
         case .found:
             alert.messageText = String(localized: "An Update Is Available")
             alert.informativeText = String(localized: "See what’s new at the bottom of the sidebar in the main window.")
-            if let update = updates.appUpdate {
-                // There is no sidebar without an open pack, so offer the download here too.
-                alert.informativeText = "IELTS Expert \(update.version)"
-                alert.addButton(withTitle: String(localized: "Download"))
-                alert.addButton(withTitle: String(localized: "Later"))
-                installer = URL(string: update.installer)
+            if updates.appUpdate != nil, installer.canInstall, !installer.isReady {
+                installer.install()
+                return
             }
         case .failed(let message):
             alert.alertStyle = .warning
             alert.messageText = String(localized: "Can’t Check for Updates")
             alert.informativeText = message
         }
-        if alert.runModal() == .alertFirstButtonReturn, let installer { NSWorkspace.shared.open(installer) }
+        alert.runModal()
     }
 }

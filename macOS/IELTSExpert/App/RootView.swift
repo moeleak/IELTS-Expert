@@ -9,9 +9,17 @@ extension UTType {
 struct RootView: View {
     @Environment(LibraryModel.self) private var library
     @Environment(UpdateModel.self) private var updates
+    @Environment(AppInstaller.self) private var installer
+    @AppStorage(SavedPreferences.checksForUpdatesKey) private var checksForUpdates = true
+    @AppStorage(AppInstaller.automaticKey) private var installsUpdates = false
     @Environment(Navigator.self) private var navigator
     @State private var practices = Practices()
     let records: RecordDatabase
+
+    private var automaticUpdate: String? {
+        guard checksForUpdates, installsUpdates, !updates.isChecking, navigator.activity == nil, !library.isInstalling else { return nil }
+        return updates.appUpdate?.version
+    }
 
     var body: some View {
         @Bindable var library = library
@@ -38,6 +46,9 @@ struct RootView: View {
             // The pack is still open when the window comes back.
             if library.content == nil { await library.open() }
             updates.startAutomaticChecks()
+        }
+        .onChange(of: automaticUpdate, initial: true) {
+            if automaticUpdate != nil { installer.install(automatically: true) }
         }
         .onOpenURL { open($0) }
         .dropDestination(for: URL.self) { urls, _ in
@@ -95,6 +106,10 @@ struct RootView: View {
             Button("Try Again") { Task { await library.open() } }.buttonStyle(.borderedProminent)
             if library.canChoosePack { Button("Choose a File…") { library.isChoosingPack = true } }
             if library.hasOnlinePack, !library.usesOnlinePack { Button("Use the Online Pack") { Task { await library.openOnlinePack() } } }
+            if AppConfiguration.offlinePack.isUpdate, let repository = Bundle.main.object(forInfoDictionaryKey: "GitHubRepository") as? String,
+               let downloads = URL(string: "https://github.com/\(repository)/releases/latest") {
+                Link("Download the Full Offline Edition", destination: downloads)
+            }
             UpdateLink()
         }
     }

@@ -2,9 +2,11 @@ import Foundation
 
 enum AppConfiguration {
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-    static let bundledPack = Bundle.main.url(forResource: "IELTS-Expert", withExtension: "ieltspack")
-
-    /// The app is the offline edition when it contains a question pack; otherwise it is the standard edition. The program itself is identical.
+    static let offlinePack = OfflinePack(
+        embedded: Bundle.main.url(forResource: "IELTS-Expert", withExtension: "ieltspack"),
+        isUpdate: Bundle.main.object(forInfoDictionaryKey: "IELTSOfflineUpdate") as? Bool == true,
+        supportDirectory: supportDirectory)
+    static var bundledPack: URL? { offlinePack.source }
     static var isOfflineEdition: Bool { bundledPack != nil }
 
     static let supportDirectory: URL = {

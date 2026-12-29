@@ -6,6 +6,22 @@
 	<string>$(PACK_BASE_URL)</string>
 	<key>GitHubRepository</key>
 	<string>$(GITHUB_REPOSITORY)</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/$(GITHUB_REPOSITORY)/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>ZbFS6gZSxl+VkMTWLo2GjrL+Op4i03Kcjmk0/Q8uXlo=</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SURequireFeedBundleIdentifier</key>
+	<true/>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUAllowsAutomaticUpdates</key>
+	<true/>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

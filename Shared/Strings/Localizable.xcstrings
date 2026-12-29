@@ -641,6 +641,16 @@
         }
       }
     },
+    "Checks at launch and every 24 hours. If installation on quit is enabled, app updates download in the background. Your practice is never interrupted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启动时和每隔 24 小时检查一次。开启退出时安装后，App 会在后台下载更新，不会打断练习。"
+          }
+        }
+      }
+    },
     "Checks at launch and every 24 hours. Never interrupts a practice and never installs anything by itself." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1091,6 +1101,26 @@
         }
       }
     },
+    "Download the Full Offline Edition" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载完整离线版"
+          }
+        }
+      }
+    },
+    "Download Manually" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手动下载"
+          }
+        }
+      }
+    },
     "Download paused" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1507,6 +1537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "错误"
+          }
+        }
+      }
+    },
+    "Install app updates on quit" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出时自动安装 App 更新"
           }
         }
       }
@@ -2211,6 +2251,16 @@
         }
       }
     },
+    "Preparing the app update…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备 App 更新…"
+          }
+        }
+      }
+    },
     "Previous Question" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2487,6 +2537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新启动 App 后使用所选语言。"
+          }
+        }
+      }
+    },
+    "Restart to Update" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重启并更新"
           }
         }
       }
@@ -2871,26 +2931,6 @@
         }
       }
     },
-    "The download page opens in your browser. Put all files of the offline edition into one folder and open the one that ends in .dmg. Then drag the new version into Applications to replace this one. Your records are kept." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将在浏览器中打开下载页。请把离线版的所有文件下载到同一个文件夹，打开其中的 .dmg 文件，再把新版本拖入“应用程序”替换即可，做题记录会保留。"
-          }
-        }
-      }
-    },
-    "The installer is downloaded in your browser. Drag the new version into Applications to replace this one. Your records are kept." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将在浏览器中下载安装包。下载后把新版本拖入“应用程序”替换即可，做题记录会保留。"
-          }
-        }
-      }
-    },
     "The offline edition always uses its built-in question pack." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2917,6 +2957,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "录音已损坏。"
+          }
+        }
+      }
+    },
+    "The update will install when you quit." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出 App 时将自动安装更新。"
           }
         }
       }
@@ -3131,12 +3181,42 @@
         }
       }
     },
+    "Update Now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即更新"
+          }
+        }
+      }
+    },
     "Update Pack" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新题库"
+          }
+        }
+      }
+    },
+    "Update to IELTS Expert %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新至 IELTS Expert %@"
+          }
+        }
+      }
+    },
+    "Update without leaving the app. Your question pack and records are kept." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可以直接在 App 内更新，题库和做题记录都会保留。"
           }
         }
       }

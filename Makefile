@@ -39,7 +39,7 @@ help:
 	@echo "make test-windows-core  test the classes between the core library and the Windows app (needs .NET 10)"
 	@echo "make offline   build the offline DMG (needs a Mac and an existing question pack)"
 	@echo "make standard  build the DMG without a pack, which opens a file or the online pack (needs a Mac)"
-	@echo "make release-files  build the offline DMG and split it for GitHub into build/release (needs a Mac)"
+	@echo "make release-files  package and sign the Mac installers and update feeds in build/release (needs the signing Mac)"
 	@echo "make release   do the same and create a draft GitHub release with these files"
 	@echo "make release-files-windows  get the Windows installer from GitHub Actions and split the pack for it (needs Linux)"
 	@echo "make release-windows  do the same and add these files to the draft that make release created"
@@ -140,9 +140,10 @@ release-files: offline $(if $(call config,PACK_BASE_URL),standard)
 	rm -rf build/release; mkdir -p build/release
 	hdiutil segment -quiet -segmentSize 1900m -o "build/release/$(basename $(notdir $(OFFLINE_DMG)))" "$(OFFLINE_DMG)"
 	$(if $(call config,PACK_BASE_URL),/bin/cp -c "$(STANDARD_DMG)" build/release/)
-	cd build/release && shasum -a 256 * > SHA256SUMS.txt
 	{ echo "## 更新内容"; sed -n '/^## $(VERSION)$$/,/^## /{/^## /d;p;}' CHANGELOG.md; sed 's/{VERSION}/$(VERSION)/g' Shared/release-notes.md; } > build/release-notes.md
 	@grep -q '^- ' build/release-notes.md || { echo "CHANGELOG.md has no entry for $(VERSION)"; exit 1; }
+	python3 macOS/Updates/sign.py "$(APP)" "$(VERSION)" "$(call config,CURRENT_PROJECT_VERSION)" "$(REPOSITORY)"
+	cd build/release && shasum -a 256 * > SHA256SUMS.txt
 	ls -lh build/release
 
 release: release-files
