@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 
 namespace IELTSExpert.Questions;
 
@@ -45,12 +46,15 @@ internal static class GroupView
         {
             case QuestionBody.Completion completion:
                 if (Title(context, group, group.Title ?? group.Subtitle) is { } title) yield return title;
-                yield return Blocks.Create(context, completion.Content, $"{group.Id}/content", (number, look) =>
+                var blanks = Blocks.Create(context, completion.Content, $"{group.Id}/content", (number, look) =>
                 {
                     var blank = Blanks.Create(context, number, look);
                     context.Places[number] = blank;
                     return blank;
                 });
+                // Keep the fields' tab indices local to this group.
+                blanks.TabFocusNavigation = KeyboardNavigationMode.Local;
+                yield return blanks;
                 break;
             case QuestionBody.SingleChoice choice:
                 var questions = new StackPanel { Spacing = context.Theme is null ? 20 : 26 };

@@ -21,7 +21,7 @@ import Testing
             content: TextContent(text: text, parts: []),
             metrics: TextMetrics(isArial: isExam, points: points, isBold: false, lineSpacing: (points * 0.35).rounded(), isCentered: false),
             isSecondary: false, theme: isExam ? ExamTheme(contrast: .blackOnWhite, size: .regular) : nil,
-            marks: kind == .highlight || kind == .note ? [mark] : [], evidence: kind == .evidence ? range : nil), boxes: [])
+            marks: kind == .highlight || kind == .note ? [mark] : [], evidence: kind == .evidence ? range : nil))
         if kind == .selection { view.setSelectedRange(range) }
         return view
     }

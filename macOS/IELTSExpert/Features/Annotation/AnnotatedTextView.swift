@@ -17,7 +17,7 @@ struct SelectableText: NSViewRepresentable {
     let onClick: (() -> Void)?
 
     func makeNSView(context: Context) -> AnnotatedTextView {
-        let view = AnnotatedTextView()
+        let view = AnnotatedTextView(engine: engine)
         engine.view = view
         return view
     }
@@ -26,7 +26,7 @@ struct SelectableText: NSViewRepresentable {
         view.anchor = anchor
         view.annotations = annotations
         view.onClick = onClick
-        view.show(.init(content: content, metrics: metrics, isSecondary: isSecondary, theme: theme, marks: marks, evidence: evidence), boxes: engine.boxes)
+        view.show(.init(content: content, metrics: metrics, isSecondary: isSecondary, theme: theme, marks: marks, evidence: evidence))
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: AnnotatedTextView, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
@@ -45,6 +45,7 @@ class AnnotatedTextView: NSTextView {
     var anchor = ""
     var annotations: AnnotationActions?
     var onClick: (() -> Void)?
+    private let engine: TextEngine
     private var display: Display?
     private var blanks: [BlankAttachment] = []
     private weak var popover: AnnotationPopover?
@@ -57,7 +58,8 @@ class AnnotatedTextView: NSTextView {
     /// A hand-built TextKit 1 stack has to retain its own storage.
     private let ownedStorage: NSTextStorage
 
-    init() {
+    init(engine: TextEngine = TextEngine()) {
+        self.engine = engine
         let storage = NSTextStorage()
         let manager = TextBackgroundLayoutManager()
         let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
@@ -97,19 +99,27 @@ class AnnotatedTextView: NSTextView {
         needsDisplay = true
     }
 
-    func show(_ display: Display, boxes: [CGRect]) {
+    func show(_ display: Display) {
         guard display != self.display, let storage = textStorage else { return }
         // Keep the selection when only the styling changed.
         let selection = self.display?.content == display.content ? selectedRange() : NSRange(location: 0, length: 0)
         self.display = display
         blanks = display.content.blanks.map { _ in BlankAttachment() }
-        for (blank, box) in zip(blanks, boxes) { blank.box = box }
+        if let boxes = engine.boxes(for: bounds.width) {
+            for (blank, box) in zip(blanks, boxes) { blank.box = box }
+        }
         storage.setAttributedString(styled(display))
         selectedTextAttributes = display.theme.map { [.backgroundColor: $0.nsColor(\.selection), .foregroundColor: $0.nsColor(\.selectionText)] } ?? [.backgroundColor: NSColor.selectedTextBackgroundColor]
         setSelectedRange(selection)
     }
 
-    func updateBlanks(_ boxes: [CGRect]) {
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        updateBlanks()
+    }
+
+    func updateBlanks() {
+        guard !blanks.isEmpty, let boxes = engine.boxes(for: bounds.width), boxes != blanks.map(\.box) else { return }
         for (blank, box) in zip(blanks, boxes) { blank.box = box }
         layoutManager?.invalidateLayout(forCharacterRange: NSRange(location: 0, length: textStorage?.length ?? 0), actualCharacterRange: nil)
         needsDisplay = true

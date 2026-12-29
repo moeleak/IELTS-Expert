@@ -83,20 +83,16 @@ struct ExamMark: View {
 /// A blank. Shows the bold question number in the centre while it is empty and doesn't have the cursor.
 struct ExamBlank: View {
     @Environment(\.examTheme) private var theme
-    @Environment(\.isEnabled) private var isEnabled
     @Environment(ExamSession.self) private var session
-    @FocusState private var isFocused: Bool
-    /// The options took the cursor away. Getting it back must not change the current question.
-    @State private var isCovered = false
     let number: Int
+    let answer: Binding<String>
+    let isFocused: Bool
 
     var body: some View {
         if let theme {
-            // Read the answer from the session, not from the last update of this view: the field asks for it again when Return is pressed.
-            TextField("", text: Binding(get: { session.responses[number] ?? "" }, set: { session.type($0, in: number, hasCursor: isFocused) }))
+            TextField("", text: answer)
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
-                .focused($isFocused)
                 .padding(.horizontal, 8)
                 .modifier(AnswerWidth(answer: session.responses[number] ?? "", font: theme.nsFont, minimum: 140 * theme.scale))
                 .frame(height: 24 * theme.scale)
@@ -107,14 +103,6 @@ struct ExamBlank: View {
                     RoundedRectangle(cornerRadius: 3)
                         .strokeBorder(session.current == number ? theme[\.accent] : theme[\.control], lineWidth: session.current == number ? 2 : 1)
                 }
-                .onSubmit { session.move(by: 1, from: number) }
-                .onChange(of: isFocused) {
-                    if isFocused, !isCovered { session.current = number }
-                    isCovered = !isFocused && !isEnabled
-                }
-                .onChange(of: session.focusRequest) { _, request in if request.number == number { isFocused = true } }
-                .accessibilityLabel("Question \(number)")
-                .accessibilityIdentifier("blank-\(number)")
         }
     }
 }

@@ -176,6 +176,7 @@ private struct SubmitSheet: View {
 struct QuestionsPane: View {
     @Environment(ExamSession.self) private var session
     @Environment(\.examTheme) private var theme
+    @FocusState private var focusedBlank: Int?
     let unit: ExamUnit
     /// In the exam style, the listening instructions scroll with the questions.
     var showsBanner = false
@@ -186,7 +187,7 @@ struct QuestionsPane: View {
                 VStack(alignment: .leading, spacing: theme == nil ? 32 : 52) {
                     if showsBanner { ExamBanner(part: unit.part, text: unit.instructions.attributed).padding(.bottom, -24) }
                     if theme == nil, !unit.instructions.isEmpty { Text(unit.instructions.attributed).foregroundStyle(.secondary) }
-                    ForEach(unit.groups) { QuestionGroupView(group: $0) }
+                    ForEach(unit.groups) { QuestionGroupView(group: $0, focusedBlank: $focusedBlank) }
                 }
                 .padding(.horizontal, theme == nil ? 24 : 16)
                 .padding(.vertical, theme != nil && showsBanner ? 16 : 24)
@@ -195,6 +196,7 @@ struct QuestionsPane: View {
                 .frame(maxWidth: theme == nil ? 900 : .infinity, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
+            .modifier(BlankNavigation(focus: $focusedBlank, numbers: blankNumbers))
             .task(id: session.focusRequest) {
                 guard let number = session.focusRequest.number, let target = scrollTarget(number) else { return }
                 withAnimation { proxy.scrollTo(target, anchor: .center) }
@@ -202,6 +204,14 @@ struct QuestionsPane: View {
         }
         .background(theme.map { AnyShapeStyle($0[\.background]) } ?? AnyShapeStyle(.background))
         .accessibilityIdentifier("questions")
+    }
+
+    private var blankNumbers: [Int] {
+        guard !session.isReview else { return [] }
+        return unit.groups.flatMap { group -> [Int] in
+            guard case .completion = group.body else { return [] }
+            return group.questions.map(\.number)
+        }
     }
 
     /// The numbers of a multiple-choice question share one view.

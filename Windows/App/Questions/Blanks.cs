@@ -38,6 +38,8 @@ internal static class Blanks
     {
         var session = context.Session;
         context.Fields[number] = field;
+        // A table can be numbered down the columns, independently of the order of its cells.
+        field.TabIndex = number;
         field.TextChanged += (_, _) => session.Type(field.Text, number, field.HasCursor);
         field.GotFocus += (_, _) => { if (!context.IsRestoringFocus) session.Current = number; };
         field.Submitted += () => session.Move(1, number);

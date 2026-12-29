@@ -35,6 +35,7 @@ struct QuestionGroupView: View {
     @Environment(ExamSession.self) private var session
     @Environment(\.examTheme) private var theme
     let group: QuestionGroup
+    let focusedBlank: FocusState<Int?>.Binding
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme == nil ? 14 : 20) {
@@ -75,7 +76,7 @@ struct QuestionGroupView: View {
         switch group.body {
         case .completion(let blocks, _):
             if let title = group.title ?? group.subtitle { AnnotatedText(title, anchor: "\(group.id)/title", style: .title) }
-            BlocksView(blocks: blocks, anchor: "\(group.id)/content") { BlankField(number: $0).id($0) }
+            BlocksView(blocks: blocks, anchor: "\(group.id)/content") { BlankField(number: $0, focus: focusedBlank).id($0) }
         case .singleChoice(let isJudgement):
             VStack(alignment: .leading, spacing: theme == nil ? 20 : 26) {
                 ForEach(group.questions) { SingleChoiceView(question: $0, isJudgement: isJudgement, showsLetters: session.showsOptionLetters(group)).id($0.number) }

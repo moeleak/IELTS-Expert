@@ -66,11 +66,6 @@ nonisolated final class TextEngine: @unchecked Sendable {
         var blanks: [CGPoint] = []
     }
 
-    private struct Key: Hashable {
-        var width: CGFloat
-        var boxes: [CGRect]
-    }
-
     private let lock = NSLock()
     private let storage = NSTextStorage()
     private let manager = NSLayoutManager()
@@ -78,8 +73,7 @@ nonisolated final class TextEngine: @unchecked Sendable {
     private var content: TextContent?
     private var metrics: TextMetrics?
     private var attachments: [BlankAttachment] = []
-    private var cache: [Key: Placement] = [:]
-    private var shownBoxes: [CGRect] = []
+    private var cache: [CGFloat: (boxes: [CGRect], placement: Placement)] = [:]
     @MainActor weak var view: AnnotatedTextView?
 
     init() {
@@ -88,8 +82,9 @@ nonisolated final class TextEngine: @unchecked Sendable {
         storage.addLayoutManager(manager)
     }
 
-    /// The blank sizes currently on screen.
-    var boxes: [CGRect] { lock.withLock { shownBoxes } }
+    /// SwiftUI may try other layouts after placing the text, for example to measure a table's ideal width.
+    /// Only the measurements for the actual width of the text view belong on screen.
+    func boxes(for width: CGFloat) -> [CGRect]? { lock.withLock { cache[width]?.boxes } }
 
     func place(_ content: TextContent, metrics: TextMetrics, width: CGFloat, boxes: [CGRect]) -> Placement {
         lock.withLock {
@@ -100,15 +95,14 @@ nonisolated final class TextEngine: @unchecked Sendable {
                 storage.setAttributedString(metrics.attributed(content, blanks: attachments))
                 cache = [:]
             }
-            let key = Key(width: width, boxes: boxes)
-            if let known = cache[key] { return known }
+            if let known = cache[width], known.boxes == boxes { return known.placement }
             for (attachment, box) in zip(attachments, boxes) { attachment.box = box }
             container.size = CGSize(width: width, height: 1_000_000)
             manager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
             manager.ensureLayout(for: container)
             let placement = measure(boxes, fallback: metrics.font())
             if cache.count > 16 { cache = [:] }
-            cache[key] = placement
+            cache[width] = (boxes, placement)
             return placement
         }
     }
@@ -129,17 +123,12 @@ nonisolated final class TextEngine: @unchecked Sendable {
         return result
     }
 
-    /// Lays out the displayed text again when a blank changes size.
-    func show(_ boxes: [CGRect]) {
-        let isChanged = lock.withLock {
-            defer { shownBoxes = boxes }
-            return shownBoxes != boxes
-        }
-        guard isChanged else { return }
+    /// A blank can change size without the text view changing width.
+    func updateBlanks() {
         if Thread.isMainThread {
-            MainActor.assumeIsolated { view?.updateBlanks(boxes) }
+            MainActor.assumeIsolated { view?.updateBlanks() }
         } else {
-            Task { @MainActor in self.view?.updateBlanks(self.boxes) }
+            Task { @MainActor in self.view?.updateBlanks() }
         }
     }
 }
@@ -169,7 +158,7 @@ nonisolated struct InlineTextLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let boxes = boxes(subviews, width: bounds.width)
         let placement = engine.place(content, metrics: metrics, width: bounds.width, boxes: boxes)
-        engine.show(boxes)
+        if !boxes.isEmpty { engine.updateBlanks() }
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
         for (index, corner) in placement.blanks.enumerated() where index + 1 < subviews.count {
             subviews[index + 1].place(at: CGPoint(x: bounds.minX + corner.x, y: bounds.minY + corner.y), proposal: ProposedViewSize(boxes[index].size))
