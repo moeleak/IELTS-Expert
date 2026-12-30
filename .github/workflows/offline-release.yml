@@ -1,0 +1,33 @@
+name: Upload offline release files
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful Build and test run ID for the commit of the draft release
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: offline-release
+  cancel-in-progress: false
+
+jobs:
+  offline:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Reuse the published pack and build the full Mac disk image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.build_run }}
+        run: python3 .github/scripts/offline_release.py

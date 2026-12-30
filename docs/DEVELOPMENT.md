@@ -127,6 +127,15 @@ Mac 版的更新检查沿用核心库的 GitHub 检查结果，启动后和每�
 
 每个 Release 都必须同时有两个平台的文件，因为 App 只在最新的 Release 里找自己的安装包。
 
+### 题库未变化时在 GitHub 内上传大文件
+
+如果本机上传离线分卷很慢，可以从 GitHub Actions 手动运行 `Upload offline release files`。它只处理草稿，不会发布版本。流程使用 GitHub 自带的令牌，需要读取构建产物和写入发布附件的权限。Sparkle 私钥留在发布用 Mac 上。
+
+1. 在本地照常生成发布文件。先上传普通版 DMG、离线版更新 ZIP、两份已签名的 XML 清单、Windows 安装程序和两份校验文件到同一个草稿。草稿的目标必须是发布提交的完整 SHA。停止本地正在上传的离线分卷。
+2. 选择 `main`，在 `build_run` 填写发布提交的 `Build and test` 工作流运行编号。该次构建必须来自对 `main` 的推送且已通过。
+3. 流程会比对上一版题库分卷与本次 Windows 校验文件，下载该次构建的通用版 App，重新制作并挂载检查离线版 DMG，然后上传四个分卷并更新 `SHA256SUMS.txt`。题库不同会停止。重新制作的 DMG 和本机生成的 DMG 校验值可能不同，请以草稿中的文件和新校验表为准。
+4. 确认两个平台的测试均已通过，核对草稿附件后再发布。首次安装分卷和应用内更新文件都要保留。
+
 GitHub 的单个文件不能超过 2 GiB，所以离线版 DMG 由 `hdiutil segment` 分成 `.dmg` 和 `.002.dmgpart` 两个文件。macOS 26 和 27 可以直接双击打开；macOS 15 的 Finder 打不开，只能用 `hdiutil attach`。Windows 的离线版是普通安装程序加上分成 `.001` 和 `.002` 的题库包，安装时合并成一个文件；安装程序会先核对总大小，缺一份就不安装。
 
 使用在线题库时，还要在发布前把题库包传到存储桶，**最后**上传 `latest.json`；已有文件不要覆盖。存储桶需要公开可读、支持 HTTPS 和 Range 请求；`latest.json` 建议设置 `Cache-Control: no-cache`。设置了存储桶地址后，`make release` 会同时附上普通版。
