@@ -25,6 +25,8 @@ pub enum PackError {
     /// The reason is one of the keys in `Shared/Strings/PackError.xcstrings`, or comes from the system.
     Network(String),
     AppUpdateRequired(String),
+    InvalidInstaller,
+    InstallerUnavailable,
     /// The computer can't play sound at all.
     Audio(String),
     /// Its record was deleted in the meantime.
@@ -72,6 +74,12 @@ impl fmt::Display for PackError {
                 "This question pack needs version %@ of the app or later.",
                 version
             ),
+            Self::InvalidInstaller => {
+                error_text!("The app update couldn’t be verified. Nothing was installed.")
+            }
+            Self::InstallerUnavailable => {
+                error_text!("The app update couldn’t be downloaded. Try again later.")
+            }
             Self::AttemptNotFound => text!("This attempt no longer exists."),
             Self::Audio(reason) => text!("Can’t play the audio: %@", reason),
             Self::Cancelled => error_text!("the request was cancelled"),

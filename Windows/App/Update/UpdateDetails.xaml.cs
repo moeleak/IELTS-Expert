@@ -3,7 +3,6 @@ using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Windows.System;
 
 namespace IELTSExpert.Update;
 
@@ -19,10 +18,7 @@ public sealed partial class UpdateDetails : UserControl
         this.close = close;
         InitializeComponent();
         LaterButton.Visibility = Controls.Visible(close is not null);
-        // The question pack of the offline edition stays where it is, so both editions use the same installer.
-        AppHint.Text = model.Paths.BundledPack is null
-            ? L.T("The installer is downloaded in your browser. Close the app, then open the installer. Your records are kept.")
-            : L.T("The installer is downloaded in your browser. Close the app, then open the installer. Your records and the built-in question pack are kept.");
+        this.Follow(model.Installer, _ => ShowInstaller());
         this.Follow(model.Updates, _ => Show());
         this.Follow(model.Library, name =>
         {
@@ -38,6 +34,7 @@ public sealed partial class UpdateDetails : UserControl
         Separator.Visibility = Controls.Visible(app is not null && pack is not null);
         if (app is not null)
         {
+            Manual.NavigateUri = new Uri(app.Installer);
             AppTitle.Text = $"IELTS Expert {app.Version}";
             Notes.Text = CoreMethods.PlainReleaseNotes(app.Notes);
             AutomationProperties.SetName(NotesScroller, AppTitle.Text);
@@ -53,10 +50,30 @@ public sealed partial class UpdateDetails : UserControl
         }
     }
 
+    private void ShowInstaller()
+    {
+        var installer = model.Installer;
+        AppProgress.Visibility = Controls.Visible(installer.IsBusy);
+        AppProgress.IsIndeterminate = installer.IsBusy && installer.Progress is null;
+        AppProgress.Value = installer.Progress?.Fraction() ?? 0;
+        AppFailure.Visibility = Controls.Visible(installer.Failure is not null);
+        AppFailure.Text = installer.Failure ?? "";
+        AppHint.Text = installer.IsBusy ? installer.Progress?.Amount ?? L.T("Preparing the app update…")
+            : installer.IsReady ? installer.OnQuit ? L.T("The update will install when you quit.") : L.T("The update is ready. Restart the app to install it.")
+            : BuildInfo.IsPreview ? L.T("In-app installation is only available in release builds.")
+            : L.T("Update without leaving the app. Your question pack and records are kept.");
+        InstallButton.Visibility = Controls.Visible(!BuildInfo.IsPreview);
+        InstallButton.IsEnabled = installer.CanInstall || installer.IsBusy;
+        InstallButton.Content = installer.IsBusy ? L.T("Cancel") : installer.IsReady ? L.T("Restart to Update") : L.T("Update Now");
+        SkipButton.Visibility = Controls.Visible(!installer.IsBusy);
+        Manual.Visibility = Controls.Visible(!installer.IsBusy && !installer.IsReady);
+        ShowInstalling();
+    }
+
     private void ShowInstalling()
     {
         Ring.IsActive = model.Library.IsInstalling;
-        PackButton.IsEnabled = !model.Library.IsInstalling;
+        PackButton.IsEnabled = !model.Library.IsInstalling && !model.Installer.IsBusy;
     }
 
     private void Skip(object sender, RoutedEventArgs args)
@@ -69,8 +86,10 @@ public sealed partial class UpdateDetails : UserControl
 
     private async void DownloadAsync(object sender, RoutedEventArgs args)
     {
-        if (model.Updates.AppUpdate is { } update) await Launcher.LaunchUriAsync(new Uri(update.Installer));
-        close?.Invoke();
+        var installer = model.Installer;
+        if (installer.IsBusy) installer.Cancel();
+        else if (installer.IsReady) App.Current.RestartToUpdate(model);
+        else await installer.DownloadAsync();
     }
 
     private async void InstallAsync(object sender, RoutedEventArgs args)

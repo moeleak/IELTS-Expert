@@ -61,6 +61,16 @@
         }
       }
     },
+    "Couldn’t start the installer. Try again or download it manually." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法启动安装程序，请重试或手动下载。"
+          }
+        }
+      }
+    },
     "Current sentence" : {
       "localizations" : {
         "zh-Hans" : {
@@ -107,6 +117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "版式、配色和操作仿照雅思机考。复盘使用原生界面。"
+          }
+        }
+      }
+    },
+    "In-app installation is only available in release builds." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有正式版支持在应用内安装更新。"
           }
         }
       }
@@ -197,6 +217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "将在浏览器中下载安装程序。下载后先退出 App，再打开安装程序，做题记录会保留。"
+          }
+        }
+      }
+    },
+    "The update is ready. Restart the app to install it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新已就绪，重启 App 即可安装。"
           }
         }
       }

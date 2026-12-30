@@ -226,6 +226,8 @@ fn pack_errors_have_a_chinese_text() {
         Http(500),
         Network("the connection was interrupted".into()),
         AppUpdateRequired("9.0".into()),
+        InvalidInstaller,
+        InstallerUnavailable,
         Audio("a".into()),
         AttemptNotFound,
     ];

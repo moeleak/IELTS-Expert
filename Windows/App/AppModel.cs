@@ -1,6 +1,7 @@
 using IELTSExpert.Audio;
 using IELTSExpert.Core;
 using IELTSExpert.Platform;
+using IELTSExpert.Update;
 using Microsoft.UI.Dispatching;
 
 namespace IELTSExpert;
@@ -24,6 +25,7 @@ public sealed partial class AppModel : IDisposable
         database.Failed += message => RecordsFailed?.Invoke(message);
         Library = new LibraryModel(paths.Configuration, settings, fetcher);
         Updates = new UpdateModel(paths.Configuration, settings, fetcher, Library);
+        Installer = new AppInstaller(this);
         // The machines that run the tests have no sound.
         audio = options.IsOn("SilentAudio") ? (_, format) => new SilentAudioOutput(format.Duration, Time) : (data, format) => new MediaPlayerOutput(data, format, queue);
     }
@@ -33,6 +35,7 @@ public sealed partial class AppModel : IDisposable
     public AppSettings Settings { get; }
     public LibraryModel Library { get; }
     public UpdateModel Updates { get; }
+    internal AppInstaller Installer { get; }
     public Navigator Navigator { get; } = new();
     public TimeProvider Time { get; }
 
@@ -68,6 +71,7 @@ public sealed partial class AppModel : IDisposable
 
     public void Dispose()
     {
+        Installer.Dispose();
         Updates.Dispose();
         Library.Dispose();
         database.Dispose();

@@ -69,6 +69,40 @@
         }
       }
     },
+    "The app update couldn’t be downloaded. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app update couldn’t be downloaded. Try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法下载 App 更新，请稍后重试。"
+          }
+        }
+      }
+    },
+    "The app update couldn’t be verified. Nothing was installed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app update couldn’t be verified. Nothing was installed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法验证 App 更新，已取消安装。"
+          }
+        }
+      }
+    },
     "the cache doesn’t belong to this question pack" : {
       "extractionState" : "manual",
       "localizations" : {

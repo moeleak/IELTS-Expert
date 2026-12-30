@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Stays behind an exercise, so that the list is as before when the user comes back.</summary>
     private MainView? main;
     private ActivityView? activity;
+    internal bool SessionEnding { get; private set; }
 
     public MainWindow(AppModel model)
         : this(model.Settings)
@@ -73,7 +74,11 @@ public sealed partial class MainWindow : Window
             if (AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen) settings.WindowPlacement = WindowPlacement.Read(this);
             activity?.Dispose();
         };
-        this.WhenSessionEnds(Close);
+        this.WhenSessionEnds(() =>
+        {
+            SessionEnding = true;
+            Close();
+        });
     }
 
     private async void StartAsync(object sender, RoutedEventArgs args)

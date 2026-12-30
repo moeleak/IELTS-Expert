@@ -22,7 +22,7 @@ const PATIENCE: Duration = Duration::from_secs(10 * 60);
 pub struct AppUpdate {
     pub version: String,
     pub notes: String,
-    /// What to open in the browser. On Windows the same installer updates both editions. On the Mac the offline edition consists of several files, so this is the page with all of them.
+    /// The Windows installer, or the fallback download address for the Mac.
     pub installer: String,
 }
 
@@ -109,6 +109,9 @@ impl UpdateModel {
         preferences: Arc<dyn Preferences>,
         observer: Arc<dyn UpdateObserver>,
     ) -> Self {
+        if cfg!(windows) {
+            super::windows_installer::remove_installed(&configuration);
+        }
         let source = Source {
             endpoint: configuration.release_endpoint(),
             installer: if cfg!(windows) {

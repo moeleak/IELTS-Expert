@@ -4,6 +4,7 @@
 import argparse
 import base64
 import hashlib
+import json
 import plistlib
 import subprocess
 import tempfile
@@ -74,12 +75,36 @@ def sign_feed(archive, feed, info, notes, signer):
     print(f"Signed {archive.name} and {feed.name}")
 
 
+def sign_windows(setup, release, public_key, signer):
+    # The exact file name binds this signature to the product, platform and version.
+    pinned = Path("Shared/WindowsUpdateSigner.sha256").read_text().strip()
+    if hashlib.sha256(base64.b64decode(public_key, validate=True)).hexdigest() != pinned:
+        raise SystemExit("The Windows update signer does not match the pinned fingerprint.")
+    size = setup.stat().st_size
+    if not 0 < size <= 512 * 1024 * 1024:
+        raise SystemExit("Unexpected installer size.")
+    digest = hashlib.sha256()
+    with setup.open("rb") as file:
+        for block in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(block)
+    sha256 = digest.hexdigest()
+    with tempfile.TemporaryDirectory(dir="build") as tmp:
+        message = Path(tmp) / "windows-update.bin"
+        message.write_bytes(f"IELTS Expert Windows update\n{setup.name}\n{size}\n{sha256}\n".encode())
+        signature = run(signer, "--account", BUNDLE_ID, "-p", message)
+        run(signer, "--account", BUNDLE_ID, "--verify", message, signature)
+    manifest = dict(file=setup.name, size=size, sha256=sha256, signer=public_key, signature=signature)
+    (release / "windows-update.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(f"Signed the Windows update manifest for {setup.name}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("app", type=Path)
     parser.add_argument("version")
     parser.add_argument("build")
     parser.add_argument("repository")
+    parser.add_argument("--windows-setup", type=Path)
     args = parser.parse_args()
     with (args.app / "Contents/Info.plist").open("rb") as f:
         info = plistlib.load(f)
@@ -94,6 +119,10 @@ def main():
     release = Path("build/release")
     notes = Path("build/release-notes.md").read_text(encoding="utf-8").split("\n## ", 1)[0].partition("\n")[2].strip()
     signer = bin_dir / "sign_update"
+    if args.windows_setup:
+        if args.windows_setup.name != f"IELTS-Expert-{args.version}-Setup.exe":
+            raise SystemExit("Windows installer version does not match the app.")
+        sign_windows(args.windows_setup, release, info["SUPublicEDKey"], signer)
     standard = release / f"IELTS-Expert-{args.version}.dmg"
     if standard.exists():
         sign_feed(standard, release / "appcast.xml", info, notes, signer)

@@ -25,8 +25,24 @@
             </ScrollViewer>
             <TextBlock
                 x:Name="AppHint"
+                TextWrapping="Wrap"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 Style="{StaticResource CaptionTextBlockStyle}" />
+            <ProgressBar
+                x:Name="AppProgress"
+                AutomationProperties.AutomationId="app-progress"
+                Maximum="1"
+                Visibility="Collapsed" />
+            <TextBlock
+                x:Name="AppFailure"
+                AutomationProperties.AutomationId="app-update-failure"
+                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                TextWrapping="Wrap"
+                Visibility="Collapsed" />
+            <HyperlinkButton
+                x:Name="Manual"
+                AutomationProperties.AutomationId="manual-update"
+                Content="{ui:Localized Text='Download Manually'}" />
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -34,6 +50,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button
+                    x:Name="SkipButton"
                     AutomationProperties.AutomationId="skip-update"
                     Click="Skip"
                     Content="{ui:Localized Text='Skip This Version'}" />
@@ -44,10 +61,11 @@
                     Click="Later"
                     Content="{ui:Localized Text='Later'}" />
                 <Button
+                    x:Name="InstallButton"
                     Grid.Column="2"
                     AutomationProperties.AutomationId="download-update"
                     Click="DownloadAsync"
-                    Content="{ui:Localized Text='Download'}"
+                    Content="{ui:Localized Text='Update Now'}"
                     Style="{StaticResource AccentButtonStyle}" />
             </Grid>
         </StackPanel>

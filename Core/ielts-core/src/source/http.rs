@@ -113,6 +113,46 @@ impl HttpFetcher {
         Ok(data)
     }
 
+    /// Stream a signed installer to disk without keeping the whole file in memory.
+    pub(crate) async fn download_file(
+        &self,
+        address: &str,
+        file: std::fs::File,
+        size: u64,
+        progress: &(dyn Fn(u64) + Send + Sync),
+    ) -> Result<(), PackError> {
+        use tokio::io::AsyncWriteExt;
+        let request = self
+            .client()?
+            .get(address)
+            .header(ACCEPT_ENCODING, "identity");
+        let mut response = self.in_time(request.send()).await?;
+        if response.status() != StatusCode::OK {
+            return Err(PackError::InstallerUnavailable);
+        }
+        if response
+            .content_length()
+            .is_some_and(|length| length != size)
+        {
+            return Err(PackError::InvalidInstaller);
+        }
+        let mut output = tokio::fs::File::from_std(file);
+        let mut received = 0;
+        while let Some(chunk) = self.in_time(response.chunk()).await? {
+            received += chunk.len() as u64;
+            if received > size {
+                return Err(PackError::InvalidInstaller);
+            }
+            output.write_all(&chunk).await?;
+            progress(received);
+        }
+        output.flush().await?;
+        if received != size {
+            return Err(PackError::InvalidInstaller);
+        }
+        Ok(())
+    }
+
     async fn in_time<T>(
         &self,
         work: impl Future<Output = reqwest::Result<T>>,

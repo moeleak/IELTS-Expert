@@ -23,7 +23,7 @@
                     Click="Restart"
                     Content="{ui:Localized Text='Restart Now'}" />
             </ui:SettingRow>
-            <ui:SettingRow Description="{ui:Localized Text='Checks at launch and every 24 hours. Never interrupts a practice and never installs anything by itself.'}" Header="{ui:Localized Text='Check for updates automatically'}">
+            <ui:SettingRow Description="{ui:Localized Text='Checks at launch and every 24 hours. If installation on quit is enabled, app updates download in the background. Your practice is never interrupted.'}" Header="{ui:Localized Text='Check for updates automatically'}">
                 <ToggleSwitch
                     x:Name="UpdateSwitch"
                     MinWidth="0"
@@ -32,6 +32,16 @@
                     OffContent=""
                     OnContent=""
                     Toggled="ChangeUpdateChecks" />
+            </ui:SettingRow>
+            <ui:SettingRow Header="{ui:Localized Text='Install app updates on quit'}">
+                <ToggleSwitch
+                    x:Name="InstallSwitch"
+                    MinWidth="0"
+                    Margin="0,0,-12,0"
+                    AutomationProperties.AutomationId="install-on-quit"
+                    OffContent=""
+                    OnContent=""
+                    Toggled="ChangeInstallation" />
             </ui:SettingRow>
             <ui:SettingRow x:Name="VersionRow" Header="{ui:Localized Text='Version'}">
                 <StackPanel Orientation="Horizontal" Spacing="16">

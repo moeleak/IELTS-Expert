@@ -67,16 +67,51 @@ Root: HKA; Subkey: "Software\Classes\IELTSExpert.Pack\shell\open\command"; Value
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:OpenApp}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: RestartAfterUpdate
 
 [UninstallDelete]
 ; The online pack can be downloaded again. Records and settings stay.
 Type: files; Name: "{app}\*.ieltspack"
 Type: filesandordirs; Name: "{localappdata}\IELTSExpert\Packs"
+Type: filesandordirs; Name: "{localappdata}\IELTSExpert\Updates"
 
 [Code]
 var
   FoundPack: String;
   PackSize: Int64;
+  Updating: Boolean;
+
+function OpenProcess(Access: LongWord; InheritHandle: Boolean; ProcessId: LongWord): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Timeout: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+{ Only the explicit Restart to Update action should open the app again. }
+function RestartAfterUpdate: Boolean;
+begin
+  Result := Updating and (ExpandConstant('{param:IELTSRESTART|0}') = '1');
+end;
+
+{ Give the old app time to save and release its files. Never terminate it on timeout. }
+function WaitForApp(ProcessId: Integer): Boolean;
+var
+  ProcessHandle: THandle;
+begin
+  ProcessHandle := OpenProcess($00100000, False, ProcessId);
+  if ProcessHandle = 0 then
+  begin
+    { ERROR_INVALID_PARAMETER: this process has already exited. }
+    Result := DLLGetLastError = 87;
+    exit;
+  end;
+  try
+    Result := WaitForSingleObject(ProcessHandle, 60000) = 0;
+  finally
+    CloseHandle(ProcessHandle);
+  end;
+end;
 
 function PreferArm64Files: Boolean;
 begin
@@ -98,7 +133,7 @@ function HasOnlyInstalledPack: Boolean;
 var
   Found: TFindRec;
 begin
-  Result := not HasPackParts and FindFirst(AddBackslash(WizardDirValue) + '*.ieltspack', Found);
+  Result := not Updating and not HasPackParts and FindFirst(AddBackslash(WizardDirValue) + '*.ieltspack', Found);
   if Result then FindClose(Found);
 end;
 
@@ -145,7 +180,16 @@ end;
 function InitializeSetup: Boolean;
 var
   Found: TFindRec;
+  ProcessId: Integer;
 begin
+  ProcessId := StrToIntDef(ExpandConstant('{param:IELTSUPDATE|0}'), 0);
+  Updating := ProcessId > 0;
+  if Updating then
+  begin
+    { An app update never takes a pack from the download folder. }
+    Result := WaitForApp(ProcessId);
+    exit;
+  end;
   Result := True;
   if not FindFirst(ExpandConstant('{src}\*.ieltspack.0*'), Found) then exit;
   FoundPack := Copy(Found.Name, 1, Length(Found.Name) - 4);
@@ -183,7 +227,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep <> ssPostInstall then exit;
+  if Updating or (CurStep <> ssPostInstall) then exit;
   if HasPackParts then DeleteOtherPacks(FoundPack)
   else if WizardIsTaskSelected('removepack') then DeleteOtherPacks('');
 end;

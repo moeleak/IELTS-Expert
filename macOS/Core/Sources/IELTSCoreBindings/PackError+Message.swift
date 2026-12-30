@@ -8,7 +8,7 @@ extension PackError: LocalizedError {
         switch self {
         case .NotAPack(let message), .UnsupportedVersion(let message), .Corrupted(let message), .ChecksumMismatch(let message), .EntryNotFound(let message),
             .InvalidPath(let message), .DuplicatePath(let message), .Io(let message), .RangeNotSupported(let message), .RemoteChanged(let message), .Http(let message),
-            .Network(let message), .AppUpdateRequired(let message), .Audio(let message), .AttemptNotFound(let message), .Cancelled(let message):
+            .Network(let message), .AppUpdateRequired(let message), .InvalidInstaller(let message), .InstallerUnavailable(let message), .Audio(let message), .AttemptNotFound(let message), .Cancelled(let message):
             message
         }
     }

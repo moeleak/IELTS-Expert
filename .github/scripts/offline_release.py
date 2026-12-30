@@ -122,6 +122,14 @@ def main():
     draft = assets(current())
     signed = [f"IELTS-Expert-{version}.dmg", f"IELTS-Expert-Offline-Update-{version}.zip",
               "appcast.xml", "appcast-offline.xml"]
+    if "windows-update.json" in draft:
+        signed.append("windows-update.json")
+        manifest = OUT / "windows-update.json"
+        download(draft[manifest.name], manifest)
+        info = json.loads(manifest.read_bytes())
+        setup = f"IELTS-Expert-{version}-Setup.exe"
+        require(info["file"] == setup and "sha256:" + info["sha256"] == draft[setup]["digest"],
+                "Windows installer does not match the signed manifest")
     expected = {name: draft[name]["digest"] for name in signed}
     pack, parts = verify_pack(assets(api("releases/latest")), draft, f"IELTS-Expert-{version}-Setup.exe")
     images = make_image(build, pack, version)

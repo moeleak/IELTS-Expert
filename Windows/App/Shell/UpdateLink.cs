@@ -1,4 +1,5 @@
 using IELTSExpert.Core;
+using IELTSExpert.Settings;
 using IELTSExpert.Shared;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -11,13 +12,13 @@ internal sealed partial class UpdateLink : HyperlinkButton
     public UpdateLink(AppModel model)
     {
         HorizontalAlignment = HorizontalAlignment.Center;
+        Click += (_, _) => App.Current.ShowSettings(model, SettingsPage.General);
         this.Follow(model.Updates, _ =>
         {
             var update = model.Updates.AppUpdate;
             Visibility = Controls.Visible(update is not null);
             if (update is null) return;
-            Content = L.T("Download IELTS Expert %@", update.Version);
-            NavigateUri = new Uri(update.Installer);
+            Content = L.T("Update to IELTS Expert %@", update.Version);
         });
     }
 }

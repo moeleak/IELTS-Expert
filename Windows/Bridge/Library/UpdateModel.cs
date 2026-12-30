@@ -4,10 +4,17 @@ namespace IELTSExpert.Core;
 public sealed class UpdateModel : CoreMirror<CoreUpdateModel, UpdateState>, IDisposable
 {
     private readonly SyncGroup group;
+    private readonly AppConfiguration configuration;
+    private readonly HttpFetcher fetcher;
 
     /// <param name="library">Knows the version of the online pack.</param>
     public UpdateModel(AppConfiguration configuration, AppSettings settings, HttpFetcher fetcher, LibraryModel library)
-        : base(library.Group, new CoreUpdateModel(configuration, library.Core, fetcher, settings.ForLibrary(library.Group.Thread), new LibraryNotices(library.Group)), core => core.Revision(), core => core.State()) => group = library.Group;
+        : base(library.Group, new CoreUpdateModel(configuration, library.Core, fetcher, settings.ForLibrary(library.Group.Thread), new LibraryNotices(library.Group)), core => core.Revision(), core => core.State())
+    {
+        group = library.Group;
+        this.configuration = configuration;
+        this.fetcher = fetcher;
+    }
 
     public AppUpdate? AppUpdate => State.AppUpdate;
     public PackUpdate? PackUpdate => State.PackUpdate;
@@ -27,6 +34,10 @@ public sealed class UpdateModel : CoreMirror<CoreUpdateModel, UpdateState>, IDis
         group.Sync();
         return result;
     }
+
+    /// <summary>Downloads the selected version and holds the verified installer open until disposed.</summary>
+    public Task<WindowsInstaller> DownloadInstallerAsync(AppUpdate update, IProgress<DownloadProgress> progress, CancellationToken cancellation) =>
+        Cancelling.RunAsync(stop => CoreMethods.DownloadWindowsInstaller(configuration, update, fetcher, new ProgressNotices(progress, group.Thread), stop), cancellation);
 
     /// <summary>Doesn't offer this version again, except when the user checks.</summary>
     public void Skip(AppUpdate update) => Call(core => core.Skip(update.Version));

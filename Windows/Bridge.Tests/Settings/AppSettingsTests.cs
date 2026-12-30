@@ -5,6 +5,19 @@ namespace IELTSExpert.Core.Tests;
 public class AppSettingsTests
 {
     [TestMethod]
+    public void AutomaticInstallationRequiresOptIn()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = directory["Settings.json"];
+        var settings = new AppSettings(path);
+        Assert.IsFalse(settings.InstallUpdatesOnQuit);
+        settings.InstallUpdatesOnQuit = true;
+        Assert.IsTrue(new AppSettings(path).InstallUpdatesOnQuit);
+        settings.InstallUpdatesOnQuit = false;
+        Assert.IsFalse(new AppSettings(path).InstallUpdatesOnQuit);
+    }
+
+    [TestMethod]
     public void ChangesAreSavedAtOnce()
     {
         using var directory = new TemporaryDirectory();

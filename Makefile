@@ -26,6 +26,8 @@ BUILT_APP := build/DerivedData/Build/Products/Release/IELTS Expert.app
 APP ?= $(BUILT_APP)
 
 WINDOWS_RELEASE := build/release-windows
+# A local, trusted CI artifact may be supplied for packaging without another download.
+WINDOWS_SETUP ?=
 SETUP := IELTS-Expert-$(VERSION)-Setup.exe
 
 .PHONY: help pack sample test test-core test-windows-core core core-release test-mac-core build-tests test-app test-ui app offline standard release release-files release-windows release-files-windows version require-mac require-pack
@@ -142,23 +144,28 @@ release-files: offline $(if $(call config,PACK_BASE_URL),standard)
 	$(if $(call config,PACK_BASE_URL),/bin/cp -c "$(STANDARD_DMG)" build/release/)
 	{ echo "## 更新内容"; sed -n '/^## $(VERSION)$$/,/^## /{/^## /d;p;}' CHANGELOG.md; sed 's/{VERSION}/$(VERSION)/g' Shared/release-notes.md; } > build/release-notes.md
 	@grep -q '^- ' build/release-notes.md || { echo "CHANGELOG.md has no entry for $(VERSION)"; exit 1; }
-	python3 macOS/Updates/sign.py "$(APP)" "$(VERSION)" "$(call config,CURRENT_PROJECT_VERSION)" "$(REPOSITORY)"
+	python3 macOS/Updates/sign.py "$(APP)" "$(VERSION)" "$(call config,CURRENT_PROJECT_VERSION)" "$(REPOSITORY)" $(if $(WINDOWS_SETUP),--windows-setup "$(WINDOWS_SETUP)")
 	cd build/release && shasum -a 256 * > SHA256SUMS.txt
 	ls -lh build/release
 
-release: release-files
+release:
 	@[[ -n "$(REPOSITORY)" ]] || { echo "Set GITHUB_REPOSITORY in Shared/Config.xcconfig first"; exit 1; }
+	$(if $(WINDOWS_SETUP),$(MAKE) release-files, $(MAKE) fetch-setup && $(MAKE) release-files WINDOWS_SETUP="$(WINDOWS_RELEASE)/$(SETUP)")
+	@test -f build/release/windows-update.json
 	gh release create "v$(VERSION)" --repo "$(REPOSITORY)" --target "$$(git rev-parse HEAD)" --draft --title "IELTS Expert $(VERSION)" --notes-file build/release-notes.md build/release/*
 	@echo "Draft created. Check it on GitHub, then publish it."
 
 # GitHub Actions builds and tests the installer. Both Windows editions use it: the offline edition is the installer with the parts of the pack next to it.
 # A part has to be smaller than 2 GiB. The installer looks for .001, .002 and so on, and compares their size with the header of the pack.
-release-files-windows: require-pack
+.PHONY: fetch-setup
+fetch-setup:
 	rm -rf $(WINDOWS_RELEASE); mkdir -p $(WINDOWS_RELEASE)
 	run=$$(gh run list --repo "$(REPOSITORY)" --workflow windows.yml --commit "$$(git rev-parse HEAD)" --status success --limit 1 --json databaseId --jq '.[].databaseId'); \
 	[[ -n "$$run" ]] || { echo "GitHub Actions hasn't finished the Windows installer of this commit. If it wasn't started, run: gh workflow run windows.yml --ref <branch>"; exit 1; }; \
 	gh run download "$$run" --repo "$(REPOSITORY)" --name IELTS-Expert-Setup --dir $(WINDOWS_RELEASE)
 	@[[ -f "$(WINDOWS_RELEASE)/$(SETUP)" ]] || { echo "The installer of GitHub Actions is not version $(VERSION)"; exit 1; }
+
+release-files-windows: require-pack fetch-setup
 	split --bytes=1900M --numeric-suffixes=1 --suffix-length=3 "$(PACK)" "$(WINDOWS_RELEASE)/$(notdir $(PACK))."
 	cd $(WINDOWS_RELEASE) && sha256sum * > SHA256SUMS-Windows.txt
 	ls -lh $(WINDOWS_RELEASE)
@@ -167,5 +174,6 @@ release-files-windows: require-pack
 release-windows: release-files-windows
 	@draft=$$(gh release view "v$(VERSION)" --repo "$(REPOSITORY)" --json isDraft,targetCommitish,assets --jq '"\(.isDraft) \(.targetCommitish) \(any(.assets[]; .name | endswith(".dmg")))"') || { echo "Run make release on a Mac first"; exit 1; }; \
 	[[ "$$draft" == "true $$(git rev-parse HEAD) true" ]] || { echo "Release v$(VERSION) has to be a draft of this commit with a DMG, but it is: $$draft"; exit 1; }
+	gh release download "v$(VERSION)" --repo "$(REPOSITORY)" --pattern windows-update.json -O - | python3 -c 'import json, hashlib, pathlib, sys; p = pathlib.Path(sys.argv[1]); m = json.load(sys.stdin); sys.exit(0 if m["file"] == p.name and m["sha256"] == hashlib.sha256(p.read_bytes()).hexdigest() else "The Windows installer does not match the signed manifest.")' "$(WINDOWS_RELEASE)/$(SETUP)"
 	gh release upload "v$(VERSION)" --repo "$(REPOSITORY)" $(WINDOWS_RELEASE)/*
 	@echo "Added. Check the draft on GitHub, then publish it."

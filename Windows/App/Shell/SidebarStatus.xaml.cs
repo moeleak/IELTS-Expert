@@ -21,14 +21,20 @@ public sealed partial class SidebarStatus : UserControl
             if (name is null or nameof(LibraryModel.IsInstalling)) ContinueButton.IsEnabled = !library.IsInstalling;
         });
         var updates = model.Updates;
-        this.Follow(updates, _ =>
+        void ShowUpdates(string? name)
         {
+            var installer = model.Installer;
             UpdateButton.Visibility = Controls.Visible(updates.AppUpdate is not null || updates.PackUpdate is not null);
-            UpdateText.Text = updates.AppUpdate is null ? L.T("Pack Update Available") : L.T("Update Available");
+            UpdateText.Text = updates.AppUpdate is null ? L.T("Pack Update Available")
+                : installer.IsReady ? L.T("Restart to Update")
+                : installer.IsBusy ? installer.Progress?.Amount ?? L.T("Preparing the app update…")
+                : L.T("Update Available");
             AutomationProperties.SetName(UpdateButton, UpdateText.Text);
             ShowOrHide();
-        });
-        UpdateFlyout.Opening += (_, _) => UpdateFlyout.Content = new UpdateDetails(model, UpdateFlyout.Hide) { Width = 360 };
+        }
+        this.Follow(updates, ShowUpdates);
+        this.Follow(model.Installer, ShowUpdates);
+        UpdateFlyout.Opening += (_, _) => UpdateFlyout.Content = new UpdateDetails(model, UpdateFlyout.Hide) { Width = 392 };
     }
 
     private void Show(FullDownload download)

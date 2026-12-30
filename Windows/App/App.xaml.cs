@@ -14,6 +14,7 @@ public partial class App : Application
     private readonly AppSettings settings;
     private readonly SingleInstance instance;
     private MainWindow? window;
+    private bool relaunching;
     private SettingsWindow? settingsWindow;
 
     public App(LaunchOptions options, AppPaths paths, AppSettings settings, SingleInstance instance)
@@ -53,6 +54,7 @@ public partial class App : Application
         window.Closed += (_, _) =>
         {
             settingsWindow?.Close();
+            if (!relaunching && !window.SessionEnding) model?.Installer.Start(restart: false);
             model?.Dispose();
         };
         window.Activate();
@@ -71,11 +73,17 @@ public partial class App : Application
         settingsWindow.Activate();
     }
 
+    internal void RestartToUpdate(AppModel model)
+    {
+        if (model.Installer.Start(restart: true)) window?.Close();
+    }
+
     /// <summary>Starts the app again, for example in another language. The new copy waits until this one has ended.</summary>
     public void Relaunch()
     {
         var start = new ProcessStartInfo(Environment.ProcessPath!, options.Relaunch(Environment.ProcessId)) { UseShellExecute = false };
         using var _ = Process.Start(start);
+        relaunching = true;
         window?.Close();
     }
 }

@@ -41,6 +41,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     public string? CustomPack { get => Text(); set => Set(value); }
     public bool UsesOnlinePack { get => Flag(false); set => Set(value); }
     public bool ChecksForUpdates { get => Flag(true); set => Set(value); }
+    public bool InstallUpdatesOnQuit { get => Flag(false); set => Set(value); }
     public string? SkippedVersion { get => Text(); set => Set(value); }
 
     /// <summary>The language chosen by the user; null follows Windows.</summary>

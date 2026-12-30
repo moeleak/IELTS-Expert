@@ -116,6 +116,14 @@ Mac 版的更新检查沿用核心库的 GitHub 检查结果，启动后和每�
 - 普通版使用 `appcast.xml` 和普通版 DMG。离线版使用 `appcast-offline.xml` 和只含程序的 `IELTS-Expert-Offline-Update-<版本>.zip`。首次应用内更新前，离线版将题库保存在当前用户的 `~/Library/Application Support/IELTSExpert/Offline/IELTS-Expert.ieltspack`，复制失败就取消更新。其他用户首次使用离线版时需要完整离线安装包。普通版始终忽略这份副本。
 - 两份清单都使用 GitHub 的 `releases/latest/download/` 固定地址，清单内的附件链接指向对应版本标签。更新清单和目标文件都要签名，签名后不要编辑或重打包。必须把它们与普通版及离线版的首次安装文件一起发布。用 `make release-files` 可在本地验证打包和签名，不会创建 GitHub Release。
 
+### Windows 应用内更新
+
+正式版的侧栏和设置共用一次下载。用户开启自动安装后，App 在空闲时准备更新，正常退出时再安装。切换语言、Windows 结束会话和另一个安装程序关闭 App 时不会触发自动安装。预览版只提供手动下载。
+
+- 发布用 Mac 使用同一把钥匙串签名密钥，通过 Sparkle 的 `sign_update` 签署 Windows 安装程序的文件名、长度和 SHA-256。Windows 端只保存公开验签密钥的 SHA-256 指纹（`Shared/WindowsUpdateSigner.sha256`）。清单签名与 Windows 的 Authenticode 代码签名相互独立。
+- Rust 核心库只从配置的仓库和目标版本标签下载 `windows-update.json` 和对应安装程序。它检查签名、版本、长度及文件摘要，保持经验证的文件只读直至启动 Setup。更新缓存在 `%LOCALAPPDATA%\IELTSExpert\Updates`，新版本启动时清理旧安装程序。
+- `make release` 会从当前提交的 Windows 工作流中下载安装程序。已有该次构建产物时可指定 `WINDOWS_SETUP=<安装程序路径>`。若分开打包，须使用 `make release-files WINDOWS_SETUP=<安装程序路径>` 生成清单。签名后不要重新生成或修改安装程序。
+
 ## 发布
 
 1. 在 `Shared/Config.xcconfig` 中修改 `MARKETING_VERSION` 并递增 `CURRENT_PROJECT_VERSION`（Sparkle 用它比较版本），并在 `CHANGELOG.md` 中写好同名小节，提交并推送。
@@ -131,7 +139,7 @@ Mac 版的更新检查沿用核心库的 GitHub 检查结果，启动后和每�
 
 如果本机上传离线分卷很慢，可以从 GitHub Actions 手动运行 `Upload offline release files`。它只处理草稿，不会发布版本。流程使用 GitHub 自带的令牌，需要读取构建产物和写入发布附件的权限。Sparkle 私钥留在发布用 Mac 上。
 
-1. 在本地照常生成发布文件。先上传普通版 DMG、离线版更新 ZIP、两份已签名的 XML 清单、Windows 安装程序和两份校验文件到同一个草稿。草稿的目标必须是发布提交的完整 SHA。停止本地正在上传的离线分卷。
+1. 在本地照常生成发布文件。先上传普通版 DMG、离线版更新 ZIP、两份已签名的 XML 清单、Windows 安装程序、`windows-update.json` 和两份校验文件到同一个草稿。草稿的目标必须是发布提交的完整 SHA。停止本地正在上传的离线分卷。
 2. 选择 `main`，在 `build_run` 填写发布提交的 `Build and test` 工作流运行编号。该次构建必须来自对 `main` 的推送且已通过。
 3. 流程会比对上一版题库分卷与本次 Windows 校验文件，下载该次构建的通用版 App，重新制作并挂载检查离线版 DMG，然后上传四个分卷并更新 `SHA256SUMS.txt`。题库不同会停止。重新制作的 DMG 和本机生成的 DMG 校验值可能不同，请以草稿中的文件和新校验表为准。
 4. 确认两个平台的测试均已通过，核对草稿附件后再发布。首次安装分卷和应用内更新文件都要保留。

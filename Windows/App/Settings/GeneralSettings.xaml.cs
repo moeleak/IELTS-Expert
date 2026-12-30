@@ -29,6 +29,8 @@ public sealed partial class GeneralSettings : UserControl
         LanguageBox.ItemsSource = new[] { L.T("Match System"), "English", "简体中文" };
         LanguageBox.SelectedIndex = Math.Max(0, Array.IndexOf(Languages, model.Settings.Language));
         UpdateSwitch.IsOn = model.Settings.ChecksForUpdates;
+        InstallSwitch.IsEnabled = UpdateSwitch.IsOn;
+        InstallSwitch.IsOn = model.Settings.InstallUpdatesOnQuit;
         VersionText.Text = model.Paths.BundledPack is null ? BuildInfo.Version : L.T("%@ (Offline)", BuildInfo.Version);
         UpdateCard.Child = new UpdateDetails(model, close: null);
         isReady = true;
@@ -38,6 +40,7 @@ public sealed partial class GeneralSettings : UserControl
             ShowUpdates();
         });
         this.Follow(model.Updates, _ => ShowUpdates());
+        this.Follow(model.Installer, _ => ShowUpdates());
     }
 
     private void ChooseLanguage(object sender, SelectionChangedEventArgs args)
@@ -60,7 +63,7 @@ public sealed partial class GeneralSettings : UserControl
         var updates = model.Updates;
         var isBusy = model.Navigator.Activity is not null;
         CheckRing.IsActive = updates.IsChecking;
-        CheckButton.IsEnabled = !updates.IsChecking && !isBusy;
+        CheckButton.IsEnabled = !updates.IsChecking && !model.Installer.IsBusy && !isBusy;
         UpdateCard.Visibility = Controls.Visible(!isBusy && HasUpdate);
         // An update was skipped or installed, or the automatic check has found one.
         if (updates.IsChecking || hasFoundUpdate is not { } found || found == HasUpdate) return;
@@ -85,7 +88,14 @@ public sealed partial class GeneralSettings : UserControl
 
     private void ChangeUpdateChecks(object sender, RoutedEventArgs args)
     {
-        if (isReady) model.Settings.ChecksForUpdates = UpdateSwitch.IsOn;
+        if (!isReady) return;
+        InstallSwitch.IsEnabled = UpdateSwitch.IsOn;
+        model.Settings.ChecksForUpdates = UpdateSwitch.IsOn;
+    }
+
+    private void ChangeInstallation(object sender, RoutedEventArgs args)
+    {
+        if (isReady) model.Settings.InstallUpdatesOnQuit = InstallSwitch.IsOn;
     }
 
     private void ShowRecords(object sender, RoutedEventArgs args)

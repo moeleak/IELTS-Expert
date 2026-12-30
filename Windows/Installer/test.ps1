@@ -76,6 +76,24 @@ Assert (Test-Path $installed) 'updating the app alone keeps the pack'
 Assert $running.HasExited 'Setup closes the running app'
 Assert ($running.ExitCode -eq 0) 'the app has saved everything before'
 
+# An app-initiated upgrade ignores adjacent pack parts and remembered removal tasks.
+$arguments = @('/NOCLOSEAPPLICATIONS', '/NORESTARTAPPLICATIONS', "/IELTSUPDATE=$($running.Id)", '/TASKS=removepack')
+Invoke-Setup 'on-quit' $incomplete -Options $arguments
+Assert ((Get-FileHash $installed).Hash -eq (Get-FileHash $Pack).Hash) 'the original offline pack survives an in-app update'
+Assert (-not (Get-Process -Name IELTSExpert -ErrorAction SilentlyContinue)) 'updating on quit does not restart the app'
+
+# The relaunched app outlives Setup, so wait for the installer process only.
+$start = Start-Process $Setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/IELTSRESTART=1') + $arguments) -PassThru
+Assert ($start.WaitForExit(120000) -and $start.ExitCode -eq 0) 'restart update completed'
+for ($i = 0; $i -lt 60; $i++) {
+    $restarted = Get-Process -Name IELTSExpert -ErrorAction SilentlyContinue
+    if ($restarted) { break }
+    Start-Sleep -Milliseconds 250
+}
+Assert ($null -ne $restarted) 'restart update launches the app'
+Stop-Process -Id $restarted.Id
+$restarted.WaitForExit()
+
 Invoke-Setup 'switch-to-online' -Options '/TASKS=removepack'
 Assert (-not (Test-Path $installed)) 'the pack can be removed'
 Assert-Shows 'pack-file' 'without the pack it is the standard edition'

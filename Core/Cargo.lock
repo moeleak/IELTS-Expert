@@ -864,9 +864,11 @@ name = "ielts-core"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64",
  "crc32fast",
  "futures-util",
  "reqwest",
+ "ring",
  "rusqlite",
  "rustls",
  "serde",

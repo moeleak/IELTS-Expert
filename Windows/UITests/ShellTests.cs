@@ -336,6 +336,8 @@ public class ShellTests
             """);
         app.Click("check-updates");
         app.WaitForText("app-update", "IELTS Expert 99.0.0");
+        app.Find("manual-update");
+        Assert.IsFalse(app.Has("download-update"), "A preview must never install a production release.");
         app.WaitForText("pack-update", "Question Pack 1.1");
         Assert.IsTrue(app.HasText("This pack needs version 99.0.0 of the app or later. Update the app first."));
         Assert.IsFalse(app.Has("update-pack"));
